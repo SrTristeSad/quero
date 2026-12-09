@@ -1,7 +1,7 @@
 function love.conf(t)
     t.identity = 'vida-apos-o-fim'
     t.version = '11.5'
-    t.window.title = 'Vida Após o Fim — 0.26'
+    t.window.title = 'Vida Após o Fim — 0.27'
     t.window.width = 720
     t.window.height = 900
     t.window.resizable = true
