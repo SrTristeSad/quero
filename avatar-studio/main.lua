@@ -47,7 +47,7 @@ function love.draw()
     local w,h=love.graphics.getDimensions()
     buttons={}
     love.graphics.setColor(0.12,0.17,0.25)
-    love.graphics.print("AVATAR STUDIO  |  ALPHA 0.4",24,20)
+    love.graphics.print("AVATAR STUDIO  |  ALPHA 0.5",24,20)
     love.graphics.print(status,24,h-28)
     local panelW=310;local right=w-panelW-20
     love.graphics.setColor(0.88,0.90,0.94)
@@ -62,8 +62,9 @@ function love.draw()
         love.graphics.setColor(0.2,0.25,0.35)
         love.graphics.printf("Pacote de sprites necessario",230,h/2,right-260,"center")
     end
-    button(20,485,180,38,rigMode and "Modo: animacao" or "Modo: avatar",function() rigMode=not rigMode;status=rigMode and "Rig masculino de teste; roupas nao integradas." or "Modo avatar estatico." end,rigMode)
+    button(20,485,180,38,rigMode and "Modo: animacao" or "Modo: avatar",function() rigMode=not rigMode;status=rigMode and "Rig masculino; roupas por malha experimental." or "Modo avatar estatico." end,rigMode)
     if rigMode then
+        button(20,656,180,32,rig.clothes and "Malha: ligada" or "Malha: desligada",function() rig.clothes=not rig.clothes end,rig.clothes)
         button(20,530,180,38,rig.custom and "Pose manual" or Pose.names[rig.mode],function() if rig.custom then rig:setCustom(false) else rig:step() end end)
         button(20,575,86,38,rig.playing and "Pausar" or "Tocar",function() rig.playing=not rig.playing end)
         button(114,575,86,38,"Ossos",function() rig.debug=not rig.debug end,rig.debug)
@@ -104,6 +105,9 @@ function love.draw()
         return
     end
     local k=C.order[focus];local p=avatar:part(k);local a=avatar:offset(k)
+    if rigMode and (k=="top" or k=="bottom") then
+        love.graphics.setColor(.15,.20,.30);love.graphics.print("Ajuste experimental da malha",right,675)
+    end
     love.graphics.setColor(0.15,0.20,0.30)
     love.graphics.print(C.labels[k],right,70)
     button(right,102,46,38,"<",function() avatar:step(k,-1) end)

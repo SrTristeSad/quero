@@ -2,9 +2,10 @@ local D=require("src.rig_data")
 local Pose=require("src.pose")
 local Tint=require("src.tint")
 local Timeline=require("src.timeline")
+local Garments=require("src.garments")
 local R={}
 R.__index=R
-function R.new(avatar) return setmetatable({avatar=avatar,mode=1,time=0,playing=true,debug=false,custom=false,timeline=Timeline.new(),cursor=0,blink=false,talk=false},R) end
+function R.new(avatar) return setmetatable({avatar=avatar,mode=1,time=0,playing=true,debug=false,custom=false,timeline=Timeline.new(),cursor=0,blink=false,talk=false,clothes=true,garments=Garments.new(avatar)},R) end
 function R:update(dt)
  if not self.playing then return end
  self.time=(self.time+math.min(dt,.1))%3600
@@ -64,6 +65,12 @@ function R:draw(cx,foot,height)
  render("footNear",p.nearF,nil,.33,0)
  render("torso",p.hip,nil,.36,0)
  render("hips",{x=p.hip.x,y=p.hip.y-9},nil,.36,0,"accessory")
+ render("upperNear",p.nearS,p.nearE)
+ render("lowerNear",p.nearE,p.nearW)
+ if self.clothes then
+  self.garments:draw("bottom",p)
+  self.garments:draw("top",p)
+ end
  render("head",p.head,nil,.36,0)
  -- The head includes a neck; the separate neck is catalogued but not stacked.
  local hx,hy=p.head.x,p.head.y
@@ -73,8 +80,6 @@ function R:draw(cx,foot,height)
  feature("nose",hx+19,hy-59,15)
  feature("mouth",hx+14,hy-42,31,.5,self.talk and (.65+.65*math.abs(math.sin(self.time*13))) or 1)
  feature("hair",hx,hy-106,105,.28)
- render("upperNear",p.nearS,p.nearE)
- render("lowerNear",p.nearE,p.nearW)
  if p.hand=="handNear" then
   render(p.hand,p.nearW,nil,.30,0)
  else
