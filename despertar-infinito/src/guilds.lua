@@ -18,11 +18,14 @@ function M.join(state,p,id,people)
     p.guildId=id
     return true,"Entrou em "..g.name
 end
+function M.isLeader(g,p)
+    return g and (g.leaderId and g.leaderId==p.socialId or not g.leaderId and not g.npc and g.leader==p.name)
+end
 function M.found(state,p,name)
     if not p.awakened or not p.rank or p.guildId or p.money<M.foundingFee then return false,"Requer rank, 250 creditos e nenhuma guilda." end
     if type(name)~="string" or name:match("^%s*$") then return false,"Nome invalido." end
     for _,g in ipairs(state.list) do if g.name==name then return false,"Nome ja utilizado." end end
-    local g={id=state.nextId,name=name,leader=p.name}
+    local g={id=state.nextId,name=name,leader=p.name,leaderId=p.socialId}
     state.nextId=state.nextId+1
     state.list[#state.list+1]=g;p.guildId=g.id;p.money=p.money-M.foundingFee
     return true,"Fundou "..name
@@ -31,16 +34,16 @@ function M.leave(state,p,people)
     local g=M.find(state,p.guildId)
     if not g then return false,"Sem guilda." end
     p.guildId=nil
-    if g.leader==p.name then
+    if M.isLeader(g,p) then
         local members=M.members(g,people)
-        if #members>0 then g.leader=members[1].name
+        if #members>0 then g.leader=members[1].name;g.leaderId=members[1].socialId
         else for i,v in ipairs(state.list) do if v==g then table.remove(state.list,i);break end end end
     end
     return true,"Saiu de "..g.name
 end
 function M.recruit(state,leader,target,people,rng)
     local g=M.find(state,leader.guildId)
-    if not g or g.leader~=leader.name or not target or target==leader then return false,"Apenas lideres podem recrutar." end
+    if not M.isLeader(g,leader) or not target or target==leader then return false,"Apenas lideres podem recrutar." end
     if target.guildId or not target.awakened or not target.rank then return false,"Candidato indisponivel." end
     if #M.members(g,people)>=M.maxMembers then return false,"Guilda lotada." end
     if (rng or math.random)(1,100)>75 then return false,"Convite recusado." end

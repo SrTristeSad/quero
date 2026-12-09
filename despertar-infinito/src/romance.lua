@@ -105,8 +105,8 @@ function M.tick(npcs,month,rng)
   if not used[a.socialId] then
    local best,score
    for _,b in ipairs(npcs) do
-    if a~=b and not used[b.socialId] and S.relation(a,b).lastMonth~=month then
-     local r=S.relation(a,b)
+    if a~=b and not used[b.socialId] and (a.relations[b.socialId] or {}).lastMonth~=month then
+     local r=a.relations[b.socialId] or {affinity=0}
      if pair(a,b) or (not a.partnerId and not b.partnerId and M.likes(a,b) and M.likes(b,a) and r.affinity>=25) then
       local value=pair(a,b) and 1000 or r.affinity+M.attraction(a,b)
       if not score or value>score then best,score=b,value end

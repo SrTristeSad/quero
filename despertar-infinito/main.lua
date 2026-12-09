@@ -14,6 +14,7 @@ local Save=require("src.save")
 local Character=require("src.character")
 local Dashboard=require("src.dashboard")
 local Events=require("src.events")
+local Population=require("src.population")
 local narrative,eventError,eventChoice
 local utf8=require("utf8")
 local draft,draftSlot,draftError,draftFocus
@@ -104,7 +105,18 @@ local function tick(used)
     for _,event in ipairs(deaths) do Character.record(journal,world.month,player.name,"Mundo",event) end
     for _,event in ipairs(world.history) do if event.status=="rupture" and event.closedMonth==world.month then Character.record(journal,world.month,player.name,"Mundo","Ruptura rank "..event.rank.." em "..City.find(cities,event.cityId).name) end end
     if #deaths>0 then lifeEvent=deaths[#deaths] end
+    local socialId=npcs[socialTarget] and npcs[socialTarget].socialId
+    local romanceId=npcs[romanceTarget] and npcs[romanceTarget].socialId
     for i=#npcs,1,-1 do if npcs[i].dead then table.remove(npcs,i) end end
+    for i,p in ipairs(npcs) do if p.socialId==socialId then socialTarget=i end;if p.socialId==romanceId then romanceTarget=i end end
+    local moved=Population.migrate(player,npcs,cities,love.math.random)
+    for _,move in ipairs(moved) do
+        if move.from==player.cityId or move.to==player.cityId then
+            Character.record(journal,world.month,player.name,"Mundo",move.person.name.." mudou para "..City.find(cities,move.to).name..".")
+        end
+    end
+    local arrivals=Population.fill(families,player,npcs,cities,love.math.random,false)
+    if #arrivals>0 then Character.record(journal,world.month,player.name,"Mundo",#arrivals.." novos habitantes chegaram as cidades.") end
     socialTarget=math.max(1,math.min(socialTarget,#npcs))
     romanceTarget=math.max(1,math.min(romanceTarget,#npcs))
     if player.dead then
@@ -201,6 +213,7 @@ local function newGame(profile)
     R.init(npcs[1],"Feminino","Todos")
     R.init(npcs[2],"Masculino",R.preferences[love.math.random(1,4)])
     R.init(npcs[3],"Feminino",R.preferences[love.math.random(1,4)])
+    Population.fill(families,player,npcs,cities,love.math.random,true)
     world=D.new(love.math.random)
     world.cityIds={1,2,3}
     world.mortality=true
@@ -418,7 +431,7 @@ local function cityRows()
     local rows={}
     for _,c in ipairs(cities.list) do
         local city=c
-        rows[#rows+1]={label=city.name.." | Infraestrutura "..city.condition.."% | Rupturas "..city.ruptures..(player.cityId==city.id and " | Atual" or " | Viajar: 35 cr"),run=function()
+        rows[#rows+1]={label=city.name.." | Infraestrutura "..city.condition.."% | Adultos "..Population.count(player,npcs,city.id).." | Rupturas "..city.ruptures..(player.cityId==city.id and " | Atual" or " | Viajar: 35 cr"),run=function()
             local ok,msg=City.travel(cities,player,city.id)
             if ok then P.act(player,"wait");tick() end
             return ok,msg
@@ -469,6 +482,8 @@ local function drawSocial(g)
     g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
     g.print("VIDA SOCIAL | Esc: voltar | Setas esquerda/direita: pessoa",20,20)
     local page=math.floor((socialTarget-1)/4)*4
+    g.setColor(0.17,0.23,0.34);g.rectangle("fill",850,60,40,36,4,4);g.rectangle("fill",900,60,40,36,4,4)
+    g.setColor(1,1,1);g.print("<",864,69);g.print(">",914,69)
     for i=page+1,math.min(page+4,#npcs) do
         local npc=npcs[i]
         local x=20+(i-page-1)*205
@@ -543,6 +558,8 @@ local function drawRomance(g)
     g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
     g.print("RELACIONAMENTOS | Esc: voltar | Setas esquerda/direita: pessoa",20,20)
     local page=math.floor((romanceTarget-1)/4)*4
+    g.setColor(0.17,0.23,0.34);g.rectangle("fill",850,60,40,36,4,4);g.rectangle("fill",900,60,40,36,4,4)
+    g.setColor(1,1,1);g.print("<",864,69);g.print(">",914,69)
     for i=page+1,math.min(page+4,#npcs) do
         local npc=npcs[i]
         local x=20+(i-page-1)*205
@@ -688,7 +705,7 @@ end
 local function drawDashboard(g)
     local l=Dashboard.layout(g.getWidth())
     g.clear(0.07,0.09,0.13)
-    g.setColor(0.64,0.78,1);g.print("DESPERTAR INFINITO  /  Geracao "..generation.."  /  0.15",20,18)
+    g.setColor(0.64,0.78,1);g.print("DESPERTAR INFINITO  /  Geracao "..generation.."  /  0.16",20,18)
     g.setColor(0.94,0.96,1);g.print(player.name.."  |  "..player.age.." anos  |  "..status(player),20,54)
     local city=City.find(cities,player.cityId)
     g.print(city.name.."  |  Mes "..world.month.."  |  "..R.status(player),20,82)
@@ -739,6 +756,7 @@ local function drawDashboard(g)
     g.print("Infraestrutura local: "..city.condition.."%",rx,522)
     g.print("Recuperacao: "..(player.recovery or 0).." meses",rx,548)
     g.print("Expedicao: "..(teamMode and "Equipe" or "Solo"),rx,574)
+    g.print("Adultos locais: "..Population.count(player,npcs,player.cityId),rx,600)
     local items={}
     for name,count in pairs(player.inventory or {}) do if count>0 then items[#items+1]=name..": "..count end end
     table.sort(items)
@@ -903,12 +921,20 @@ local function gameMouse(x,y,button)
         return
     end
     if romanceScreen then
-        if y>=60 and y<96 then local page=math.floor((romanceTarget-1)/4)*4;for i=page+1,math.min(page+4,#npcs) do local left=20+(i-page-1)*205;if x>=left and x<left+190 then romanceTarget=i;return end end end
+        if y>=60 and y<96 then
+            local page=math.floor((romanceTarget-1)/4)*4
+            if x>=850 and x<890 then romanceTarget=math.max(1,page-3);return end
+            if x>=900 and x<940 then romanceTarget=math.min(#npcs,page+5);return end
+            for i=page+1,math.min(page+4,#npcs) do local left=20+(i-page-1)*205;if x>=left and x<left+190 then romanceTarget=i;return end end end
         if x>=20 and x<=580 then for i=1,#romanceRows() do local top=235+(i-1)*42;if y>=top and y<top+36 then romanceIndex=i;romanceAction(i);return end end end
         return
     end
     if socialScreen then
-        if y>=60 and y<96 then local page=math.floor((socialTarget-1)/4)*4;for i=page+1,math.min(page+4,#npcs) do local left=20+(i-page-1)*205;if x>=left and x<left+190 then socialTarget=i;return end end end
+        if y>=60 and y<96 then
+            local page=math.floor((socialTarget-1)/4)*4
+            if x>=850 and x<890 then socialTarget=math.max(1,page-3);return end
+            if x>=900 and x<940 then socialTarget=math.min(#npcs,page+5);return end
+            for i=page+1,math.min(page+4,#npcs) do local left=20+(i-page-1)*205;if x>=left and x<left+190 then socialTarget=i;return end end end
         if x>=20 and x<=490 then for i=1,#S.actions do local top=265+(i-1)*41;if y>=top and y<top+35 then socialIndex=i;socialAction(i);return end end end
         return
     end

@@ -131,3 +131,11 @@ Toda alteração deste projeto deve permanecer dentro de `despertar-infinito/`. 
 - Consequências em créditos, XP, carreira, confiança, afinidade, dívidas e infraestrutura; opções sem recursos são recusadas sem consumir o evento. Negócios podem dar lucro ou prejuízo.
 - Evento pendente e histórico de categorias são persistidos, inclusive ao retornar ao menu; saves antigos recebem estado vazio. Diário registra escolhas.
 - Teste adicional: `lua tests/events.lua`. Eventos ainda baseados em catálogo, não narrativa generativa; sem cadeias longas de missões.
+
+## Protótipo 0.16
+- População procedural: novos residentes adultos com nome, ID único, idade de 18 a 60 anos, patrimônio inicial, carreira, interesses, personalidade, preferência romântica e possível despertar prévio.
+- Novas partidas começam com seis adultos simulados por cidade (incluindo jogador); a renovação mensal busca oito por cidade, até duas chegadas por mês e limite suave de 36 adultos para imigração.
+- Cidades gravemente danificadas atraem menos habitantes; NPCs solteiros sem filhos ou guilda podem migrar para cidades mais prósperas, pagando viagem.
+- Descendentes existentes nunca são removidos para respeitar limites. Planejamento familiar autônomo desacelera ao atingir 48 habitantes/planos no conjunto; decisões familiares do jogador preservadas.
+- Contagem local na tela principal e cidades; navegação de páginas de NPCs por clique ou teclado. Liderança de guilda por ID, com compatibilidade para saves antigos.
+- Teste adicional: `lua tests/population.lua`. Limites provisórios, não representam a população total das cidades. Sem simulação demográfica de larga escala; arquivos de save continuam compatíveis.

@@ -114,9 +114,11 @@ function M.tick(state,people,month,rng)
  return grown,events
 end
 function M.auto(state,npcs,month,rng)
+ if #npcs+#state.minors+#state.pending>=48 then return end
  rng=rng or math.random
  for _,a in ipairs(npcs) do
   local b=byId(npcs,a.partnerId)
+  if #npcs+#state.minors+#state.pending>=48 then break end
   if b and a.socialId<b.socialId and rng(1,100)<=12 then M.plan(state,a,b,"birth",month,rng) end
  end
 end

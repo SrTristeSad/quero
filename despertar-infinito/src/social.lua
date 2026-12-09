@@ -95,7 +95,7 @@ function M.tick(npcs,month,rng)
   if not used[a.socialId] and rng(1,100)<=a.personality.sociability then
    local options={}
    for _,b in ipairs(npcs) do
-    if b~=a and not used[b.socialId] and M.relation(a,b).lastMonth~=month then options[#options+1]=b end
+    if b~=a and not used[b.socialId] and ((a.relations[b.socialId] or {}).lastMonth~=month) then options[#options+1]=b end
    end
    if #options>0 then
     local b=options[rng(1,#options)]
