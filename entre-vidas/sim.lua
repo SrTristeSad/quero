@@ -3,8 +3,11 @@ M.orientations={"Heterossexual","Homossexual","Bissexual","Pansexual","Indefinid
 local function clamp(x) return math.max(0,math.min(100,x)) end
 local function pick(t) return t[math.random(#t)] end
 local function log(s,msg) table.insert(s.log,1,"Semana "..s.week..": "..msg); if #s.log>60 then table.remove(s.log) end end
+local personalities={"Reservado(a)","Romântico(a)","Ambicioso(a)","Sociável","Independente"}
+local names={Homem={"Lucas","Bruno","Marcos","André","Caio","Pedro","Diego","Samuel"},Mulher={"Sofia","Ana","Clara","Bianca","Mariana","Isabela","Júlia","Carolina"}}
+local surnames={"Silva","Costa","Lima","Almeida","Santos","Rocha","Moura","Oliveira"}
 local function npc(name,gender,age,relation)
- return {name=name,gender=gender,age=age,relation=relation,orientation=pick(M.orientations),curiosity=math.random(0,100),trust=math.random(25,55),attraction=math.random(10,50),loyalty=math.random(25,95),jealousy=math.random(15,90),boundary=math.random(45,80),openness=math.random(0,100),cooldown=0,interest=false}
+ return {name=name,gender=gender,age=age,relation=relation,orientation=pick(M.orientations),curiosity=math.random(0,100),trust=math.random(25,55),attraction=math.random(10,50),loyalty=math.random(25,95),jealousy=math.random(15,90),boundary=math.random(45,80),openness=math.random(0,100),cooldown=0,interest=false,personality=pick(personalities),familyDesire=math.random(0,100),marriageDesire=math.random(0,100)}
 end
 local function actor(s,i) if i==0 then return s end return s.people[i] end
 local function name(s,i) return i==0 and "Você" or s.people[i].name end
@@ -21,7 +24,7 @@ local function conflict(s,i,except)
 end
 local function add(s,a,b,kind,quality)
  assert(a~=b and actor(s,a).age>=18 and actor(s,b).age>=18 and not M.link(s,a,b))
- local r={a=a,b=b,kind=kind,quality=quality,agreement="exclusive",secret=conflict(s,a) or conflict(s,b)}
+ local r={a=a,b=b,kind=kind,quality=quality,agreement="exclusive",since=s.week,secret=conflict(s,a) or conflict(s,b)}
  table.insert(s.links,r); return r
 end
 local function remove(s,r)
@@ -33,7 +36,7 @@ local function compatible(a,b)
 end
 local function bonus(a,b) return compatible(a,b) and 12 or (a.curiosity-70)*.35 end
 function M.new(gender,orientation)
- local s={gender=gender,orientation=orientation,age=18,week=1,money=500,energy=3,reputation=70,log={"Sua vida adulta começa."},links={},people={
+ local s={gender=gender,orientation=orientation,age=18,week=1,money=500,energy=3,reputation=70,log={"Sua vida adulta começa."},links={},children={},plans={},people={
  npc("Rafael","Homem",26,"Vizinho"),npc("Helena","Mulher",25,"Vizinha"),npc("Lia","Mulher",22,"Amiga"),npc("Dante","Homem",23,"Amigo")}}
  add(s,1,2,"Casamento",75);return s
 end
@@ -41,13 +44,57 @@ function M.status(s,i)
  local out={};for _,r in ipairs(M.connections(s,i)) do if not r.secret or other(r,i)==0 or i==0 then out[#out+1]=r.kind.." com "..name(s,other(r,i))..(r.secret and " (secreto)" or "") end end
  return #out>0 and table.concat(out,", ") or "Sem vínculo conhecido"
 end
+local function pending(s,i)
+ for _,p in ipairs(s.plans) do if p.partner==i then return true end end
+ return false
+end
+local function meet(s)
+ if #s.people>=24 then return false,"Limite de 24 contatos atingido." end
+ local gender=pick({"Homem","Mulher"})
+ local used={};for _,n in ipairs(s.people) do used[n.name]=true end
+ local fullname
+ for attempt=1,100 do
+  local candidate=pick(names[gender]).." "..pick(surnames)
+  if not used[candidate] then fullname=candidate;break end
+ end
+ fullname=fullname or ("Contato "..(#s.people+1))
+ local n=npc(fullname,gender,math.random(18,55),pick({"Vizinho(a)","Colega","Conhecido(a)"}))
+ s.people[#s.people+1]=n;s.energy=s.energy-1
+ log(s,"Você conheceu "..n.name..".")
+ return true,n.name.." foi adicionado aos contatos."
+end
 function M.act(s,id,i)
+ if id=="meet" then if s.energy<=0 then return false,"Avance a semana." end;return meet(s) end
  if id=="work" then if s.energy<=0 then return false,"Avance a semana." end;s.energy=s.energy-1;s.money=s.money+250;log(s,"Você recebeu R$ 250.");return true end
  local n=s.people[i]; if not n or n.age<18 or s.age<18 then return false,"Contato indisponível." end
  local r=M.link(s,0,i)
  if id=="stop" then if not r and not n.interest then return false,"Não há romance." end;if r then remove(s,r) end;n.interest=false;log(s,"Você encerrou o romance com "..n.name..".");return true end
  if s.energy<=0 then return false,"Avance a semana." end
- if id=="talk" then n.trust=clamp(n.trust+10);if n.cooldown==0 then n.attraction=clamp(n.attraction+2) end;if r then r.quality=clamp(r.quality+5) end;s.energy=s.energy-1;log(s,"Você conversou com "..n.name..".");return true end
+ if id=="talk" then n.trust=clamp(n.trust+(n.personality=="Sociável" and 13 or n.personality=="Reservado(a)" and 7 or 10));if n.cooldown==0 then n.attraction=clamp(n.attraction+2) end;if r then r.quality=clamp(r.quality+5) end;s.energy=s.energy-1;log(s,"Você conversou com "..n.name..".");return true end
+ if id=="marry" then
+  if not r or r.kind~="Namoro" then return false,"É necessário um namoro." end
+  if r.secret or conflict(s,0,r) or conflict(s,i,r) then return false,"Resolva os compromissos exclusivos antes do casamento." end
+  for _,a in ipairs({0,i}) do
+   for _,v in ipairs(M.connections(s,a)) do if v~=r and v.kind=="Casamento" then return false,"Já existe um casamento." end end
+  end
+  if s.week-r.since<8 or r.quality<75 or n.trust<70 then return false,"Requer 8 semanas de namoro, qualidade 75 e confiança 70." end
+  if s.money<500 then return false,"Reserve R$ 500 para a cerimônia." end
+  if n.cooldown>0 then return false,"Respeite a recusa anterior." end
+  s.energy=s.energy-1
+  if n.marriageDesire<55 then n.cooldown=3;log(s,n.name.." não deseja casar agora.");return true end
+  s.money=s.money-500;r.kind="Casamento";log(s,"Você e "..n.name.." se casaram.");return true
+ end
+ if id=="family" then
+  if not r or r.secret or conflict(s,0,r) or conflict(s,i,r) or r.quality<75 or n.trust<75 then return false,"Requer vínculo estável, conhecido e sem conflito de exclusividade." end
+  if n.cooldown>0 then return false,"Respeite a recusa anterior." end
+  if pending(s,i) or #s.plans>0 then return false,"Já existe um planejamento em andamento." end
+  if #s.children>=8 then return false,"Limite de oito filhos neste protótipo." end
+  if s.money<1000 then return false,"Reserve R$ 1.000 para preparar a chegada." end
+  s.energy=s.energy-1
+  if n.familyDesire<60 then n.cooldown=3;log(s,n.name.." não deseja aumentar a família agora.");return true end
+  s.money=s.money-1000;s.plans[#s.plans+1]={partner=i,due=s.week+4}
+  log(s,"Vocês decidiram planejar a chegada de uma criança.");return true
+ end
  if id=="open" then
   if not r or r.agreement=="open" then return false,"É necessário um vínculo exclusivo." end
   s.energy=s.energy-1
@@ -58,7 +105,7 @@ function M.act(s,id,i)
  if n.cooldown>0 then return false,"Respeite a recusa anterior." end
  if id=="date" and not n.interest and not r then return false,"É necessário interesse mútuo." end
  s.energy=s.energy-1
- local score=n.attraction*.55+n.trust*.45+bonus(n,s)
+ local score=n.attraction*.55+n.trust*.45+bonus(n,s)+(n.personality=="Romântico(a)" and 5 or 0)
  if conflict(s,i,r) then score=score-n.loyalty*.35 end
  if score<n.boundary then n.cooldown=3;n.interest=false;log(s,n.name.." recusou a proposta.");return true end
  n.interest=true;n.attraction=clamp(n.attraction+8);n.trust=clamp(n.trust+4)
@@ -88,6 +135,7 @@ local function discovery(s,r)
   if v.quality<35 then remove(s,v);log(s,"Um relacionamento terminou após a descoberta.") end
  end
 end
+function M.childAge(s,c) return math.floor((s.week-c.born)/52) end
 function M.advance(s)
  s.week=s.week+1;s.energy=3
  if (s.week-1)%52==0 then s.age=s.age+1;for _,n in ipairs(s.people) do n.age=n.age+1 end end
@@ -100,11 +148,32 @@ function M.advance(s)
     elseif math.random()<.20 then discovery(s,r) end
    end
    if M.link(s,r.a,r.b)==r then
+    if r.a~=0 and r.b~=0 and r.kind=="Namoro" and not r.secret and r.quality>=75 and s.week-r.since>=12 and not conflict(s,r.a,r) and not conflict(s,r.b,r) and actor(s,r.a).marriageDesire>=65 and actor(s,r.b).marriageDesire>=65 and math.random()<.025 then r.kind="Casamento";log(s,name(s,r.a).." e "..name(s,r.b).." se casaram.") end
     r.quality=clamp(r.quality+math.random(-4,3))
     if r.quality<20 then remove(s,r);log(s,"O vínculo entre "..name(s,r.a).." e "..name(s,r.b).." terminou.") end
    end
   end
  end
+ -- Planejamento familiar: filhos ficam em uma coleção separada de contatos românticos.
+ for i=#s.plans,1,-1 do
+  local p=s.plans[i]
+  local r=M.link(s,0,p.partner)
+  if not r then
+   table.remove(s.plans,i);s.money=s.money+1000;log(s,"O planejamento familiar foi cancelado após a separação; reserva devolvida.")
+  elseif s.week>=p.due then
+   local gender=pick({"Homem","Mulher"})
+   local child={id=#s.children+1,name=pick(names[gender]),gender=gender,born=s.week,parents={0,p.partner},care=100}
+   s.children[#s.children+1]=child;table.remove(s.plans,i);log(s,"A família cresceu: "..child.name.." chegou.")
+  end
+ end
+ local cost=0
+ for _,c in ipairs(s.children) do
+  if M.childAge(s,c)<18 then
+   if s.money>=60 then s.money=s.money-60;cost=cost+60;c.care=clamp(c.care+2)
+   else c.care=clamp(c.care-5) end
+  end
+ end
+ if cost>0 then log(s,"Despesas familiares: R$ "..cost..".") end
  -- NPCs podem formar vínculos entre si sem participação do jogador.
  for a=1,#s.people-1 do for b=a+1,#s.people do
   local x,y=s.people[a],s.people[b]
