@@ -6,6 +6,8 @@ local health=require("health")
 local legacy=require("legacy")
 local social=require("social")
 M.memoryKinds=social.kinds
+local events=require("events")
+M.eventSpec=events.spec;M.eventDescription=events.describe
 M.estate=legacy.estate
 M.npcJob=life.job;M.npcProperty=life.property;M.present=life.present
 M.homes=city.homes;M.places=city.places;M.assets=city.assets;M.housingCost=city.housingCost;M.livingCost=city.cost
