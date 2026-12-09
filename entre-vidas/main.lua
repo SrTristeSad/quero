@@ -32,7 +32,7 @@ end
 function love.draw()
  love.graphics.clear(.96,.96,.98);buttons={}
  local w,h=love.graphics.getDimensions()
- text("ENTRE VIDAS | Protótipo 0.6",24,20,500)
+ text("ENTRE VIDAS | Protótipo 0.7",24,20,500)
  if not s then
   text("Crie seu personagem adulto",24,70)
   button(24,110,240,"Gênero: "..gender,function() gender=gender=="Homem" and "Mulher" or "Homem" end)
@@ -46,15 +46,36 @@ function love.draw()
   if confirmNew then s=nil;selected=1;page=1;view="people";confirmNew=false else confirmNew=true end
  end)
  if confirmNew then button(w-290,14,94,"Cancelar",function() confirmNew=false end) end
- button(24,120,180,"Economia",function() view=view=="economy" and "people" or "economy" end)
- button(214,120,180,"Próxima semana",function() sim.advance(s);notice="";persist(s) end)
- button(404,120,170,"Conhecer pessoa",function()
+ button(24,120,130,"Economia",function() view=view=="economy" and "people" or "economy" end)
+ button(164,120,130,"Próxima semana",function() local ok,msg=sim.advance(s);notice=msg or "";if ok then persist(s) end end)
+ button(304,120,130,"Conhecer pessoa",function()
   local ok,msg=sim.act(s,"meet");notice=msg or ""
   if ok then selected=#s.people;page=math.ceil(selected/5);view="people";persist(s) end
  end)
- button(584,120,135,view=="family" and "Pessoas" or "Família",function() view=view=="family" and "people" or "family" end)
- button(729,120,135,view=="city" and "Pessoas" or "Cidade",function() view=view=="city" and "people" or "city" end)
- if view=="city" then
+ button(444,120,130,view=="family" and "Pessoas" or "Família",function() view=view=="family" and "people" or "family" end)
+ button(584,120,130,view=="city" and "Pessoas" or "Cidade",function() view=view=="city" and "people" or "city" end)
+ button(724,120,130,view=="health" and "Pessoas" or "Saúde",function() view=view=="health" and "people" or "health" end)
+ if not s.vitals.alive then
+  text("Esta vida chegou ao fim aos "..s.age.." anos.",24,178,460)
+  text("Patrimônio imobiliário: R$ "..sim.assets(s).." | Saldo: R$ "..s.money,24,210,460)
+  text("Filhos: "..#s.children.." | Dívidas: R$ "..s.finance.debt,24,244,460)
+  text("O histórico foi preservado. Use Nova vida para reiniciar. A sucessão será adicionada em outra versão.",24,286,460)
+ elseif view=="health" then
+  local v=s.vitals
+  text("Atributos e bem-estar",24,178,460)
+  local attrs={{"Saúde",v.health},{"Condicionamento",v.fitness},{"Humor",v.mood},{"Intelecto",v.intellect},{"Carisma",v.charisma}}
+  for i,a in ipairs(attrs) do
+   local y=220+(i-1)*42
+   text(a[1].." | "..a[2].."/100",24,y,460)
+   love.graphics.setColor(.85,.88,.92);love.graphics.rectangle("fill",24,y+22,440,8,3,3)
+   love.graphics.setColor(.23,.52,.67);love.graphics.rectangle("fill",24,y+22,440*a[2]/100,8,3,3)
+  end
+  text(v.illness>0 and "Doença: "..v.illness.." semana(s) de recuperação" or "Sem doença ativa",24,438,460)
+  button(24,474,215,"Descansar",function() action("rest") end)
+  button(249,474,215,"Exercitar-se",function() action("exercise") end)
+  button(24,516,215,"Estudar",function() action("read") end)
+  button(249,516,215,"Consulta (R$ 120)",function() action("doctor") end)
+ elseif view=="city" then
   local home=sim.homes[s.city.home]
   text("Moradia: "..home.name.." | "..home.district,24,178,460)
   text("Custo semanal: R$ "..sim.housingCost(s).." | Imóveis: R$ "..sim.assets(s),24,200,460)
@@ -111,7 +132,7 @@ function love.draw()
  text("Pessoas ("..#s.people..")",24,178)
  for i=(page-1)*5+1,math.min(page*5,#s.people) do
   local n=s.people[i];local idx=i
-  button(24,208+((i-1)%5)*46,200,n.name,function() selected=idx end)
+  button(24,208+((i-1)%5)*46,200,n.name..(n.vitals.alive and "" or " (falecido)"),function() selected=idx end)
  end
  button(24,448,95,"Anterior",function() page=math.max(1,page-1) end)
  button(129,448,95,"Próximo",function() page=math.min(math.ceil(#s.people/5),page+1) end)
@@ -138,7 +159,7 @@ function love.draw()
  text(notice,24,view=="city" and 625 or 602,450)
  text(saveError~="" and saveError or "Salvamento automático ativo.",24,h-30,w-48)
  local x=500; local y=208
- if view=="people" then
+ if view=="people" and s.vitals.alive then
   local n=s.people[selected]
   text("Vida de "..n.name,x,178,w-x-20)
   text("Profissão: "..sim.npcJob(n),x,208,w-x-20)
@@ -146,7 +167,8 @@ function love.draw()
   text("Moradia: "..sim.homes[n.life.home].name..(n.life.owned and " (própria)" or " (alugada)"),x,256,w-x-20)
   text("Local habitual: "..sim.places[n.life.routine].name,x,280,w-x-20)
   text("Reencontros: "..n.life.encounters,x,304,w-x-20)
-  text("Diário",x,342,w-x-20);y=372
+  text(n.vitals.alive and ("Saúde: "..n.vitals.health.." | Humor: "..n.vitals.mood) or "Falecido(a) na semana "..n.vitals.deathWeek,x,328,w-x-20)
+  text("Diário",x,366,w-x-20);y=396
  else text(view=="economy" and "Extrato financeiro" or "Diário",x,178,w-x-20) end
  local entries=s.log
  if view=="economy" then entries={};for _,e in ipairs(s.finance.history) do entries[#entries+1]="Semana "..e.week..": "..e.label.." | "..(e.amount>0 and "+" or "").."R$ "..e.amount end end
