@@ -79,7 +79,7 @@ local function validate(s)
  for _,e in ipairs(f.history) do if type(e)~="table" or type(e.label)~="string" or not integer(e.week,1,s.week) or not integer(e.amount,-1e11,1e11) then return false end end
  return true
 end
-function S.unpack(raw)
+local function unpackValidated(raw)
  local ok,v=pcall(decode,raw)
  if not ok or type(v)~="table" or not integer(v.seq,1,1e11) or not validate(v.state) then return nil end
  -- Older 0.4 saves have no city data; preserve their financial and social state.
@@ -157,10 +157,20 @@ function S.unpack(raw)
  for _,n in ipairs(state.people) do if not preferences.valid(n.preferences) then return nil end end
  return state,v.seq
 end
+function S.unpack(raw)
+ local ok,state,seq=pcall(unpackValidated,raw)
+ if ok then return state,seq end
+ return nil
+end
+local function readSlot(fs,path)
+ local ok,raw=pcall(fs.read,path)
+ if ok then return raw end
+ return nil
+end
 function S.load(fs)
  local best,seq=nil,0
  for _,path in ipairs({"life-a.sav","life-b.sav"}) do
-  local raw=fs.read(path)
+  local raw=readSlot(fs,path)
   local state,n=S.unpack(raw)
   if state and n>seq then best,seq=state,n end
  end
@@ -172,8 +182,9 @@ function S.write(fs,state,seq)
  if not ok then return false,seq end
  if not S.unpack(data) then return false,seq end
  local path=nextSeq%2==1 and "life-a.sav" or "life-b.sav"
- if not fs.write(path,data) then return false,seq end
- local saved,n=S.unpack(fs.read(path))
+ local wrote,result=pcall(fs.write,path,data)
+ if not wrote or not result then return false,seq end
+ local saved,n=S.unpack(readSlot(fs,path))
  if not saved or n~=nextSeq then return false,seq end
  return true,nextSeq
 end
