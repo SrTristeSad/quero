@@ -1,4 +1,4 @@
-# Vidas Infinitas 0.6
+# Vidas Infinitas 0.7
 
 Simulador de vida com elementos de RPG, em Lua e LÖVE2D.
 
@@ -42,3 +42,9 @@ Perfis com dois interesses, objetivo pessoal e progresso. Afinidade, confiança,
 - social.lua: extensão social.
 - test_social.lua: testes de regressão; execute `lua test_social.lua`.
 - Testes de execução desta versão ainda não realizados; a validação gráfica permanece pendente.
+
+## Acontecimentos interativos (0.7)
+Oito modelos de eventos condicionais: projeto escolar, bolsa, missão profissional, ajuda familiar, conversa de casal, reparo, amizade e descanso. Após avançar um ano há uma chance de evento, com peso e intervalo de três anos por tipo. O jogador escolhe entre alternativas de custo, relações, atributos e consequências futuras. Eventos pendentes impedem avançar ou executar ações e são preservados no salvamento. Consequências agendadas são aplicadas no próximo ano, com identificação do personagem e contato. O histórico guarda até 40 decisões. A sucessão cancela pendências da vida anterior. O conteúdo é inicial, sem mudança real de cidade ou simulação de infidelidade.
+- events.lua: motor e catálogo de acontecimentos.
+- test_events.lua: testes de regressão; execute `lua test_events.lua` e os testes anteriores.
+- Testes de execução e validação gráfica desta versão ainda pendentes.

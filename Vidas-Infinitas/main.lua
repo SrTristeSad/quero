@@ -1,4 +1,4 @@
-local sim=require('social')
+local sim=require('events')
 local s,tab,selected,notice,offset='','Vida',1,'',0
 local buttons,fonts={},{}
 local careerPage,jobPage=1,1
@@ -205,6 +205,25 @@ local function health()
   text('Hábitos prejudiciais disponíveis apenas para adultos. Eles aumentam o desgaste anual; buscar apoio reduz a dependência.',302,555,14,C.muted,430)
  end
 end
+local function eventDialog(e)
+ -- Remove background hit targets so no actions or resets bypass a pending choice.
+ buttons={}
+ rect(0,0,W,H,{.10,.14,.20,.65})
+ panel(250,96,600,528)
+ text('ACONTECIMENTO • '..s.age..' anos',278,119,14,C.accent)
+ text(e.title,278,151,24,C.ink,544)
+ text(e.description,278,199,16,C.ink,544)
+ local y=283
+ for i,o in ipairs(e.options) do
+  local idx=i
+  btn(278,y,544,40,o.label,function()
+   local ok,msg=sim.choose(s,idx); notice=msg; if ok then save() end
+  end,o.enabled,true)
+  text(o.enabled and o.hint or 'Indisponível: saldo ou contato insuficiente.',286,y+45,12,C.muted,528)
+  y=y+88
+ end
+ text('A decisão será salva antes de você avançar.',278,588,12,C.muted,544)
+end
 function love.draw()
  local sw,sh=love.graphics.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2; love.graphics.clear(C.bg); love.graphics.push(); love.graphics.translate(ox,oy); love.graphics.scale(scale); buttons={}
  rect(0,0,W,H,C.bg); rect(0,0,W,74,C.white); text('Vidas Infinitas',28,19,32,C.ink); text('Uma vida. Inúmeros caminhos.',300,31,14,C.muted)
@@ -212,7 +231,7 @@ function love.draw()
  panel(24,92,248,565); rect(42,110,56,56,C.pale,12); text(s.name:sub(1,1),42,120,24,C.accent,56,'center'); text(s.name,109,115,16,C.ink,148); text(s.age..' anos',109,145,14,C.muted)
  text('Geração '..s.generation..' | '..s.background,42,185,14,C.muted,210); text('Profissão',42,223,12,C.muted); text(s.economy.retired and 'Aposentado(a)' or (s.job>0 and sim.jobs[s.job].title or (s.age<18 and 'Estudante' or 'Sem emprego')),42,242,16,C.ink,210)
  text('AÇÕES NESTE ANO',42,295,12,C.muted); for i=1,3 do rect(42+(i-1)*68,316,60,9,i<=s.actions and C.accent or C.line,4) end
- text(s.actions..' de 3 disponíveis',42,335,14,C.muted); btn(42,370,212,47,s.alive and 'Avançar um ano' or 'Vida encerrada',function() sim.advance(s); notice=''; save() end,s.alive,true)
+ text(s.actions..' de 3 disponíveis',42,335,14,C.muted); btn(42,370,212,47,s.alive and 'Avançar um ano' or 'Vida encerrada',function() local ok,msg=sim.advance(s); notice=msg or ''; if ok then save() end end,s.alive,true)
  text(s.alive and 'Use suas ações antes de avançar a idade.' or 'Abra Pessoas e escolha um filho vivo para continuar sua família.',42,435,14,C.muted,212)
  if not s.alive then btn(42,493,212,36,'Escolher herdeiro',function() tab='Pessoas'; local h=sim.heirs(s); selected=h[1] or 1; offset=math.floor((selected-1)/5)*5; socialPage=1 end,#sim.heirs(s)>0,true) end
  btn(42,548,212,36,'Salvar partida',function() if save() then notice='Partida salva.' end end,true); btn(42,593,212,36,'Nova vida',function() tab='Confirmar' end,true)
@@ -221,7 +240,8 @@ function love.draw()
  if tab=='Vida' then home() elseif tab=='Carreira' then career() elseif tab=='Pessoas' then social() elseif tab=='Saúde' then health() elseif tab=='Finanças' then finance() else text('Começar outra vida?',302,190,24); text('A partida atual será substituída. Esta ação não pode ser desfeita.',302,240,16,C.muted,430); btn(302,310,208,42,'Confirmar',newlife,true,true); btn(520,310,212,42,'Cancelar',function() tab='Vida' end,true) end
  panel(762,92,314,565); text('Diário de vida',780,114,24); text('Os acontecimentos mais recentes',780,150,12,C.muted)
  local y=183; for i,e in ipairs(s.log) do local _,lines=fonts[14]:getWrap(e.text,278); local h=#lines*18+39; if y+h>642 then break end; text(e.age..' anos',780,y,12,C.accent); text(e.text,780,y+19,14,C.ink,278); rect(780,y+h-8,278,1,C.line); y=y+h end
- text(notice~='' and notice or 'Protótipo 0.6 • Salvamento automático',24,674,14,C.muted,1052)
+ text(notice~='' and notice or 'Protótipo 0.7 • Salvamento automático',24,674,14,C.muted,1052)
+ local event=sim.pending(s); if event then eventDialog(event) end
  love.graphics.pop()
 end
 function love.mousepressed(x,y,b) if b~=1 then return end; x,y=(x-ox)/scale,(y-oy)/scale; for i=#buttons,1,-1 do local r=buttons[i]; if x>=r.x and x<=r.x+r.w and y>=r.y and y<=r.y+r.h then r.fn(); return end end end
