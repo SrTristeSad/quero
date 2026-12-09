@@ -1,4 +1,4 @@
-# Vidas Infinitas 0.9
+# Vidas Infinitas 0.10
 
 Simulador de vida com elementos de RPG, em Lua e LÖVE2D.
 
@@ -62,3 +62,9 @@ A aba Finanças foi dividida em Resumo, Empresa e Imóveis. Uma empresa pode atu
 - enterprise.lua: ações de gestão.
 - test_enterprise.lua: regressões; execute `lua test_enterprise.lua` e suítes anteriores.
 - A execução dos testes e a validação gráfica ainda estão pendentes.
+
+## Interface e legado (0.10)
+Modo retrato para proporções estreitas, com navegação entre conteúdo, diário e opções, controles por toque e avanço anual fixo. Modo paisagem mantém a interface anterior. Avatares vetoriais procedurais, com tom de pele, cabelo, penteado e roupa personalizáveis sem gastar ações. Aba Legado: árvore familiar imediata, oito conquistas persistentes e histórico das gerações. Aparência dos herdeiros e NPCs preservada. Sem recursos gráficos externos, APK ou validação em aparelho real; os retratos são estilizados e não há editor de corpo. Testes de execução e validação visual pendentes.
+- presentation.lua: aparência, conquistas e família.
+- avatar.lua: desenho vetorial dos retratos.
+- test_presentation.lua: regressões.

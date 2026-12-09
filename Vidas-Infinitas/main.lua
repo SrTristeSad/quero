@@ -1,4 +1,5 @@
-local sim=require('enterprise')
+local sim=require('presentation')
+local avatar=require('avatar')
 local s,tab,selected,notice,offset='','Vida',1,'',0
 local buttons,fonts={},{}
 local careerPage,jobPage=1,1
@@ -8,6 +9,9 @@ local cityChoice,districtChoice=1,2
 local socialPage=1
 local goalChoice,interestChoice=1,1
 local W,H=1100,720
+local mobile=false
+local mobileScreen='Conteúdo'
+local legacyPage,childPage,historyPage=1,1,1
 local scale,ox,oy=1,0,0
 local C={bg={.94,.95,.97},white={1,1,1},ink={.12,.17,.23},muted={.38,.44,.51},line={.86,.89,.92},accent={.13,.38,.72},pale={.89,.93,.99},green={.13,.57,.39},red={.78,.25,.29},gold={.84,.57,.18}}
 local function color(c) love.graphics.setColor(c) end
@@ -115,7 +119,7 @@ local function social()
   btn(302,527,100,32,'Anterior',function() offset=math.max(0,offset-5) end,offset>0)
   btn(410,527,100,32,'Próximo',function() offset=offset+5 end,offset+5<#s.npcs)
   if n then
-   text(n.name,525,306,16,C.ink,207); text(n.relation..' | '..n.age..' anos',525,332,14,C.muted,207)
+   avatar.draw(n,525,305,43); text(n.name,574,306,14,C.ink,158); text(n.relation..' | '..n.age..' anos',574,332,12,C.muted,158)
    text(n.personality..' | '..sim.status(s,selected),525,357,14,C.ink,207)
    text(n.job,525,396,12,C.muted,207)
    bar(525,423,207,'Afinidade',n.bond,C.green)
@@ -269,6 +273,55 @@ local function health()
   text('Hábitos prejudiciais disponíveis apenas para adultos. Eles aumentam o desgaste anual; buscar apoio reduz a dependência.',302,555,14,C.muted,430)
  end
 end
+local function legacy()
+ text('Legado e identidade',302,180,24)
+ for i,label in ipairs({'Aparência','Família','Conquistas','Histórico'}) do
+  btn(302+(i-1)*108,216,104,36,label,function() legacyPage=i end,true,legacyPage==i)
+ end
+ if legacyPage==1 then
+  avatar.draw(s,302,280,140)
+  text(s.name,460,287,20,C.ink,270)
+  text(s.age..' anos | Geração '..s.generation,460,326,14,C.muted,270)
+  for i,k in ipairs({'skin','hair','style','shirt'}) do
+   local labels={skin='Tom de pele',hair='Cor do cabelo',style='Penteado',shirt='Roupa'}
+   action(302+((i-1)%2)*218,445+math.floor((i-1)/2)*48,208,labels[k]..' '..s.appearance[k],'appearance',k)
+  end
+  text('Personalizar não consome ações anuais.',302,555,14,C.muted,430)
+ elseif legacyPage==2 then
+  local parents,children=sim.family(s)
+  local function node(p,x,y,w)
+   rect(x,y,w,74,C.pale,9); avatar.draw(p,x+6,y+7,46)
+   text(p.name,x+58,y+7,12,C.ink,w-64); text(p.age..' anos',x+58,y+48,12,C.muted,w-64)
+  end
+  for i=1,math.min(2,#parents) do node(parents[i].person,302+(i-1)*218,270,208) end
+  if #parents==0 then text('Pais não registrados.',302,290,14,C.muted) end
+  rect(516,344,2,24,C.line); node(s,411,368,208)
+  rect(516,442,2,24,C.line)
+  local pages=math.max(1,math.ceil(#children/2)); childPage=math.min(childPage,pages)
+  for i=1,2 do local c=children[(childPage-1)*2+i]; if c then node(c.person,302+(i-1)*218,466,208) end end
+  if #children==0 then text('Sem filhos registrados.',302,487,14,C.muted,430,'center') end
+  btn(302,565,120,34,'Anterior',function() childPage=childPage-1 end,childPage>1)
+  text('Filhos '..#children..' | '..childPage..'/'..pages,428,574,12,C.muted,178,'center')
+  btn(612,565,120,34,'Próximo',function() childPage=childPage+1 end,childPage<pages)
+ elseif legacyPage==3 then
+  for i,a in ipairs(sim.achievements) do
+   local y=265+(i-1)*45; local unlocked=s.achievements[a.id]
+   rect(302,y,430,41,unlocked and C.pale or C.bg,6)
+   text((unlocked and 'OK  ' or '—  ')..a.name,311,y+3,14,unlocked and C.green or C.muted,412)
+   text(unlocked and ('Geração '..unlocked.generation..' · '..unlocked.age..' anos') or a.description,311,y+21,12,C.muted,412)
+  end
+ else
+  text('Geração atual: '..s.generation,302,270,16)
+  local history=s.legacy or {}; local pages=math.max(1,math.ceil(#history/5)); historyPage=math.min(historyPage,pages)
+  for i=1,5 do
+   local h=history[(historyPage-1)*5+i]
+   if h then local y=310+(i-1)*48; text(h.name,302,y,14); text(h.age..' anos | herança R$ '..h.estate,302,y+20,12,C.muted,430) end
+  end
+  if #history==0 then text('A história da família está começando.',302,322,14,C.muted,430) end
+  btn(302,575,120,34,'Anterior',function() historyPage=historyPage-1 end,historyPage>1)
+  btn(612,575,120,34,'Próximo',function() historyPage=historyPage+1 end,historyPage<pages)
+ end
+end
 local function eventDialog(e)
  -- Remove background hit targets so no actions or resets bypass a pending choice.
  buttons={}
@@ -288,11 +341,11 @@ local function eventDialog(e)
  end
  text('A decisão será salva antes de você avançar.',278,588,12,C.muted,544)
 end
-function love.draw()
- local sw,sh=love.graphics.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2; love.graphics.clear(C.bg); love.graphics.push(); love.graphics.translate(ox,oy); love.graphics.scale(scale); buttons={}
+local function desktopDraw()
+ buttons={}
  rect(0,0,W,H,C.bg); rect(0,0,W,74,C.white); text('Vidas Infinitas',28,19,32,C.ink); text('Uma vida. Inúmeros caminhos.',300,31,14,C.muted)
  text('R$ '..s.money,760,19,24,C.green,310,'right'); text('Saldo disponível',760,48,12,C.muted,310,'right')
- panel(24,92,248,565); rect(42,110,56,56,C.pale,12); text(s.name:sub(1,1),42,120,24,C.accent,56,'center'); text(s.name,109,115,16,C.ink,148); text(s.age..' anos',109,145,14,C.muted)
+ panel(24,92,248,565); avatar.draw(s,42,110,56); text(s.name,109,115,16,C.ink,148); text(s.age..' anos',109,145,14,C.muted)
  text('Geração '..s.generation..' | '..sim.city(s).name,42,185,14,C.muted,210); text('Profissão',42,223,12,C.muted); text(s.economy.retired and 'Aposentado(a)' or (s.job>0 and sim.jobs[s.job].title or (s.age<18 and 'Estudante' or 'Sem emprego')),42,242,16,C.ink,210)
  text('AÇÕES NESTE ANO',42,295,12,C.muted); for i=1,3 do rect(42+(i-1)*68,316,60,9,i<=s.actions and C.accent or C.line,4) end
  text(s.actions..' de 3 disponíveis',42,335,14,C.muted); btn(42,370,212,47,s.alive and 'Avançar um ano' or 'Vida encerrada',function() local ok,msg=sim.advance(s); notice=msg or ''; if ok then save() end end,s.alive,true)
@@ -300,12 +353,63 @@ function love.draw()
  if not s.alive then btn(42,493,212,36,'Escolher herdeiro',function() tab='Pessoas'; local h=sim.heirs(s); selected=h[1] or 1; offset=math.floor((selected-1)/5)*5; socialPage=1 end,#sim.heirs(s)>0,true) end
  btn(42,548,212,36,'Salvar partida',function() if save() then notice='Partida salva.' end end,true); btn(42,593,212,36,'Nova vida',function() tab='Confirmar' end,true)
  panel(284,92,466,565)
- for i,t in ipairs({'Vida','Carreira','Pessoas','Saúde','Finanças','Moradia'}) do local x=300+(i-1)*73; btn(x,108,70,42,t,function() tab=t end,true,tab==t) end
- if tab=='Vida' then home() elseif tab=='Carreira' then career() elseif tab=='Pessoas' then social() elseif tab=='Saúde' then health() elseif tab=='Finanças' then finance() elseif tab=='Moradia' then residence() else text('Começar outra vida?',302,190,24); text('A partida atual será substituída. Esta ação não pode ser desfeita.',302,240,16,C.muted,430); btn(302,310,208,42,'Confirmar',newlife,true,true); btn(520,310,212,42,'Cancelar',function() tab='Vida' end,true) end
+ for i,t in ipairs({'Vida','Carreira','Pessoas','Saúde','Finanças','Moradia','Legado'}) do local x=300+(i-1)*63; btn(x,108,60,42,t,function() tab=t end,true,tab==t) end
+ if tab=='Vida' then home() elseif tab=='Carreira' then career() elseif tab=='Pessoas' then social() elseif tab=='Saúde' then health() elseif tab=='Finanças' then finance() elseif tab=='Moradia' then residence() elseif tab=='Legado' then legacy() else text('Começar outra vida?',302,190,24); text('A partida atual será substituída. Esta ação não pode ser desfeita.',302,240,16,C.muted,430); btn(302,310,208,42,'Confirmar',newlife,true,true); btn(520,310,212,42,'Cancelar',function() tab='Vida' end,true) end
  panel(762,92,314,565); text('Diário de vida',780,114,24); text('Os acontecimentos mais recentes',780,150,12,C.muted)
  local y=183; for i,e in ipairs(s.log) do local _,lines=fonts[14]:getWrap(e.text,278); local h=#lines*18+39; if y+h>642 then break end; text(e.age..' anos',780,y,12,C.accent); text(e.text,780,y+19,14,C.ink,278); rect(780,y+h-8,278,1,C.line); y=y+h end
- text(notice~='' and notice or 'Protótipo 0.9 • Salvamento automático',24,674,14,C.muted,1052)
- local event=sim.pending(s); if event then eventDialog(event) end
+ text(notice~='' and notice or 'Protótipo 0.10 • Salvamento automático',24,674,14,C.muted,1052)
+end
+local function shifted(dx,dy,draw)
+ local first=#buttons+1
+ love.graphics.push(); love.graphics.translate(dx,dy); draw(); love.graphics.pop()
+ for i=first,#buttons do local b=buttons[i]; b.x=b.x+dx; b.y=b.y+dy end
+end
+local function phoneDraw()
+ buttons={}
+ rect(0,0,480,800,C.bg); rect(0,0,480,88,C.white)
+ avatar.draw(s,14,12,60); text(s.name,84,13,20,C.ink,278)
+ text(s.age..' anos | Geração '..s.generation,84,45,14,C.muted,278)
+ text('R$ '..s.money,265,65,12,C.green,200,'right')
+ for i,label in ipairs({'Conteúdo','Diário','Opções'}) do btn(10+(i-1)*155,96,150,42,label,function() mobileScreen=label end,true,mobileScreen==label) end
+ if mobileScreen=='Conteúdo' then
+  for i,t in ipairs({'Vida','Carreira','Pessoas','Saúde','Finanças','Moradia','Legado'}) do
+   local col=(i-1)%4; local row=math.floor((i-1)/4)
+   btn(10+col*116,146+row*42,112,38,t,function() tab=t end,true,tab==t)
+  end
+  rect(7,232,466,466,C.white,12)
+  shifted(-284,62,function()
+   if tab=='Vida' then home() elseif tab=='Carreira' then career() elseif tab=='Pessoas' then social() elseif tab=='Saúde' then health() elseif tab=='Finanças' then finance() elseif tab=='Moradia' then residence() elseif tab=='Legado' then legacy() else tab='Vida'; home() end
+  end)
+ elseif mobileScreen=='Diário' then
+  panel(10,150,460,546); text('Diário de vida',24,165,24)
+  local y=209
+  for _,e in ipairs(s.log) do local _,lines=fonts[14]:getWrap(e.text,430); local h=#lines*18+37; if y+h>686 then break end; text(e.age..' anos',24,y,12,C.accent); text(e.text,24,y+18,14,C.ink,430); y=y+h end
+ else
+  panel(10,150,460,546); text('Opções da partida',24,171,24)
+  btn(24,224,432,46,'Salvar partida',function() if save() then notice='Partida salva.' end end,true)
+  btn(24,282,432,46,'Nova vida (confirmar)',function() tab='Confirmar' end,true)
+  if tab=='Confirmar' then text('A partida atual será substituída.',24,348,16,C.red,432); btn(24,385,208,44,'Confirmar',function() newlife(); mobileScreen='Conteúdo' end,true); btn(248,385,208,44,'Cancelar',function() tab='Vida' end,true) end
+  if not s.alive then btn(24,455,432,46,'Escolher herdeiro',function() local h=sim.heirs(s); selected=h[1] or 1; offset=math.floor((selected-1)/5)*5; socialPage=1; tab='Pessoas'; mobileScreen='Conteúdo' end,#sim.heirs(s)>0) end
+ end
+ text(notice~='' and notice or (s.actions..' ações disponíveis'),12,704,12,C.muted,456)
+ btn(12,746,456,46,s.alive and 'Avançar um ano' or 'Vida encerrada',function() local ok,msg=sim.advance(s); notice=msg or ''; if ok then save() end end,s.alive,true)
+end
+function love.draw()
+ local sw,sh=love.graphics.getDimensions(); mobile=sw/sh<.9
+ local vw,vh=mobile and 480 or W,mobile and 800 or H
+ scale=math.min(sw/vw,sh/vh); ox=(sw-vw*scale)/2; oy=(sh-vh*scale)/2
+ love.graphics.clear(C.bg); love.graphics.push(); love.graphics.translate(ox,oy); love.graphics.scale(scale)
+ if mobile then phoneDraw() else desktopDraw() end
+ local event=sim.pending(s)
+ if event then
+  if mobile then
+   buttons={}; rect(0,0,480,800,{.10,.14,.20,.72}); panel(10,110,460,580)
+   text(event.title,28,134,24,C.ink,424); text(event.description,28,203,16,C.ink,424)
+   for i,o in ipairs(event.options) do local idx=i; local y=315+(i-1)*105; btn(28,y,424,48,o.label,function() local ok,msg=sim.choose(s,idx); notice=msg; if ok then save() end end,o.enabled,true); text(o.hint,28,y+53,12,C.muted,424) end
+  else eventDialog(event) end
+ end
  love.graphics.pop()
 end
-function love.mousepressed(x,y,b) if b~=1 then return end; x,y=(x-ox)/scale,(y-oy)/scale; for i=#buttons,1,-1 do local r=buttons[i]; if x>=r.x and x<=r.x+r.w and y>=r.y and y<=r.y+r.h then r.fn(); return end end end
+local function click(x,y) x,y=(x-ox)/scale,(y-oy)/scale; for i=#buttons,1,-1 do local r=buttons[i]; if x>=r.x and x<=r.x+r.w and y>=r.y and y<=r.y+r.h then r.fn(); return end end end
+function love.mousepressed(x,y,b,istouch) if b==1 and not istouch then click(x,y) end end
+function love.touchpressed(id,x,y) click(x,y) end
