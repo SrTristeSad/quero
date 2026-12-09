@@ -1,6 +1,6 @@
 local V=require('transport')
 local silent=function() end
-local s={materials=20,food=10,tech={level=0,fuel=5},transport=V.new()}
+local s={materials=20,food=10,tech={level=0,fuel=5},transport=V.new(),sites=require('sites').new()}
 assert(not V.quote(s,2))
 assert(not V.action(s,'recover',1,silent))
 local t=assert(V.depart(s,1))
@@ -28,4 +28,13 @@ local saved=assert(V.decode(V.encode(s.transport)))
 assert(saved.trips==3 and saved.condition[1]==76)
 assert(not V.decode('0|1|50|0|0|0|0|0|0'))
 assert(not V.decode('1|0|70|0|0|0|0|0|0'))
-print('PASS: exploration, vehicle recovery, fuel, maintenance, cargo and persistence')
+s.sites[3].stock=2
+assert(V.action(s,'select',0,silent))
+local limited=assert(V.depart(s,3))
+local before=s.food
+V.arrive(s,3,limited,silent)
+assert(s.food==before+2 and s.sites[3].stock==0)
+V.arrive(s,3,limited,silent)
+assert(s.food==before+2)
+assert(V.quote(s,3).risk==s.sites[3].infestation)
+print('PASS: exploration, vehicle recovery, fuel, maintenance, limited cargo and persistence')
