@@ -1,4 +1,4 @@
-# Vidas Infinitas 0.8
+# Vidas Infinitas 0.9
 
 Simulador de vida com elementos de RPG, em Lua e LÖVE2D.
 
@@ -55,3 +55,10 @@ Seis cidades fictícias em Brasil, Portugal e Uruguai; três tipos de bairro. A 
 - world.lua: residência e mudança.
 - test_world.lua: regressões. Execute `lua test_world.lua`.
 - Testes de execução e validação gráfica ainda pendentes.
+
+## Patrimônio e empreendedorismo (0.9)
+A aba Finanças foi dividida em Resumo, Empresa e Imóveis. Uma empresa pode atuar em comércio, serviços ou tecnologia, contratar e desligar funcionários, expandir até cinco níveis e divulgar serviços. A sede permanece na cidade de abertura; demanda, custos e habilidade de negócios afetam o resultado anual. A folha salarial é contabilizada no custo anual. É possível comprar até 20 imóveis de investimento (apartamento, casa de aluguel, loja comercial), anunciá-los, retirar anúncios e vender por 90% do preço pago. Aluguéis variam por localização; há vacância e manutenção. A residência principal continua separada. Na sucessão, o valor de liquidação dos novos bens e melhorias é incorporado ao patrimônio, sem dupla contagem do negócio. Partidas anteriores recebem os novos campos; negócios antigos são convertidos automaticamente. Valores provisórios e fictícios. Funcionários e inquilinos são contagens/estados econômicos, ainda não NPCs individuais; não há múltiplas empresas nem negociação de contratos.
+- assets_model.lua: cálculo econômico dos novos ativos.
+- enterprise.lua: ações de gestão.
+- test_enterprise.lua: regressões; execute `lua test_enterprise.lua` e suítes anteriores.
+- A execução dos testes e a validação gráfica ainda estão pendentes.

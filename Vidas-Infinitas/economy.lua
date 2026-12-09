@@ -1,6 +1,7 @@
 -- Financial simulation; all amounts are integer fictional reais.
 local base=require('family')
 local places=require('places')
+local assetModel=require('assets_model')
 local M={jobs=base.jobs,encode=base.encode,heirs=base.heirs}
 local catalog={
  house={label='Casa',price=90000,resale=81000,yearly=1800},
@@ -88,18 +89,20 @@ function M.advance(s)
  if pension>0 then s.money=s.money+pension; log(s,'Aposentadoria: R$ '..pension..'.') end
  local business=0
  if e.assets.business then
-  business=math.random(-3000,9000)
+  business=s.enterprise and s.enterprise.company and assetModel.companyYear(s) or math.random(-3000,9000)
   if business>=0 then s.money=s.money+business else charge(s,-business) end
   log(s,'Resultado anual da empresa: R$ '..business..'.')
  end
  local maintenance=0
  for key,a in pairs(catalog) do if e.assets[key] then maintenance=maintenance+a.yearly end end
+ local rent,rentalCost=0,0
+ if s.enterprise then rent,rentalCost=assetModel.rentalYear(s); s.money=s.money+rent; if rent>0 or rentalCost>0 then log(s,'Aluguéis: R$ '..rent..' | manutenção dos imóveis: R$ '..rentalCost..'.') end end
  local family=places.expense(s,M.dependents(s)*1200)
  local interest=math.floor(e.debt*8/100)
  e.debt=e.debt+interest
- charge(s,maintenance+family)
- e.lastIncome=salary+pension+math.max(0,business)
- e.lastCost=maintenance+family+math.max(0,-business)
+ charge(s,maintenance+family+rentalCost)
+ e.lastIncome=salary+pension+math.max(0,business)+rent
+ e.lastCost=maintenance+family+math.max(0,-business)+rentalCost
  e.lastInterest=interest; e.lastBusiness=business
  if e.lastCost>0 or interest>0 then log(s,'Custos adicionais: R$ '..e.lastCost..' | juros: R$ '..interest..'.') end
  if e.debt>0 and s.money==0 then s.happy=math.max(0,s.happy-4) end

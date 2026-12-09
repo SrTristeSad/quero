@@ -1,8 +1,9 @@
-local sim=require('world')
+local sim=require('enterprise')
 local s,tab,selected,notice,offset='','Vida',1,'',0
 local buttons,fonts={},{}
 local careerPage,jobPage=1,1
 local healthPage=1
+local financePage,propertyChoice,propertyPage,sectorChoice=1,1,1,1
 local cityChoice,districtChoice=1,2
 local socialPage=1
 local goalChoice,interestChoice=1,1
@@ -160,23 +161,68 @@ local function residence()
  text('Mudar de cidade encerra seu emprego. Parceiro e filhos menores mudam juntos. Venda a casa antes de mudar.',302,558,14,C.muted,430)
 end
 local function finance()
- local e=s.economy
+ local e=s.economy; local ent=s.enterprise
  text('Finanças e patrimônio',302,180,24)
- text('Patrimônio líquido: R$ '..sim.netWorth(s),302,218,16,C.ink)
- text('Dívida: R$ '..e.debt..' | Juros anuais: 8%',302,244,14,C.muted)
- local keys={'house','car','business'}
- for i,key in ipairs(keys) do
-  local a=sim.catalog[key]; local y=278+(i-1)*59
-  text(a.label..(e.assets[key] and ' (possui)' or ''),302,y,14)
-  text('R$ '..(e.assets[key] and a.resale or a.price)..' | custo/ano R$ '..a.yearly,302,y+20,12,C.muted)
-  action(620,y,112,e.assets[key] and 'Vender' or 'Comprar',e.assets[key] and 'sell' or 'buy',key)
+ for i,label in ipairs({'Resumo','Empresa','Imóveis'}) do
+  btn(302+(i-1)*145,216,140,34,label,function() financePage=i end,true,financePage==i)
  end
- action(302,463,208,'Empréstimo R$ 5.000','loan')
- action(520,463,212,'Pagar até R$ 5.000','repay')
- action(302,507,430,e.retired and 'Aposentado(a)' or 'Solicitar aposentadoria','retire')
- text('Anos trabalhados: '..e.yearsWorked..' / 10 | idade mínima 65',302,550,12,C.muted,430)
- text('Dependentes menores: '..sim.dependents(s)..' | custos adicionais no último ano: R$ '..e.lastCost,302,574,12,C.muted,430)
- text('Resultado empresa: R$ '..e.lastBusiness..' | juros: R$ '..e.lastInterest,302,610,12,C.muted,430)
+ if financePage==1 then
+  text('Patrimônio líquido: R$ '..sim.netWorth(s),302,265,16)
+  text('Dívida: R$ '..e.debt..' | Juros anuais: 8%',302,292,12,C.muted)
+  for i,key in ipairs({'house','car','business'}) do
+   local item=sim.catalog[key]; local y=319+(i-1)*48
+   text(item.label..(e.assets[key] and ' (possui)' or ''),302,y,14)
+   text('R$ '..(e.assets[key] and item.resale or item.price),302,y+19,12,C.muted)
+   action(620,y,112,e.assets[key] and 'Vender' or 'Comprar',e.assets[key] and 'sell' or 'buy',key)
+  end
+  action(302,470,208,'Empréstimo R$ 5.000','loan')
+  action(520,470,212,'Pagar até R$ 5.000','repay')
+  action(302,513,430,e.retired and 'Aposentado(a)' or 'Solicitar aposentadoria','retire')
+  text('Anos trabalhados: '..e.yearsWorked..'/10 | idade mínima 65',302,557,12,C.muted,430)
+  text('Receita anual: R$ '..e.lastIncome..' | custos extras: R$ '..e.lastCost,302,581,12,C.muted,430)
+  text('Juros: R$ '..e.lastInterest..' | dependentes: '..sim.dependents(s),302,605,12,C.muted,430)
+ elseif financePage==2 then
+  local c=ent.company
+  if not c then
+   text('Você ainda não possui uma empresa.',302,280,16)
+   action(302,328,430,'Abrir empresa — R$ 18.000','buy','business')
+   return
+  end
+  text(sim.sectors[c.sector].name..' | Nível '..c.level..'/5',302,267,16)
+  text('Sede: '..sim.cities[c.city].name..' | Funcionários: '..c.staff..'/'..c.level*2,302,294,14,C.muted,430)
+  text('Receita: R$ '..c.lastRevenue..' | despesas: R$ '..c.lastExpense,302,324,12,C.muted,430)
+  text('Resultado anual: R$ '..c.lastProfit,302,345,16,c.lastProfit>=0 and C.green or C.red)
+  action(302,380,208,'Contratar — R$ 2.500','hire')
+  action(520,380,212,'Desligar — R$ 1.500','fire')
+  action(302,424,208,'Expandir — R$ '..10000*c.level,'upgrade')
+  action(520,424,212,'Divulgar — R$ 1.000','advertise')
+  text('Campanha: '..c.marketing..'/3 | Alterar setor (sem funcionários)',302,474,12,C.muted,430)
+  for i,sector in ipairs(sim.sectors) do action(302+(i-1)*145,500,140,sector.name,'sector',i) end
+  text('Troca de setor: R$ 3.000. Salários e custos variam pela sede.',302,557,12,C.muted,430)
+  text('A empresa pode dar prejuízo e gerar dívida.',302,586,14,C.muted,430)
+ else
+  text('Carteira de imóveis: '..#ent.properties..'/20',302,265,16)
+  text('Aluguel recebido: R$ '..ent.lastRent..' | manutenção: R$ '..ent.lastPropertyCost,302,292,12,C.muted,430)
+  local item=sim.properties[propertyChoice]
+  btn(302,318,42,34,'<',function() propertyChoice=(propertyChoice-2)%#sim.properties+1 end,true)
+  text(item.name,350,326,14,C.ink,334,'center')
+  btn(690,318,42,34,'>',function() propertyChoice=propertyChoice%#sim.properties+1 end,true)
+  action(302,360,430,'Comprar — R$ '..sim.propertyPrice(propertyChoice,s.location.city,s.location.district),'buy_property',propertyChoice)
+  local maxPage=math.max(1,math.ceil(#ent.properties/3)); propertyPage=math.min(propertyPage,maxPage)
+  for i=1,3 do
+   local a=ent.properties[(propertyPage-1)*3+i]
+   if a then
+    local y=411+(i-1)*52
+    text(sim.properties[a.kind].name..' #'..a.id,302,y,14)
+    text(sim.cities[a.city].name..' | '..(a.listed and (a.occupied and 'Alugado' or 'Anunciado') or 'Vazio'),302,y+19,12,C.muted,240)
+    action(550,y,87,a.listed and 'Retirar' or 'Anunciar','list_property',a.id)
+    action(645,y,87,'Vender','sell_property',a.id)
+   end
+  end
+  btn(302,580,120,34,'Anterior',function() propertyPage=propertyPage-1 end,propertyPage>1)
+  text(propertyPage..' / '..maxPage,429,588,12,C.muted,176,'center')
+  btn(612,580,120,34,'Próximo',function() propertyPage=propertyPage+1 end,propertyPage<maxPage)
+ end
 end
 local function health()
  local w=s.wellness
@@ -258,7 +304,7 @@ function love.draw()
  if tab=='Vida' then home() elseif tab=='Carreira' then career() elseif tab=='Pessoas' then social() elseif tab=='Saúde' then health() elseif tab=='Finanças' then finance() elseif tab=='Moradia' then residence() else text('Começar outra vida?',302,190,24); text('A partida atual será substituída. Esta ação não pode ser desfeita.',302,240,16,C.muted,430); btn(302,310,208,42,'Confirmar',newlife,true,true); btn(520,310,212,42,'Cancelar',function() tab='Vida' end,true) end
  panel(762,92,314,565); text('Diário de vida',780,114,24); text('Os acontecimentos mais recentes',780,150,12,C.muted)
  local y=183; for i,e in ipairs(s.log) do local _,lines=fonts[14]:getWrap(e.text,278); local h=#lines*18+39; if y+h>642 then break end; text(e.age..' anos',780,y,12,C.accent); text(e.text,780,y+19,14,C.ink,278); rect(780,y+h-8,278,1,C.line); y=y+h end
- text(notice~='' and notice or 'Protótipo 0.8 • Salvamento automático',24,674,14,C.muted,1052)
+ text(notice~='' and notice or 'Protótipo 0.9 • Salvamento automático',24,674,14,C.muted,1052)
  local event=sim.pending(s); if event then eventDialog(event) end
  love.graphics.pop()
 end
