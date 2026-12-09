@@ -1,4 +1,4 @@
-VIDA APÓS O FIM — Protótipo 0.10
+VIDA APÓS O FIM — Protótipo 0.11
 
 Como jogar no Windows:
 1. Instale LÖVE 11.5: https://love2d.org/
@@ -14,6 +14,7 @@ main.lua: interface e integração com LÖVE.
 character.lua: criação, atributos, XP, níveis e especializações por profissão.
 family.lua: planejamento familiar, chegada de filhos, cuidados, educação e atributos herdáveis.
 people.lua: sobreviventes procedurais, necessidades, confiança, amizade e atividades diárias.
+settlement.lua: administração do assentamento do jogador, moradias, funções e defesa.
 factions.lua: assentamentos, produção, população, liderança e diplomacia.
 trade.lua: caravanas, escambo, estoque e preços por escassez.
 legacy.lua: sucessão, parentescos e histórico das gerações.
@@ -43,3 +44,5 @@ Novidades 0.8: ao morrer, é possível continuar como filho adulto (18+) vivo da
 Novidades 0.9: caravanas itinerantes com estoque próprio chegam pela primeira vez dois dias após o início (ou migração de uma partida antiga), permanecem dois dias e retornam após 5–7 dias. Escambo sem moeda entre alimento, água, medicamentos e materiais, com quantidades de 1–10, preços marginais por escassez, margem comercial e influência do carisma. Cada troca leva uma hora e transfere recursos reais entre os estoques. O avanço de tempo tem opção de parar na chegada da caravana. V8 lê V1–V7, inicializando o comércio ausente. Ainda não há facções, rotas físicas ou moeda; as caravanas são entidades comerciais abstratas.
 
 Novidades 0.10: três assentamentos regionais independentes, com especialidades, estoques, consumo, crescimento populacional, ataques abstratos de infectados, defesa e renovação anual de liderança. A interface Comunidades permite estabelecer contato, doar recursos, reforçar defesas e negociar alianças; há limite de uma interação diária por assentamento. Alianças oferecem dois alimentos e duas águas por semana se houver excedente. Reputação e alianças pertencem ao abrigo e persistem na sucessão. V9 aceita V1–V8, inicializando assentamentos ausentes. Populações são agregadas, não NPCs individuais; não existem ainda guerras entre comunidades, mapa territorial ou fundação de novos assentamentos.
+
+Novidades 0.11: fundação do assentamento com abrigo nível 3, dois moradores e oito materiais. Moradias adicionais aumentam a capacidade em duas vagas por nível. Recrutamento abre o encontro normal e respeita a disponibilidade de espaço e a decisão do NPC. Funções de agricultura, captação, oficina, enfermaria e vigia substituem a produção profissional espontânea dos moradores alimentados e saudáveis. Regra de reserva de emergência suspende tarefas não essenciais quando os estoques estão baixos; a regra cooperativa mantém tarefas regulares. Ataques abstratos de infectados a cada 14 dias, mitigados por defesas e vigias, interrompem a rotina automática. V10 lê V1–V9 e mantém o assentamento entre gerações. Ainda não existem mapa territorial, eleição, leis detalhadas nem conflitos entre facções.
