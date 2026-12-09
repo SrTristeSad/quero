@@ -223,6 +223,7 @@ assert(sim.act(neighborhood,"talk",1) and #n.social.memories==1)
 assert(#neighborhood.social.rumors==0)
 social.publish(neighborhood,1)
 assert(n.social.impression==-17 and #neighborhood.social.rumors==1)
+neighborhood.people[1].trust=90
 local rng=math.random
 math.random=function(a,b) if not a then return 0 end;if b then return a end;return 1 end
 social.week(neighborhood,function() end)
@@ -281,6 +282,7 @@ scene.social.event={kind="invitation",host=1,cost=25,expires=scene.week+2}
 assert(not sim.act(scene,"event_accept") and scene.energy==3 and scene.money==cash)
 assert(sim.act(scene,"event_decline"))
 scene.people[1].trust=90
+scene.people[2].district=scene.people[1].district
 scene.social.event={kind="party",host=1,cost=45,expires=scene.week+2}
 local trust=scene.people[2].trust
 assert(sim.act(scene,"event_accept") and scene.people[2].trust==math.min(100,trust+2))
