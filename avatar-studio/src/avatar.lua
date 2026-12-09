@@ -50,6 +50,23 @@ function A:sprite(part)
     self.sprites[part.id]=sprite
     return sprite
 end
+-- Accept a pure Lua appearance snapshot without replacing the shared sprite cache.
+function A:applyAppearance(look)
+    assert(type(look)=="table" and type(look.selected)=="table","invalid appearance")
+    local selected,colors={},{}
+    for _,k in ipairs(C.order) do
+        local i=look.selected[k] or 0
+        assert(type(i)=="number" and i%1==0 and i>=0 and i<=#C.parts[k] and (k~="body" or i>0),"invalid part")
+        selected[k]=i
+        local c=look.colors and look.colors[k]
+        if c then
+            colors[k]={}
+            for j=1,3 do assert(type(c[j])=="number" and c[j]>=0 and c[j]<=1,"invalid color");colors[k][j]=c[j] end
+        end
+    end
+    self.selected,self.colors,self.adjust=selected,colors,{}
+    return self
+end
 function A:part(k) return C.parts[k][self.selected[k] or 0] end
 function A:step(k,n)
     local min=k=="body" and 1 or 0

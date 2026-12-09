@@ -1,10 +1,17 @@
 local C=require("src.catalog")
 local Avatar=require("src.avatar")
+local Life=require("src.life")
+local lifeMode=false
+local person,parents
 local Rig=require("src.rig")
 local Pose=require("src.pose")
 local Timeline=require("src.timeline")
 local joint=1
 local avatar,rig
+local function showPerson(p)
+    person=p;avatar:applyAppearance(Life.appearance(p))
+end
+local function newSeed() return love.math.random(1,2147483646) end
 local rigMode=false
 local focus=1
 local buttons={}
@@ -47,7 +54,7 @@ function love.draw()
     local w,h=love.graphics.getDimensions()
     buttons={}
     love.graphics.setColor(0.12,0.17,0.25)
-    love.graphics.print("AVATAR STUDIO  |  ALPHA 0.5",24,20)
+    love.graphics.print("AVATAR STUDIO  |  ALPHA 0.6",24,20)
     love.graphics.print(status,24,h-28)
     local panelW=310;local right=w-panelW-20
     love.graphics.setColor(0.88,0.90,0.94)
@@ -62,7 +69,16 @@ function love.draw()
         love.graphics.setColor(0.2,0.25,0.35)
         love.graphics.printf("Pacote de sprites necessario",230,h/2,right-260,"center")
     end
-    button(20,485,180,38,rigMode and "Modo: animacao" or "Modo: avatar",function() rigMode=not rigMode;status=rigMode and "Rig masculino; roupas por malha experimental." or "Modo avatar estatico." end,rigMode)
+    button(20,485,180,38,rigMode and "Modo: animacao" or "Modo: avatar",function() rigMode=not rigMode;lifeMode=false;status=rigMode and "Rig masculino; roupas por malha experimental." or "Modo avatar estatico." end,rigMode)
+    if not rigMode then
+        button(20,530,180,38,lifeMode and "Voltar a pecas" or "Gerador de vida",function()
+            lifeMode=not lifeMode
+            if lifeMode then
+                if not parents then parents={Life.new(newSeed(),{model="female",age=30}),Life.new(newSeed(),{model="male",age=30})} end
+                showPerson(person or Life.snapshot(parents[1]))
+            end
+        end,lifeMode)
+    end
     if rigMode then
         button(20,656,180,32,rig.clothes and "Malha: ligada" or "Malha: desligada",function() rig.clothes=not rig.clothes end,rig.clothes)
         button(20,530,180,38,rig.custom and "Pose manual" or Pose.names[rig.mode],function() if rig.custom then rig:setCustom(false) else rig:step() end end)
@@ -71,7 +87,32 @@ function love.draw()
         button(20,620,180,32,rig.custom and "Voltar a pecas" or "Editor de poses",function() rig:setCustom(not rig.custom) end,rig.custom)
     end
     for i,k in ipairs(C.order) do
-        button(20,65+(i-1)*45,180,38,C.labels[k],function() focus=i end,focus==i)
+        button(20,65+(i-1)*45,180,38,C.labels[k],function() focus=i;lifeMode=false end,focus==i)
+    end
+    if lifeMode and person then
+        love.graphics.setColor(.15,.20,.30)
+        love.graphics.print("GERADOR DE VIDA",right,70)
+        love.graphics.print("Idade: "..person.age.." | "..Life.stage(person.age),right,100)
+        love.graphics.print("Modelo: "..person.model.." | Seed: "..person.seed,right,125)
+        button(right,158,150,38,"Nova mulher",function() showPerson(Life.new(newSeed(),{model="female"})) end)
+        button(right+158,158,150,38,"Novo homem",function() showPerson(Life.new(newSeed(),{model="male"})) end)
+        button(right,208,150,38,"-1 ano",function() showPerson(Life.setAge(person,math.max(0,person.age-1))) end)
+        button(right+158,208,150,38,"+1 ano",function() showPerson(Life.setAge(person,math.min(120,person.age+1))) end)
+        for i,age in ipairs({0,7,15,25,70}) do
+            button(right+(i-1)*62,258,58,34,tostring(age),function() showPerson(Life.setAge(person,age)) end,person.age==age)
+        end
+        button(right,307,150,38,"- Biotipo",function() showPerson(Life.setWeight(person,math.max(-1,person.style.weight-1))) end)
+        button(right+158,307,150,38,"+ Biotipo",function() showPerson(Life.setWeight(person,math.min(1,person.style.weight+1))) end)
+        love.graphics.setColor(.15,.20,.30);love.graphics.print("Familia de teste",right,364)
+        button(right,391,150,38,"Ver progenitor A",function() showPerson(Life.snapshot(parents[1])) end)
+        button(right+158,391,150,38,"Ver progenitor B",function() showPerson(Life.snapshot(parents[2])) end)
+        button(right,438,150,38,"Usar como A",function() parents[1]=Life.snapshot(person);status="Progenitor A definido." end)
+        button(right+158,438,150,38,"Usar como B",function() parents[2]=Life.snapshot(person);status="Progenitor B definido." end)
+        button(right,486,308,38,"Gerar filho / filha",function() showPerson(Life.child(parents[1],parents[2],newSeed())) end)
+        love.graphics.setColor(.15,.20,.30)
+        love.graphics.printf("Pele "..person.genes.skin.." | Cabelo "..person.genes.hair.." | Olhos "..person.genes.eyes.."\nNariz "..person.genes.nose.." | Boca "..person.genes.mouth,right,539,308)
+        button(right,610,308,38,"Exportar PNG",export)
+        return
     end
     if rigMode and rig.custom then
         local tl=rig.timeline
