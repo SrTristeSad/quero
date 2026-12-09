@@ -1,4 +1,5 @@
 local sim=require('sim')
+local ui=require('ui')
 local utf8=require('utf8')
 local draft,originIndex
 local g=love.graphics
@@ -15,8 +16,10 @@ local regionSelected=1
 local factionSelected=1
 local campPage=1
 local storyPage=1
+local activeTab=1
+local hasSave=false
 local scale,ox,oy=1,0,0
-local palette={bg={.075,.09,.10},panel={.12,.145,.155},border={.23,.27,.28},text={.91,.93,.90},muted={.60,.66,.65},accent={.69,.79,.53},danger={.9,.48,.40}}
+local palette=ui.palette
 local function col(c) g.setColor(c) end
 local function rect(c,x,y,w,h,r) col(c); g.rectangle('fill',x,y,w,h,r or 0,r or 0) end
 local function text(t,x,y,size,c,w,align)
@@ -26,10 +29,10 @@ end
 local function button(x,y,w,h,title,sub,fn)
     local mx,my=love.mouse.getPosition(); mx=(mx-ox)/scale; my=(my-oy)/scale
     local hover=mx>=x and mx<=x+w and my>=y and my<=y+h
-    rect(hover and {.24,.30,.24} or palette.panel,x,y,w,h,7)
+    rect(hover and palette.hover or palette.panel,x,y,w,h,7)
     col(hover and palette.accent or palette.border); g.rectangle('line',x,y,w,h,7,7)
-    text(title,x+12,y+8,16,palette.text,w-24)
-    if sub then text(sub,x+12,y+28,12,palette.muted,w-24) end
+    text(title,x+12,y+(sub and 5 or math.max(4,math.floor((h-19)/2))),16,palette.text,w-24)
+    if sub then text(sub,x+12,y+25,12,palette.muted,w-24) end
     buttons[#buttons+1]={x=x,y=y,w=w,h=h,fn=fn}
 end
 local function save()
@@ -38,7 +41,7 @@ end
 local function start(i)
     local nextState=sim.new(i,draft)
     if not nextState then notice='Nome ou atributos inválidos.'; return end
-    state=nextState; selected=1; page=1; screen='game'; notice=''; save()
+    state=nextState; activeTab=1; selected=1; page=1; screen='game'; notice=''; save()
 end
 local function action(id,choice)
     local ok,msg
@@ -55,29 +58,51 @@ local function bar(label,value,x,y,color)
     rect({.23,.26,.27},x,y+22,208,7,3); rect(color,x,y+22,208*value/100,7,3)
 end
 local function menu()
-    text('VIDA APÓS O FIM',36,90,38,palette.accent,648,'center')
-    text('Um RPG de sobrevivência e escolhas',36,150,18,palette.muted,648,'center')
-    text('O mundo acabou. Sua vida ainda não.',36,225,22,palette.text,648,'center')
-    text('Escolha quem você era antes da queda.',36,277,16,palette.muted,648,'center')
-    if love.filesystem.getInfo('save.txt') then text('Uma nova partida substitui o salvamento anterior.',36,302,12,palette.danger,648,'center') end
-    local subs={'Mais materiais e experiência técnica','Mais medicamentos para os primeiros dias','Mais alimentos e água para começar'}
-    for i,o in ipairs(sim.origins) do
-        local index=i
-        button(120,330+(i-1)*78,480,64,o.name,subs[i],function() originIndex=index; draft=sim.character.draft(sim.origins[index].name); draft.name=''; screen='create'; notice='' end)
-    end
-    if love.filesystem.getInfo('save.txt') then
-        button(120,584,480,62,'Continuar partida','Carregar o último salvamento',function()
-            local s=sim.decode(love.filesystem.read('save.txt')); if s then state=s; screen='game'; notice='' else notice='Não foi possível ler o salvamento.' end
+    rect(palette.panel,22,22,676,250,12)
+    rect(palette.accent,40,50,64,4,2)
+    text('VIDA APÓS O FIM',40,70,38,palette.accent,640)
+    text('O mundo acabou. Sua vida ainda não.',40,132,22,palette.text,640)
+    text('Sobreviva, construa vínculos e deixe um legado.',40,182,16,palette.muted,640)
+    text('SIMULADOR DE VIDA • RPG PÓS-APOCALÍPTICO',40,230,12,palette.muted,640)
+    hasSave=love.filesystem.getInfo('save.txt')~=nil
+    if hasSave then
+        button(22,292,676,62,'Continuar partida','Retomar sua história',function()
+            local data=love.filesystem.read('save.txt')
+            local ok,s=pcall(sim.decode,data)
+            if ok and s then state=s; activeTab=1; screen='game'; notice='' else notice='Não foi possível ler o salvamento.' end
         end)
     end
-    text('PROTÓTIPO 0.18  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
-    text(notice,36,690,16,palette.danger,648,'center')
+    text('NOVA HISTÓRIA',22,386,18,palette.accent)
+    if hasSave then text('Uma nova partida substituirá o salvamento atual após confirmação.',22,415,14,palette.muted,676) end
+    local subs={'Materiais e experiência técnica','Medicamentos para os primeiros dias','Mais alimentos e água'}
+    for i,o in ipairs(sim.origins) do
+        local index=i
+        button(22,452+(i-1)*72,676,62,o.name,subs[i],function()
+            originIndex=index; draft=sim.character.draft(sim.origins[index].name); draft.name=''
+            screen=hasSave and 'newconfirm' or 'create'; notice=''
+        end)
+    end
+    text(notice,22,720,16,palette.danger,676)
+    text('VERSÃO 0.19  •  LÖVE 2D',22,850,12,palette.muted,676,'center')
+end
+local function newconfirmScreen()
+    text('NOVA HISTÓRIA',22,100,30,palette.accent,676,'center')
+    text('Iniciar outra vida substituirá seu salvamento atual somente quando o novo personagem for criado.',36,180,18,palette.text,648,'center')
+    button(36,320,648,60,'Criar novo personagem',nil,function() screen='create'; notice='' end)
+    button(36,400,648,60,'Cancelar',nil,function() screen='menu'; notice='' end)
+end
+local function navigate(id)
+    if id=='politics' and state.settlement.founded==0 then notice='Funde seu assentamento para acessar o governo.'; return end
+    if id=='people' then page=1 elseif id=='family' then childPage=1 elseif id=='storylog' then storyPage=1 elseif id=='settlement' then campPage=1 end
+    screen=id; notice=''
 end
 local function game()
     local s=state
     text('VIDA APÓS O FIM',22,14,22,palette.accent)
+    local w=sim.climate.weather(s.day,s.hour)
     text(string.format('DIA %d  /  %02d:00',s.day,s.hour),380,18,18,palette.text,318,'right')
-    text(s.character.name..'  •  '..s.age..' anos  •  Nível '..s.character.level..'  •  '..s.origin,22,46,14,palette.muted,676)
+    text(s.character.name..'  •  '..s.age..' anos  •  Nível '..s.character.level,22,46,14,palette.muted,430)
+    text(w.season..' • '..w.temperature..' °C',460,46,14,palette.muted,238,'right')
     rect(palette.panel,22,77,676,132,8)
     bar('Saúde',s.health,34,90,{.80,.38,.35}); bar('Saciedade',s.hunger,256,90,{.82,.66,.36}); bar('Hidratação',s.thirst,478,90,{.35,.63,.83})
     bar('Energia',s.energy,34,143,{.55,.75,.44}); bar('Moral',s.morale,256,143,{.65,.52,.76})
@@ -86,10 +111,9 @@ local function game()
     else text(string.format('Corpo: %.1f °C',s.climate.body/10),478,185,12,palette.muted) end
     local resources={{'Alimento',s.food},{'Água',s.water},{'Remédio',s.medicine},{'Materiais',s.materials}}
     for i,v in ipairs(resources) do local x=22+(i-1)*171; rect(palette.panel,x,221,163,58,6); text(v[1],x+10,229,12,palette.muted); text(tostring(v[2]),x+10,245,22,palette.text) end
-    text('Vagas: '..sim.family.occupied(s)..' / '..sim.people.capacity(s),22,292,14,palette.muted)
-    button(150,284,120,35,'Família',nil,function() screen='family'; childPage=1; notice='' end)
-    button(280,284,140,35,'Personagem',nil,function() screen='profile'; notice='' end)
-    button(430,284,268,35,'Sobreviventes ('..#s.people..')',nil,function() screen='people'; page=1; notice='' end)
+    local alert,color=ui.alert(s)
+    text(alert,22,290,14,palette[color],350)
+    text('Abrigo '..s.shelter..' • Vagas '..sim.family.occupied(s)..'/'..sim.people.capacity(s),382,290,14,palette.muted,316,'right')
     if s.dead==1 then
         rect(palette.panel,22,326,676,300,8); text('FIM DE UMA VIDA',38,363,30,palette.danger,644,'center')
         text('Você sobreviveu até o dia '..s.day..'.',38,420,18,palette.text,644,'center')
@@ -118,14 +142,19 @@ local function game()
         button(36,495,648,50,'Compartilhar alimento','Consome 1 alimento',function() action('share',true) end)
         button(36,552,648,50,'Seguir sozinho',nil,function() action('leave',true) end)
     else
-        button(22,320,157,31,'Comunidades',nil,function() screen='factions'; notice='' end)
-        button(187,320,157,31,'Produção',nil,function() screen='farm'; notice='' end)
-        button(352,320,157,31,sim.trade.active(s) and 'Escambo *' or 'Escambo',nil,function() screen='trade'; notice='' end)
-        button(517,320,181,31,'Avançar tempo',nil,function() screen='routine'; notice='' end)
-        for i,a in ipairs(sim.actions) do
-            local x=22+((i-1)%2)*344; local y=352+math.floor((i-1)/2)*55; local id=a[1]
-            button(x,y,332,50,a[2],a[3],function() action(id,false) end)
+        for i,tab in ipairs(ui.tabs) do
+            local id=i; local x=22+(i-1)*171
+            button(x,319,163,36,tab.name,nil,function() activeTab=id; notice='' end)
+            if activeTab==i then rect(palette.accent,x+8,350,147,3,1) end
         end
+        for i,a in ipairs(ui.cards(activeTab,sim.actions,s)) do
+            local id,kind=a.id,a.kind
+            local x,y,w,h=ui.layout(i)
+            button(x,y,w,h,a.title,a.sub,function()
+                if kind=='action' then action(id,false) else navigate(id) end
+            end)
+        end
+        if activeTab~=1 then text(ui.tabs[activeTab].subtitle,22,590,14,palette.muted,676) end
     end
     text(notice,22,632,14,palette.danger,676)
     rect(palette.panel,22,659,676,178,8); text('DIÁRIO DE SOBREVIVÊNCIA',34,670,14,palette.accent)
@@ -135,10 +164,13 @@ local function game()
         if y+h>830 then break end
         text(s.log[i],34,y,14,i==1 and palette.text or palette.muted,650); y=y+h+5
     end
-    button(22,850,160,39,'Menu',nil,function() save(); screen='menu'; notice='' end)
-    button(192,850,240,39,'Histórico de escolhas',nil,function() screen='storylog'; storyPage=1; notice='' end)
-    button(444,850,125,39,'Equipamentos',nil,function() screen='gear'; notice='' end)
-    button(579,850,119,39,'Saúde',nil,function() screen='health'; notice='' end)
+    button(22,850,145,39,'Menu',nil,function() save(); screen='menu'; notice='' end)
+    if s.dead==1 then
+        button(180,850,250,39,'Família e legado',nil,function() navigate('family') end)
+    elseif s.pending==0 and not sim.story.pending(s) then
+        button(180,850,250,39,'Avançar tempo',nil,function() navigate('routine') end)
+        button(443,850,255,39,'Saúde e clima',nil,function() navigate('health') end)
+    end
 end
 local function peopleScreen()
     local s=state
@@ -683,16 +715,23 @@ end
 function love.draw()
     local sw,sh=g.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2
     g.clear(palette.bg); buttons={}; g.push(); g.translate(ox,oy); g.scale(scale)
-    if type(state)=='table' and sim.story.pending(state) and screen~='menu' and screen~='create' and screen~='storylog' then screen='game' end
-    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() elseif screen=='settlement' then settlementScreen() elseif screen=='territory' then territoryScreen() elseif screen=='politics' then politicsScreen() elseif screen=='resign' then resignScreen() elseif screen=='animals' then animalsScreen() elseif screen=='storylog' then storylogScreen() elseif screen=='gear' then gearScreen() elseif screen=='health' then healthScreen() elseif screen=='tech' then techScreen() else game() end
+    if type(state)=='table' and sim.story.pending(state) and screen~='menu' and screen~='create' and screen~='newconfirm' and screen~='storylog' then screen='game' end
+    if screen=='menu' then menu() elseif screen=='newconfirm' then newconfirmScreen() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() elseif screen=='settlement' then settlementScreen() elseif screen=='territory' then territoryScreen() elseif screen=='politics' then politicsScreen() elseif screen=='resign' then resignScreen() elseif screen=='animals' then animalsScreen() elseif screen=='storylog' then storylogScreen() elseif screen=='gear' then gearScreen() elseif screen=='health' then healthScreen() elseif screen=='tech' then techScreen() else game() end
     g.pop()
 end
-function love.mousepressed(x,y,b)
-    if b~=1 then return end
+function love.mousepressed(x,y,b,istouch)
+    if b~=1 or istouch then return end
     x=(x-ox)/scale; y=(y-oy)/scale
     for _,v in ipairs(buttons) do if x>=v.x and x<=v.x+v.w and y>=v.y and y<=v.y+v.h then v.fn(); return end end
 end
+function love.touchpressed(id,x,y)
+    love.mousepressed(x,y,1)
+end
 function love.keypressed(k)
+    if screen=='game' and type(state)=='table' and state.dead==0 and state.pending==0 and not sim.story.pending(state) then
+        local index=tonumber(k)
+        if index and index>=1 and index<=#ui.tabs then activeTab=index; notice=''; return end
+    end
     if screen=='create' and k=='backspace' then
         local b=utf8.offset(draft.name,-1); if b then draft.name=draft.name:sub(1,b-1) end
     elseif k=='escape' then
@@ -704,7 +743,7 @@ function love.keypressed(k)
         elseif screen=='history' or screen=='inherit' then screen='family'; notice=''
         elseif screen=='breakup' then screen='people'; notice=''
         elseif screen=='people' or screen=='profile' or screen=='family' or screen=='routine' or screen=='farm' or screen=='trade' or screen=='factions' then screen='game'; notice=''
-        elseif screen=='create' then screen='menu'; notice=''
+        elseif screen=='create' or screen=='newconfirm' then screen='menu'; notice=''
         elseif screen=='game' then save(); screen='menu'; notice='' end
     end
 end
