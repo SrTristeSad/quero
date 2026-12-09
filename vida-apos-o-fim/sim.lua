@@ -1,4 +1,6 @@
 local M = {}
+local people=require('people')
+M.people=people
 local clamp = function(v,a,b) return math.max(a,math.min(b,v)) end
 local function log(s,t)
     table.insert(s.log,1,t)
@@ -13,7 +15,7 @@ M.origins = {
 }
 function M.new(origin)
     local o=M.origins[origin or 1]
-    return {origin=o.name, day=1,hour=8,age=28,health=100, hunger=85, thirst=85, energy=100, morale=75, food=o.food,water=o.water,medicine=o.medicine,materials=o.materials,skill=o.skill, shelter=1, trust=0,companion=0, infected=0,dead=0, pending=0, log={'Você encontrou um abrigo improvisado. O mundo não é mais o mesmo.'}}
+    return {people={},encounter=0,origin=o.name, day=1,hour=8,age=28,health=100, hunger=85, thirst=85, energy=100, morale=75, food=o.food,water=o.water,medicine=o.medicine,materials=o.materials,skill=o.skill, shelter=1, trust=0,companion=0, infected=0,dead=0, pending=0, log={'Você encontrou um abrigo improvisado. O mundo não é mais o mesmo.'}}
 end
 local function advance(s,h)
     stat(s,'hunger',-h*1.5); stat(s,'thirst',-h*2); stat(s,'energy',-h*2)
@@ -21,28 +23,20 @@ local function advance(s,h)
     while s.hour>=24 do
         s.hour=s.hour-24; s.day=s.day+1
         if (s.day-1)%365==0 then s.age=s.age+1 end
-        if s.companion==1 then
-            if s.food>0 and s.water>0 then
-                s.food=s.food-1; s.water=s.water-1; s.trust=clamp(s.trust+3,0,100)
-                if roll(30) then s.materials=s.materials+1; log(s,'Lia encontrou materiais perto do abrigo.') end
-            else
-                s.trust=clamp(s.trust-15,0,100); log(s,'Lia está ficando sem suprimentos.')
-                if s.trust==0 then s.companion=0; log(s,'Lia decidiu deixar o abrigo.') end
-            end
-        end
+        people.daily(s,log)
         if roll(25) then stat(s,'morale',-5); log(s,'Gritos distantes interromperam o silêncio da noite.') end
     end
     if s.hunger==0 then stat(s,'health',-h*2) end
     if s.thirst==0 then stat(s,'health',-h*3) end
     if s.infected==1 then stat(s,'health',-h*2); log(s,'A infecção está se agravando.') end
-    if s.health<=0 then s.dead=1; s.pending=0; log(s,'Sua história terminou.') end
+    if s.health<=0 then s.dead=1; s.pending=0; s.encounter=0; log(s,'Sua história terminou.') end
 end
 M.actions={
     {'market','Mercado','Buscar comida e água'}, {'pharmacy','Farmácia','Buscar medicamentos'},
     {'house','Casas','Buscar materiais e suprimentos'}, {'eat','Comer','Consumir 1 alimento'},
     {'drink','Beber','Consumir 1 água'}, {'sleep','Dormir','Recuperar energia (8h)'},
     {'heal','Tratar ferimentos','Consumir 1 medicamento'}, {'build','Reforçar abrigo','Consumir 3 materiais'},
-    {'talk','Conversar','Interagir com Lia'}, {'train','Treinar','Melhorar sobrevivência'},
+    {'talk','Conversar','Interagir com um morador'}, {'train','Treinar','Melhorar sobrevivência'},
 }
 local function explore(s,kind)
     if s.energy<12 then return false,'Você precisa descansar.' end
@@ -60,10 +54,11 @@ local function explore(s,kind)
     else
         local m=math.random(1,3); s.materials=s.materials+m; s.food=s.food+1; log(s,'Casas: +'..m..' materiais, +1 alimento.')
     end
-    if s.companion==0 and roll(35) then s.pending=1 end
+    if roll(35) and s.health>0 then people.meet(s) end
     advance(s,4); return true
 end
 function M.act(s,id)
+    people.init(s)
     if s.dead==1 then return false,'A partida terminou.' end
     if s.pending~=0 then return false,'Resolva o encontro primeiro.' end
     if id=='market' or id=='pharmacy' or id=='house' then return explore(s,id) end
@@ -84,8 +79,8 @@ function M.act(s,id)
         if s.shelter>=5 then return false,'Abrigo no nível máximo.' end
         s.materials=s.materials-3; s.shelter=s.shelter+1; h=4; log(s,'Você reforçou o abrigo.')
     elseif id=='talk' then
-        if s.companion==0 then return false,'Você ainda está sozinho.' end
-        s.trust=clamp(s.trust+8,0,100); stat(s,'morale',8); h=2; log(s,'Você conversou com Lia sobre a vida antes do fim.')
+        for _,n in ipairs(s.people) do if n.status=='camp' then return M.interact(s,n.id,'talk') end end
+        return false,'Você ainda está sozinho.'
     elseif id=='train' then
         if s.skill>=10 then return false,'Habilidade no nível máximo.' end
         if s.energy<15 then return false,'Você precisa descansar.' end
@@ -95,32 +90,53 @@ function M.act(s,id)
     if id=='sleep' and s.dead==0 then stat(s,'energy',70) end
     return true
 end
+function M.interact(s,id,action)
+    people.init(s)
+    if s.dead==1 or s.pending~=0 then return false,'Interação indisponível.' end
+    local ok,msg=people.interact(s,id,action,log)
+    if ok then stat(s,'morale',5); advance(s,2) end
+    return ok,msg
+end
 function M.choose(s,id)
+    people.init(s)
     if s.dead==1 or s.pending~=1 then return false,'Nenhum encontro ativo.' end
-    if id=='invite' then s.companion=1; s.trust=45; stat(s,'morale',10); log(s,'Lia aceitou morar no abrigo. Ela consome 1 alimento e 1 água por dia.')
-    elseif id=='share' then
-        if s.food<1 then return false,'Sem alimento para compartilhar.' end
-        s.food=s.food-1; stat(s,'morale',5); log(s,'Você compartilhou alimento com Lia. Ela seguiu viagem.')
-    elseif id=='leave' then log(s,'Você se afastou sem interagir.')
-    else return false,'Escolha inválida.' end
-    s.pending=0; advance(s,1); return true
+    local ok,msg,remain=people.choose(s,id,log)
+    if ok then
+        stat(s,'morale',id=='invite' and 10 or id=='share' and 5 or 0)
+        advance(s,1)
+    end
+    return ok,msg
 end
 local keys={'day','hour','age','health','hunger','thirst','energy','morale','food','water','medicine','materials','skill','shelter','trust','companion','infected','dead','pending'}
 function M.encode(s)
-    local out={'V1',s.origin}
+    people.init(s)
+    local out={'V2',s.origin}
     for _,k in ipairs(keys) do out[#out+1]=tostring(s[k]) end
+    out[#out+1]=tostring(#s.people); out[#out+1]=tostring(s.encounter)
+    for _,n in ipairs(s.people) do out[#out+1]=people.encode(n) end
     for _,v in ipairs(s.log) do out[#out+1]=v end
     return table.concat(out,'\n')
 end
 function M.decode(str)
     if type(str)~='string' then return nil end
     local lines={}; for v in str:gmatch('[^\n]+') do lines[#lines+1]=v end
-    if lines[1]~='V1' then return nil end
+    if lines[1]~='V1' and lines[1]~='V2' then return nil end
     local s={origin=lines[2],log={}}
     local valid=false; for _,o in ipairs(M.origins) do if s.origin==o.name then valid=true end end
     if not valid then return nil end
     for i,k in ipairs(keys) do local n=tonumber(lines[i+2]); if not n or n~=n or n<0 or n==math.huge then return nil end; s[k]=n end
-    for i=#keys+3,math.min(#lines,#keys+14) do s.log[#s.log+1]=lines[i] end
+    local pos=#keys+3
+    if lines[1]=='V2' then
+        local count,enc=tonumber(lines[pos]),tonumber(lines[pos+1]); pos=pos+2
+        if not count or count<0 or count>40 or count%1~=0 or not enc or enc<0 or enc%1~=0 then return nil end
+        s.people={}; s.encounter=enc
+        for i=1,count do local n=people.decode(lines[pos]); if not n or n.id~=i then return nil end; s.people[i]=n; pos=pos+1 end
+        local n=people.get(s,enc)
+        if s.pending==1 and (not n or n.status~='away') then return nil end
+        if s.pending==0 then s.encounter=0 end
+        people.sync(s)
+    else people.init(s) end
+    for i=pos,math.min(#lines,pos+11) do s.log[#s.log+1]=lines[i] end
     return s
 end
 return M
