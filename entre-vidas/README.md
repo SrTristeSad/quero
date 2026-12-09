@@ -48,4 +48,8 @@ Testes: execute `lua tests.lua` (ou `texlua tests.lua`) dentro de `entre-vidas/`
 
 Limitações da 0.9: rumores são abstratos e sempre baseados em descoberta, sem notícias falsas ou rede de amizades entre NPCs; convites são de um tipo genérico. Os testes adicionais estão no arquivo tests.lua, mas ainda não foram executados de forma integrada. A interface LÖVE permanece sem validação gráfica.
 
-Próximas etapas: interface profissional, maior variedade de eventos e balanceamento.
+0.10: catálogo de cinco eventos — encontro entre amigos (R$ 30), jantar a dois (R$ 65), festa na vizinhança (R$ 45), conversa sobre a relação (gratuita) e convite romântico (R$ 25). Convites consideram confiança, atração, orientação, curiosidade, compromissos, limites e interesse do NPC. Parentes e contatos indisponíveis não geram convites românticos. A aceitação de um convite romântico sinaliza interesse mútuo, mas não cria automaticamente um namoro; a proposta de namoro segue as regras existentes. Festas melhoram vínculos sociais no bairro, reconciliações aumentam a qualidade de um vínculo existente, e recusar convites não gera penalidade. O painel Vida social exibe contexto, custos, prazo e ações específicas. Eventos genéricos de saves 0.9 continuam válidos.
+
+Limitações: um convite pendente por vez, sem cenas explícitas, sem agenda diária ou eventos com múltiplas etapas. Os preços e probabilidades são provisórios para balanceamento. Os testes foram adicionados; a suíte integrada e a interface gráfica ainda não foram executadas nesta sessão.
+
+Próximas etapas: preferências românticas individuais, compatibilidade, interface profissional e balanceamento.
