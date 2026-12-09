@@ -12,6 +12,13 @@ local traits={'Solidário','Reservado','Pragmático','Corajoso'}
 local function new(id,name)
     return {id=id,name=name or names[math.random(#names)],age=math.random(20,65),job=jobs[math.random(#jobs)],trait=traits[math.random(#traits)],trust=20,health=100,food=math.random(2,5),water=math.random(2,5),status='away',skill=math.random(1,5),bond=0,romance=0,affinity=0,interest=roll(75) and 1 or 0,since=0,lastProposal=0,kin=0}
 end
+function P.spawnChild(s,a,b)
+    if #s.people>=P.MAX_RECORDS or P.living(s.people)>=P.MAX_LIVING then return nil end
+    local n=new(#s.people+1)
+    n.age=0; n.health=100; n.trust=50; n.status='camp'
+    n.kin=(a.kin==1 or b.kin==1) and 1 or 0
+    s.people[n.id]=n; P.sync(s); return n
+end
 function P.get(s,id)
     return s.people[id]
 end
@@ -66,7 +73,12 @@ end
 function P.daily(s,log)
     for _,n in ipairs(s.people) do
         if n.status~='dead' then
-            if (s.day-1)%365==0 then n.age=n.age+1 end
+            local birth=s.households and s.households.parents[n.id]
+            if birth then
+                local age=math.floor((s.day-birth.born)/365)
+                if n.age<18 and age>=18 then log(s,n.name..' atingiu a idade adulta.') end
+                n.age=age
+            elseif (s.day-1)%365==0 then n.age=n.age+1 end
             if n.age>=95 then
                 n.health=0; n.status='dead'; log(s,n.name..' faleceu de velhice.')
                 if s.encounter==n.id then s.encounter=0; s.pending=0 end
@@ -80,10 +92,10 @@ function P.daily(s,log)
                     log(s,n.name..' está sem suprimentos.')
                 end
                 if n.health<=0 then n.status='dead'; log(s,n.name..' morreu.')
-                elseif n.trust==0 then n.status='away'; n.bond=0; log(s,n.name..' deixou o abrigo.')
-                elseif s.settlement and s.settlement.founded==1 and fed and n.health>=30 and require('settlement').work(s,n,log) then
+                elseif n.trust==0 and n.age>=18 then n.status='away'; n.bond=0; log(s,n.name..' deixou o abrigo.')
+                elseif n.age>=18 and s.settlement and s.settlement.founded==1 and fed and n.health>=30 and require('settlement').work(s,n,log) then
                     -- Assigned work replaces spontaneous production.
-                elseif fed and roll(25+n.skill*5) then
+                elseif n.age>=18 and fed and roll(25+n.skill*5) then
                     if n.job=='Agricultor' or n.job=='Cozinheiro' then s.food=s.food+2; log(s,n.name..' conseguiu 2 alimentos.')
                     elseif n.job=='Enfermeiro' then s.medicine=s.medicine+1; log(s,n.name..' conseguiu um medicamento.')
                     elseif n.job=='Mecânico' then s.materials=s.materials+2; log(s,n.name..' trouxe materiais.')
@@ -127,6 +139,8 @@ end
 function P.interact(s,id,action,log)
     local n=P.get(s,id)
     if not n or n.status~='camp' then return false,'Sobrevivente indisponível.' end
+    if n.age<18 and action~='talk' and action~='help' then return false,'Interação reservada a adultos.' end
+    if s.households and require('households').partner(s,n.id) and (action=='affection' or action=='date' or action=='marry') then return false,'O morador já tem uma união.' end
     if n.kin==1 and (action=='affection' or action=='date' or action=='marry') then return false,'Esse personagem pertence à sua família.' end
     if action=='talk' then
         n.trust=clamp(n.trust+(n.trait=='Reservado' and 5 or 8)); log(s,'Você conversou com '..n.name..'.')
