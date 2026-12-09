@@ -1,4 +1,4 @@
-VIDA APÓS O FIM — Protótipo 0.6
+VIDA APÓS O FIM — Protótipo 0.7
 
 Como jogar no Windows:
 1. Instale LÖVE 11.5: https://love2d.org/
@@ -14,6 +14,7 @@ main.lua: interface e integração com LÖVE.
 character.lua: criação, atributos, XP, níveis e especializações por profissão.
 family.lua: planejamento familiar, chegada de filhos, cuidados, educação e atributos herdáveis.
 people.lua: sobreviventes procedurais, necessidades, confiança, amizade e atividades diárias.
+farm.lua: produção diária, horta, captação de água e sazonalidade.
 routine.lua: avanço automático do tempo, reservas e interrupções.
 sim.lua: regras de sobrevivência e persistência sem dependência de LÖVE.
 conf.lua: configuração de janela.
@@ -31,3 +32,5 @@ Novidades 0.4: amizades podem evoluir para namoro e casamento (uma união simbó
 Novidades 0.5: menu Família, planejamento de nascimento (280 dias) ou acolhimento (7 dias), com concordância do parceiro, condições mínimas de saúde e suprimentos, e vaga reservada no abrigo. A gestação é uma abstração de jogo, sem definição de sexo biológico ou de quem gesta. Filhos têm idade, saúde, vínculo, educação e atributos; cada filho vivo ocupa uma vaga e consome diariamente um alimento e uma água. A gestação também requer suprimentos extras. Os atributos no nascimento combinam os atributos do jogador com um perfil simplificado do parceiro; no acolhimento são aleatórios. V5 lê V1–V4 com família vazia. Ainda não é possível jogar como descendente; não há avanço rápido de anos, nem famílias entre NPCs.
 
 Novidades 0.6: rotina automática de 1, 7, 30 ou 365 dias, simulada hora a hora pelo mesmo relógio do jogo. Come e bebe conforme as necessidades, dorme à noite ou quando está cansado, e preserva a reserva diária do abrigo. Interrompe por falta de recursos, saúde em queda, infecção, encontros ou alterações relevantes de NPCs e família. Não coleta recursos automaticamente nem concede XP. O relatório distingue o tempo efetivamente passado e o consumo pessoal; os moradores mantêm seu consumo e atividades normais. Não muda o formato V5 de salvamento. Ainda não há agricultura ou sucessão; avançar períodos longos depende do estoque.
+
+Novidades 0.7: menu Produção, horta e captação de água com níveis 1–5 limitados pelo abrigo. A horta consome 1 água/dia por nível e entrega 8 alimentos por nível a cada quatro dias irrigados; o ciclo pausa sem água e o replantio está incluído no rendimento. A captação oferece 3–5 águas/dia por nível conforme estação (modelo abstrato, sem meteorologia real). O estoque é produzido antes do consumo de moradores e família, inclusive na rotina automática. V6 lê V1–V5, iniciando produção em nível zero. Ainda não há criação de animais, deterioração dos estoques, comércio ou sucessão.
