@@ -107,7 +107,7 @@ local function menu()
         sound.set((sound.mode+1)%3); love.filesystem.write('audio.txt',tostring(sound.mode))
     end)
     text(saveWarning~='' and saveWarning or notice,22,760,16,palette.danger,676)
-    text('VERSÃO 0.29  •  LÖVE 2D',22,850,12,palette.muted,676,'center')
+    text('VERSÃO 0.30  •  LÖVE 2D',22,850,12,palette.muted,676,'center')
 end
 local function newconfirmScreen()
     text('NOVA HISTÓRIA',22,100,30,palette.accent,676,'center')
@@ -749,7 +749,8 @@ local function transportScreen()
     for i,d in ipairs(V.regions) do
         local id=i; local y=502+(i-1)*77
         local trip,msg=V.quote(s,id)
-        local sub=trip and (trip.hours..' h • '..trip.fuel..' combustível • Visitas: '..q.visits[i]) or msg
+        local site=s.sites[id]
+        local sub=trip and (trip.hours..' h • Comb. '..trip.fuel..' • Estoque '..site.stock..'/'..sim.sites.defs[id].capacity..' • Risco '..math.max(5,trip.risk-s.skill)..'%') or msg
         button(22,y,676,65,d.name,sub,function()
             local ok,err=sim.travel(s,id)
             notice=err or (ok and 'Viagem concluída.' or '')
