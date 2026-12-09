@@ -24,7 +24,7 @@ function A.portrait(g,key,x,y,size,age,dead)
     if age and age>=65 then hair={.61,.62,.60} end
     rect({.12,.17,.18},0,0,100,100)
     rect({.18,.24,.24},6,6,88,88)
-    oval(shirt,50,103,40,29)
+    color(shirt); g.polygon('fill',10,100,15,86,34,76,66,76,85,86,90,100)
     rect(skin,43,66,14,17)
     if f.style==3 then oval(hair,50,44,27,32) end
     local width=f.face==1 and 20 or f.face==2 and 23 or 25
