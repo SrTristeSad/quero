@@ -44,7 +44,7 @@ function P.count(s)
     for _,n in ipairs(s.people) do if n.status=='camp' then c=c+1 end end
     return c
 end
-function P.capacity(s) return s.shelter+1+(s.settlement and 2*s.settlement.housing or 0) end
+function P.capacity(s) return s.shelter+1+(s.settlement and 2*s.settlement.housing or 0)+(s.urban and s.urban.districts*4 or 0) end
 function P.sync(s)
     s.companion=0; s.trust=0
     for _,n in ipairs(s.people) do
