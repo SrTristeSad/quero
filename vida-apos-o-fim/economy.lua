@@ -39,7 +39,7 @@ function E.plan(s)
     end
     local need=residents+1
     for _,n in ipairs(s.people) do
-        if adult(n) then
+        if adult(n) and (not s.school or s.school.active~=n.id) then
             local w=worker(s,n.id)
             local manual=s.settlement.assignments[n.id]
             if manual and manual~=1 then counts[manual]=counts[manual]+1
@@ -48,7 +48,7 @@ function E.plan(s)
         end
     end
     for _,n in ipairs(s.people) do
-        if adult(n) then
+        if adult(n) and (not s.school or s.school.active~=n.id) then
             local w=worker(s,n.id)
             local manual=s.settlement.assignments[n.id]
             if (not manual or manual==1) and w.role==1 then
@@ -60,7 +60,7 @@ function E.plan(s)
                 if adults>=4 and s.settlement.defense<4 then scores[6]=scores[6]+3 end
                 local best,value=2,-math.huge
                 for role=2,6 do
-                    local score=scores[role]-counts[role]*4+(preferred[n.job]==role and 2 or 0)+(E.rank(w,role)-1)
+                    local score=scores[role]-counts[role]*4+(preferred[n.job]==role and 2 or 0)+(E.rank(w,role)-1)+(s.school and require('school').preference(s,n.id,role) or 0)
                     if score>value then best,value=role,score end
                 end
                 w.role=best; counts[best]=counts[best]+1
@@ -76,6 +76,12 @@ function E.record(s,n,role,log)
     w.days=math.min(1000000000,w.days+1)
     w.credits=math.min(1000000,w.credits+2)
     if E.rank(w,role)>before then log(s,n.name..' melhorou sua experiência em '..E.roles[role]..'.') end
+end
+function E.teaching(s,n)
+    if not s.economy or not adult(n) then return end
+    local w=worker(s,n.id)
+    w.days=math.min(1000000000,w.days+1)
+    w.credits=math.min(1000000,w.credits+2)
 end
 function E.market(s,log)
     if s.settlement.founded~=1 or s.day%7~=0 then return end
