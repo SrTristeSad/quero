@@ -218,6 +218,28 @@ dispute.day=6; dispute.territory.regions[1].tension=80
 R.daily(dispute,function() end)
 assert(dispute.territory.regions[1].disputes==1 and dispute.territory.events==1)
 assert(old.territory.regions[1].owner==1)
+-- Política: eleição, perda de cargo, recuperação, renúncia e persistência.
+local pol=sim.new(1); pol.food=500; pol.water=500; pol.materials=100; pol.shelter=3
+for i=1,2 do
+    local n=P.meet(pol); n.trait='Corajoso'; assert(sim.choose(pol,'invite'))
+end
+assert(sim.settlementAction(pol,'found'))
+assert(pol.politics.election==pol.day+30)
+assert(sim.politicsAction(pol,'meeting') and pol.politics.approval==64)
+assert(not sim.politicsAction(pol,'meeting'))
+pol.politics.approval=0
+sim.politics.elect(pol,function() end)
+assert(not sim.politics.isLeader(pol) and pol.politics.votes==0)
+assert(not sim.settlementAction(pol,'housing'))
+assert(not sim.politicsAction(pol,'law',2))
+local polCopy=assert(sim.decode(sim.encode(pol)))
+assert(polCopy.politics.leader==pol.politics.leader and polCopy.politics.elections==1)
+pol.politics.approval=100
+sim.politics.elect(pol,function() end)
+assert(sim.politics.isLeader(pol) and pol.politics.votes==2)
+assert(sim.politicsAction(pol,'law',2))
+assert(sim.politicsAction(pol,'resign') and pol.politics.leader==41)
+assert(old.politics.election==0)
 for seed=1,100 do
     math.randomseed(seed); local x=sim.new(seed%3+1)
     for i=1,100 do
