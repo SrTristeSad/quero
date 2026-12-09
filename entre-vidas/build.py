@@ -10,8 +10,8 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "0.15"
-VERSION_CODE = 15
+VERSION = "0.16"
+VERSION_CODE = 16
 ENGINE_TAG = "11.5a"
 ENGINE_URL = "https://github.com/love2d/love-android.git"
 NDK = "25.2.9519653"
@@ -19,7 +19,7 @@ APP_ID = "br.com.srtristesad.entrevidas"
 FILES = (
     "main.lua", "conf.lua", "sim.lua", "economy.lua", "city.lua",
     "npc_life.lua", "health.lua", "legacy.lua", "social.lua",
-    "events.lua", "preferences.lua", "save.lua", "ui.lua",
+    "events.lua", "preferences.lua", "save.lua", "ui.lua", "art.lua",
 )
 
 def run(args, **kwargs):
