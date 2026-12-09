@@ -322,3 +322,26 @@ tastes.preferences=nil;for _,p in ipairs(tastes.people) do p.preferences=nil end
 local migrated=assert(save.unpack(save.pack(tastes,3)))
 assert(prefs.valid(migrated.preferences) and prefs.valid(migrated.people[1].preferences))
 print("OK: preferences, affinity, discovery and save migration")
+
+-- Save I/O failures must not crash or discard the other slot.
+local stable=sim.new("Homem","Indefinida")
+local slots={}
+local fs={
+ read=function(path) return slots[path] end,
+ write=function(path,data) slots[path]=data;return true end
+}
+local ok,seq=save.write(fs,stable,0);assert(ok and seq==1)
+fs.read=function(path) if path=="life-b.sav" then error("read failed") end;return slots[path] end
+local loaded,n=save.load(fs);assert(loaded and n==1)
+fs.write=function() error("write failed") end
+ok,seq=save.write(fs,stable,seq);assert(not ok and seq==1)
+loaded,n=save.load(fs);assert(loaded and n==1)
+-- Deceased contacts no longer have their trust or cooldown changed.
+local frozen=sim.new("Mulher","Indefinida")
+local deceased=frozen.people[1];deceased.vitals.health=0
+assert(sim.advance(frozen))
+local trust,cooldown=deceased.trust,deceased.cooldown
+for i=1,10 do assert(sim.advance(frozen)) end
+assert(not deceased.vitals.alive and deceased.trust==trust and deceased.cooldown==cooldown)
+assert(save.unpack(save.pack(frozen,1)))
+print("OK: save I/O errors and frozen historical contacts")
