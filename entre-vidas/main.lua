@@ -58,7 +58,7 @@ function love.draw()
  text(n.relation.." | "..n.personality,246,198,242)
  text("Confiança: "..n.trust.." | Atração: "..n.attraction,246,220,242)
  local status=sim.status(s,selected)
- if #status>75 then status=status:sub(1,72).."..." end
+ if #status>75 then status="Vários vínculos; consulte os contatos." end
  text(status,246,242,242)
  button(246,290,220,"Conversar",function() action("talk") end)
  button(246,330,220,"Flertar",function() action("flirt") end)
