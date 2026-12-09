@@ -1,7 +1,7 @@
 local S={}
 S.focus={'Agricultura','Captação','Oficina','Enfermaria','Vigia'}
 function S.new()
-    return {level=0,teacher=0,focus=1,knowledge=0,days=0,taught=0,students={}}
+    return {level=0,teacher=0,focus=1,knowledge=0,days=0,taught=0,lastTeacher=0,students={},active=0}
 end
 local function adult(n)
     return n and n.status=='camp' and n.age>=18 and n.health>=50
@@ -68,11 +68,12 @@ end
 function S.teach(s,n)
     local q=s.school
     if not q or q.active~=n.id or q.taught==s.day or not adult(n) then return false end
-    q.taught=s.day
+    q.taught=s.day; q.lastTeacher=n.id
     return true
 end
 function S.daily(s,log)
     local q=s.school
+    if q.teacher>0 and not adult(s.people[q.teacher]) then q.teacher=0 end
     if q.taught~=s.day or q.level==0 then return end
     local students=S.pupils(s)
     if #students==0 then return end
@@ -104,7 +105,7 @@ function S.encode(s)
     local ids={}
     for id in pairs(q.students) do ids[#ids+1]=id end
     table.sort(ids)
-    local out={table.concat({q.level,q.teacher,q.focus,q.knowledge,q.days,q.taught,#ids},'|')}
+    local out={table.concat({q.level,q.teacher,q.focus,q.knowledge,q.days,q.taught,q.lastTeacher,#ids},'|')}
     for _,id in ipairs(ids) do
         local e=q.students[id]
         local row={id,e.education}
@@ -124,15 +125,15 @@ local function row(line,count)
     return a
 end
 function S.decode(lines,pos,s)
-    local a=row(lines[pos],7)
-    if not a or a[1]>3 or a[2]>#s.people or a[3]<1 or a[3]>5 or a[4]>100 or a[5]>s.day or a[6]>s.day or a[7]>#s.people or a[4]>a[5] then return nil end
-    if a[1]==0 and (a[2]~=0 or a[3]~=1 or a[4]~=0 or a[5]~=0 or a[6]~=0 or a[7]~=0) then return nil end
+    local a=row(lines[pos],8)
+    if not a or a[1]>3 or a[2]>#s.people or a[3]<1 or a[3]>5 or a[4]>100 or a[5]>s.day or a[6]>s.day or a[7]>#s.people or a[8]>#s.people or a[4]>a[5] or ((a[6]==0)~=(a[7]==0)) then return nil end
+    if a[1]==0 and (a[2]~=0 or a[3]~=1 or a[4]~=0 or a[5]~=0 or a[6]~=0 or a[7]~=0 or a[8]~=0) then return nil end
     if a[1]>0 and s.settlement.founded~=1 then return nil end
     if a[2]>0 and not adult(s.people[a[2]]) then return nil end
-    local q={level=a[1],teacher=a[2],focus=a[3],knowledge=a[4],days=a[5],taught=a[6],students={},active=0}
+    local q={level=a[1],teacher=a[2],focus=a[3],knowledge=a[4],days=a[5],taught=a[6],lastTeacher=a[7],students={},active=0}
     pos=pos+1
     local last=0
-    for i=1,a[7] do
+    for i=1,a[8] do
         local b=row(lines[pos],7); pos=pos+1
         if not b or b[1]<=last or b[1]>#s.people or b[2]>100 then return nil end
         local e={education=b[2],tracks={}}
