@@ -14,6 +14,7 @@ local stopTerritory=true
 local regionSelected=1
 local factionSelected=1
 local campPage=1
+local storyPage=1
 local scale,ox,oy=1,0,0
 local palette={bg={.075,.09,.10},panel={.12,.145,.155},border={.23,.27,.28},text={.91,.93,.90},muted={.60,.66,.65},accent={.69,.79,.53},danger={.9,.48,.40}}
 local function col(c) g.setColor(c) end
@@ -69,7 +70,7 @@ local function menu()
             local s=sim.decode(love.filesystem.read('save.txt')); if s then state=s; screen='game'; notice='' else notice='Não foi possível ler o salvamento.' end
         end)
     end
-    text('PROTÓTIPO 0.14  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
+    text('PROTÓTIPO 0.15  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
     text(notice,36,690,16,palette.danger,648,'center')
 end
 local function game()
@@ -96,6 +97,18 @@ local function game()
             button(120,475,480,58,'Continuar como descendente',#heirs..' sucessor(es) disponível(is)',function() screen='family'; childSelected=heirs[1].id; childPage=math.ceil(childSelected/5); notice='' end)
         else text('Nenhum filho adulto e vivo disponível.',38,475,16,palette.muted,644,'center') end
         button(120,550,480,50,'Voltar ao início',nil,function() screen='menu'; notice='' end)
+    elseif sim.story.pending(s) then
+        local e=sim.story.defs[s.story.active]
+        rect(palette.panel,22,326,676,300,8)
+        text(e.title,36,340,22,palette.accent,648)
+        local n=sim.people.get(s,s.story.target)
+        text(e.body..(n and ('\nMorador: '..n.name) or ''),36,380,16,palette.text,648)
+        for i,c in ipairs(e.choices) do
+            local choice=i
+            button(36,470+(i-1)*65,648,55,c[1],c[2],function()
+                local ok,msg=sim.storyAction(s,choice); notice=msg or ''; if ok then save() end
+            end)
+        end
     elseif s.pending==1 then
         rect(palette.panel,22,326,676,300,8); text('ENCONTRO INESPERADO',36,340,22,palette.accent)
         local n=sim.people.get(s,s.encounter)
@@ -122,7 +135,8 @@ local function game()
         text(s.log[i],34,y,14,i==1 and palette.text or palette.muted,650); y=y+h+5
     end
     button(22,850,160,39,'Menu',nil,function() save(); screen='menu'; notice='' end)
-    text('Salvamento automático após cada ação',195,861,12,palette.muted,503,'right')
+    button(192,850,240,39,'Histórico de escolhas',nil,function() screen='storylog'; storyPage=1; notice='' end)
+    text('Salvamento automático',444,861,12,palette.muted,254,'right')
 end
 local function peopleScreen()
     local s=state
@@ -548,6 +562,26 @@ local function inheritScreen()
     end)
     button(36,400,648,60,'Cancelar',nil,function() screen='family'; notice='' end)
 end
+local function storylogScreen()
+    local s=state; local h=s.story.history
+    text('HISTÓRICO DE ESCOLHAS',22,22,30,palette.accent)
+    text('Últimos 24 acontecimentos da sua história.',22,80,16,palette.muted)
+    local pages=math.max(1,math.ceil(#h/7)); storyPage=math.min(storyPage,pages)
+    for i=1,7 do
+        local entry=h[#h-(storyPage-1)*7-i+1]
+        if entry then
+            local e=sim.story.defs[entry.id]; local y=128+(i-1)*79
+            rect(palette.panel,22,y,676,70,7)
+            text('Dia '..entry.day..' • '..e.title,36,y+10,18,palette.accent,648)
+            text(e.choices[entry.choice][1],36,y+39,14,palette.text,648)
+        end
+    end
+    if #h==0 then text('Nenhuma escolha registrada.',22,200,16,palette.muted,676,'center') end
+    button(22,710,160,40,'Mais recentes',nil,function() storyPage=math.max(1,storyPage-1) end)
+    button(538,710,160,40,'Mais antigas',nil,function() storyPage=math.min(pages,storyPage+1) end)
+    text(storyPage..' / '..pages,200,722,14,palette.muted,320,'center')
+    button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
+end
 local function breakupScreen()
     local n=sim.people.get(state,selected)
     text('ENCERRAR RELACIONAMENTO?',22,100,30,palette.danger,676,'center')
@@ -560,7 +594,8 @@ end
 function love.draw()
     local sw,sh=g.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2
     g.clear(palette.bg); buttons={}; g.push(); g.translate(ox,oy); g.scale(scale)
-    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() elseif screen=='settlement' then settlementScreen() elseif screen=='territory' then territoryScreen() elseif screen=='politics' then politicsScreen() elseif screen=='resign' then resignScreen() elseif screen=='animals' then animalsScreen() else game() end
+    if type(state)=='table' and sim.story.pending(state) and screen~='menu' and screen~='create' and screen~='storylog' then screen='game' end
+    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() elseif screen=='settlement' then settlementScreen() elseif screen=='territory' then territoryScreen() elseif screen=='politics' then politicsScreen() elseif screen=='resign' then resignScreen() elseif screen=='animals' then animalsScreen() elseif screen=='storylog' then storylogScreen() else game() end
     g.pop()
 end
 function love.mousepressed(x,y,b)
@@ -572,7 +607,8 @@ function love.keypressed(k)
     if screen=='create' and k=='backspace' then
         local b=utf8.offset(draft.name,-1); if b then draft.name=draft.name:sub(1,b-1) end
     elseif k=='escape' then
-        if screen=='animals' then screen='farm'; notice=''
+        if screen=='storylog' then screen='game'; notice=''
+        elseif screen=='animals' then screen='farm'; notice=''
         elseif screen=='resign' then screen='politics'; notice=''
         elseif screen=='politics' then screen='settlement'; notice=''
         elseif screen=='settlement' or screen=='territory' then screen='factions'; notice=''
