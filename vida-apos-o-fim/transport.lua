@@ -1,4 +1,5 @@
 local V={}
+local sites=require('sites')
 V.vehicles={
     {name='Motocicleta',cost=4,fuel=1,wear=8,speed=.60,bonus=1},
     {name='Carro',cost=7,fuel=2,wear=6,speed=.50,bonus=2},
@@ -39,13 +40,14 @@ function V.quote(s,id)
     if not r then return nil,'Região desconhecida.' end
     local q=s.transport
     if id>1 and q.visits[id-1]==0 then return nil,'Explore a região anterior primeiro.' end
+    local risk=s.sites and sites.risk(s,id) or r.risk
     local d=V.vehicles[q.selected]
-    if not d then return {hours=r.hours,fuel=0,wear=0,bonus=0,risk=r.risk} end
+    if not d then return {hours=r.hours,fuel=0,wear=0,bonus=0,risk=risk} end
     local wear=d.wear+id-1
     if q.condition[q.selected]<wear then return nil,'Veículo precisa de reparo.' end
     local fuel=d.fuel+(id==3 and 1 or 0)
     if s.tech.fuel<fuel then return nil,'Combustível insuficiente.' end
-    return {hours=math.ceil(r.hours*d.speed),fuel=fuel,wear=wear,bonus=d.bonus,risk=math.max(5,r.risk-10)}
+    return {hours=math.ceil(r.hours*d.speed),fuel=fuel,wear=wear,bonus=d.bonus,risk=math.max(5,risk-10)}
 end
 function V.depart(s,id)
     local trip,msg=V.quote(s,id)
@@ -62,6 +64,7 @@ function V.arrive(s,id,trip,log)
     local q=s.transport; local r=V.regions[id]
     q.visits[id]=q.visits[id]+1; q.trips=q.trips+1
     local amount=r.amount+trip.bonus
+    if s.sites then amount=sites.collect(s,id,amount,r.resource=='fuel' and 100-s.tech.fuel or amount) end
     if r.resource=='fuel' then
         amount=math.min(amount,100-s.tech.fuel); s.tech.fuel=s.tech.fuel+amount
     else s[r.resource]=s[r.resource]+amount end
