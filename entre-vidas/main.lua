@@ -33,7 +33,7 @@ end
 function love.draw()
  love.graphics.clear(.96,.96,.98);buttons={}
  local w,h=love.graphics.getDimensions()
- text("ENTRE VIDAS | Protótipo 0.9",24,20,500)
+ text("ENTRE VIDAS | Protótipo 0.10",24,20,500)
  if not s then
   text("Crie seu personagem adulto",24,70)
   button(24,110,240,"Gênero: "..gender,function() gender=gender=="Homem" and "Mulher" or "Homem" end)
@@ -78,16 +78,17 @@ function love.draw()
   text("Vida social",24,210,460)
   local e=s.social.event
   if e then
-   text("Convite de "..s.people[e.host].name.." | R$ "..e.cost,24,247,460)
-   text("Disponível até a semana "..e.expires,24,275,460)
-   button(24,310,215,"Aceitar convite",function() action("event_accept") end)
-   button(249,310,215,"Recusar convite",function() action("event_decline") end)
+   local spec=sim.eventSpec(e)
+   text(spec.title.." | R$ "..e.cost.." | Até semana "..e.expires,24,237,460)
+   text(sim.eventDescription(s,e),24,262,460)
+   button(24,325,215,spec.accept,function() action("event_accept") end)
+   button(249,325,215,spec.decline,function() action("event_decline") end)
   else text("Nenhum convite no momento.",24,247,460) end
-  text("Rumores ativos: "..#s.social.rumors,24,365,460)
+  text("Rumores ativos: "..#s.social.rumors,24,378,460)
   for i,r in ipairs(s.social.rumors) do
    if i>7 then break end
    local count=0;for _ in pairs(r.heard) do count=count+1 end
-   text("Semana "..r.week.." | "..count.." pessoa(s) ouviram",24,392+(i-1)*24,460)
+   text("Semana "..r.week.." | "..count.." pessoa(s) ouviram",24,404+(i-1)*24,460)
   end
  elseif view=="health" then
   local v=s.vitals
