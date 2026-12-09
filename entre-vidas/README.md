@@ -32,6 +32,10 @@ Toda alteração deste projeto deve ficar exclusivamente em `entre-vidas/`. Não
 
 Regras provisórias: imóveis são comprados à vista e vendidos por 90% do preço; não se vende a residência ocupada. Há uma unidade de cada tipo de imóvel disponível ao jogador. A manutenção incide apenas sobre a residência ocupada; não há aluguel a terceiros, financiamento, mercado imobiliário dinâmico ou deslocamento físico. Locais sociais geram novos contatos até o limite de 24, não simulam encontros com contatos existentes.
 
-Testes: execute `lua tests.lua` (ou `texlua tests.lua`) dentro de `entre-vidas/`. A suíte inclui os testes anteriores e casos de compra, venda, mudança, visitas, custos de moradia e migração de save. O ambiente de execução local não consegue resolver github.com; a suíte remota e a interface gráfica não foram executadas nesta sessão.
+0.6: economia independente dos NPCs, com emprego, experiência, salários, despesas, dívidas, promoções, desemprego e aquisição da residência. Os NPCs não compartilham dinheiro com o jogador. Cada personagem tem um local habitual semanal; a cidade informa quantos contatos conhecidos frequentam cada local. Visitas reencontram contatos existentes antes de criar novos, com prioridade a quem foi menos encontrado; reencontros permanecem disponíveis após atingir o limite de 24 contatos. O perfil mostra profissão, saldo, dívida, moradia, local habitual e encontros. Saves 0.4/0.5 recebem os novos dados dos NPCs por migração.
 
-Próximas etapas: economia dos NPCs, rotinas por bairro, encontros recorrentes, heranças e gerações.
+Limitações: rotinas são abstrações semanais, não movimentação física; patrimônio de NPCs limita-se à residência própria. O local habitual não implica cobrança de ingresso do NPC. Não há ainda empresas, renda conjunta de casais, herança ou sucessão.
+
+Testes: execute `lua tests.lua` (ou `texlua tests.lua`) dentro de `entre-vidas/`. A suíte inclui os testes anteriores e novos casos de finanças independentes, propriedade, reencontros, limite de contatos e migração. A execução integral não foi realizada nesta sessão porque o ambiente local não resolve github.com. A interface gráfica ainda não foi validada em LÖVE.
+
+Próximas etapas: atributos do jogador, envelhecimento e saúde, heranças e gerações.
