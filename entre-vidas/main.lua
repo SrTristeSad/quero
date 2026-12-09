@@ -233,7 +233,7 @@ function love.draw()
  local entries=s.log
  if view=="people" and s.vitals.alive and profileView then
   local n=s.people[selected];local p=n.preferences
-  if p.known then entries={"Hobby: "..p.hobby,"Expectativa: "..p.goal,"Afeto: "..p.style,"Iniciativa: "..p.initiative,"Afinidade: "..sim.preferences.affinity(n,s)} else entries={"Converse com o contato e descubra seus gostos quando houver confiança."} end
+  if p.known then entries={"Hobby: "..p.hobby.." | Afinidade: "..sim.preferences.affinity(n,s),"Expectativa: "..p.goal,"Afeto: "..p.style,"Iniciativa: "..p.initiative} else entries={"Converse com o contato e descubra seus gostos quando houver confiança."} end
  end
  if view=="people" and s.vitals.alive and memoryView then
   entries={};for _,e in ipairs(s.people[selected].social.memories) do entries[#entries+1]="Semana "..e.week.." | "..sim.memoryKinds[e.kind].label end
