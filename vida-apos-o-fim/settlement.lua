@@ -10,7 +10,7 @@ function S.effectiveRole(s,id) return E.role(s,id) end
 function S.guard(s)
     local count=0
     for _,n in ipairs(s.people) do
-        if n.status=='camp' and n.age>=18 and n.health>=30 and S.effectiveRole(s,n.id)==6 then count=count+1 end
+        if n.status=='camp' and n.age>=18 and n.health>=30 and S.effectiveRole(s,n.id)==6 and not (s.school and s.school.taught==s.day and s.school.lastTeacher==n.id) then count=count+1 end
     end
     return count
 end
