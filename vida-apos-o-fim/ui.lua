@@ -4,7 +4,7 @@ U.tabs={
     {name='Sobreviver',subtitle='Ações do dia a dia',actions={'market','pharmacy','house','eat','drink','sleep','heal','train','build','talk'}},
     {name='Pessoas',subtitle='Vínculos e gerações',links={{'people','Sobreviventes','Conhecer e conversar'},{'family','Família','Filhos e legado'},{'profile','Personagem','Atributos e experiência'},{'storylog','Histórico','Escolhas e consequências'},{'school','Escola','Educação e formação das gerações'}}},
     {name='Abrigo',subtitle='Produção e infraestrutura',links={{'farm','Agricultura','Horta e captação de água'},{'animals','Pecuária','Criação de animais'},{'tech','Tecnologia','Pesquisa e eletricidade'},{'settlement','Assentamento','Moradias, tarefas e defesas'},{'gear','Equipamentos','Inventário e proteção'},{'health','Saúde','Higiene e temperatura'}}},
-    {name='Mundo',subtitle='Relações regionais',links={{'factions','Comunidades','Contato e diplomacia'},{'territory','Territórios','Tensões e administração'},{'trade','Escambo','Comércio com caravanas'},{'politics','Governo','Eleições e liderança'},{'routine','Avançar tempo','Rotina automática'}}}
+    {name='Mundo',subtitle='Relações regionais',links={{'factions','Comunidades','Contato e diplomacia'},{'territory','Territórios','Tensões e administração'},{'trade','Escambo','Comércio com caravanas'},{'politics','Governo','Eleições e liderança'},{'routine','Avançar tempo','Rotina automática'},{'transport','Viagens','Veículos e exploração regional'}}}
 }
 function U.cards(tab,actions,s)
     local t=U.tabs[tab] or U.tabs[1]
