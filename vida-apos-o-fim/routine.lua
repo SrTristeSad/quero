@@ -16,6 +16,7 @@ end
 local function changed(s,a)
     if s.dead==1 then return 'O personagem morreu.' end
     if s.pending~=0 then return 'Um encontro exige sua decisão.' end
+    if s.story and s.story.active~=0 then return 'Um acontecimento exige sua decisão.' end
     if s.infected==1 then return 'A infecção exige atenção.' end
     if s.health<a.health then return 'Sua saúde diminuiu.' end
     if #s.family.children>#a.children then return 'Um novo filho chegou ao abrigo.' end
@@ -32,7 +33,7 @@ local function changed(s,a)
 end
 function R.run(s,days,advance,stopTrade,stopTerritory)
     if type(days)~='number' or days%1~=0 or days<1 or days>365 then return nil,'Escolha entre 1 e 365 dias.' end
-    if s.dead==1 or s.pending~=0 then return nil,'Resolva a situação atual antes de avançar.' end
+    if s.dead==1 or s.pending~=0 or (s.story and s.story.active~=0) then return nil,'Resolva a situação atual antes de avançar.' end
     local result={hours=0,food=0,water=0,reason='Período concluído.'}
     local target=days*24
     while result.hours<target do
