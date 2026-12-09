@@ -96,6 +96,8 @@ function P.daily(s,log)
                 end
                 if n.health<=0 then n.status='dead'; log(s,n.name..' morreu.')
                 elseif n.trust==0 and n.age>=18 then n.status='away'; n.bond=0; log(s,n.name..' deixou o abrigo.')
+                elseif n.age>=18 and fed and s.school and require('school').teach(s,n) then
+                    require('economy').teaching(s,n)
                 elseif n.age>=18 and s.settlement and s.settlement.founded==1 and fed and n.health>=30 and require('settlement').work(s,n,log) then
                     -- Assigned work replaces spontaneous production.
                 elseif n.age>=18 and fed and roll(25+n.skill*5) then
