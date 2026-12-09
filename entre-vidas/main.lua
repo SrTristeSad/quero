@@ -208,14 +208,14 @@ function love.draw()
  if not s then
   local x=(w-420)/2;local y=math.max(30,(h-360)/2)
   U.panel(x-24,y-24,468,350)
-  y=heading("Entre Vidas",x,y,420,"Simulador de vida adulta • 0.12")
+  y=heading("Entre Vidas",x,y,420,"Simulador de vida adulta • 0.13")
   y=choose("Gênero",{"Homem","Mulher"},gender=="Homem" and 1 or 2,function(i) gender=i==1 and "Homem" or "Mulher" end,x,y,420)
   y=choose("Orientação",sim.orientations,orientation,function(i) orientation=i end,x,y,420)
   y=btn("Começar aos 18 anos",x,y+12,420,function() s=sim.new(gender,sim.orientations[orientation]);selected=1;go("home");persist() end,"primary")
   U.finish();return
  end
  txt("ENTRE VIDAS",20,15,220,"heading")
- txt("0.12 • Simulação de vida",20,43,230,"small","muted")
+ txt("0.13 • Simulação de vida",20,43,230,"small","muted")
  local sx=270;local sw=(w-sx-20)/4
  local items={{"Semana",s.week},{"Saldo",money(s.money)},{"Dívida",money(s.finance.debt)},{"Ações",s.energy}}
  for i,a in ipairs(items) do local x=sx+(i-1)*sw;txt(a[1],x,12,sw-10,"small","muted");txt(a[2],x,31,sw-10,"heading") end
