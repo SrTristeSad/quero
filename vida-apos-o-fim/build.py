@@ -9,7 +9,7 @@ FILES = (
     "family.lua", "routine.lua", "farm.lua", "legacy.lua", "trade.lua",
     "factions.lua", "settlement.lua", "territory.lua", "politics.lua",
     "animals.lua", "story.lua", "gear.lua", "climate.lua", "tech.lua",
-    "ui.lua", "art.lua", "soundscape.lua", "save_store.lua", "clock.lua", "population.lua", "households.lua", "economy.lua", "README.txt",
+    "ui.lua", "art.lua", "soundscape.lua", "save_store.lua", "clock.lua", "population.lua", "households.lua", "economy.lua", "school.lua", "README.txt",
 )
 def build(output):
     missing = [name for name in FILES if not (ROOT / name).is_file()]
