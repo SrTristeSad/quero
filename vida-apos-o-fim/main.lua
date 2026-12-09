@@ -6,6 +6,7 @@ local W,H=720,900
 local state,screen,notice='','menu',''
 local buttons,fonts={},{}
 local selected,page=1,1
+local childSelected,childPage=1,1
 local scale,ox,oy=1,0,0
 local palette={bg={.075,.09,.10},panel={.12,.145,.155},border={.23,.27,.28},text={.91,.93,.90},muted={.60,.66,.65},accent={.69,.79,.53},danger={.9,.48,.40}}
 local function col(c) g.setColor(c) end
@@ -61,7 +62,7 @@ local function menu()
             local s=sim.decode(love.filesystem.read('save.txt')); if s then state=s; screen='game'; notice='' else notice='Não foi possível ler o salvamento.' end
         end)
     end
-    text('PROTÓTIPO 0.4  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
+    text('PROTÓTIPO 0.5  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
     text(notice,36,690,16,palette.danger,648,'center')
 end
 local function game()
@@ -76,7 +77,8 @@ local function game()
     if s.infected==1 then text('INFECTADO',478,185,12,palette.danger) end
     local resources={{'Alimento',s.food},{'Água',s.water},{'Remédio',s.medicine},{'Materiais',s.materials}}
     for i,v in ipairs(resources) do local x=22+(i-1)*171; rect(palette.panel,x,221,163,58,6); text(v[1],x+10,229,12,palette.muted); text(tostring(v[2]),x+10,245,22,palette.text) end
-    text('Moradores: '..sim.people.count(s)..' / '..sim.people.capacity(s),22,292,14,palette.muted)
+    text('Vagas: '..sim.family.occupied(s)..' / '..sim.people.capacity(s),22,292,14,palette.muted)
+    button(150,284,120,35,'Família',nil,function() screen='family'; childPage=1; notice='' end)
     button(280,284,140,35,'Personagem',nil,function() screen='profile'; notice='' end)
     button(430,284,268,35,'Sobreviventes ('..#s.people..')',nil,function() screen='people'; page=1; notice='' end)
     if s.dead==1 then
@@ -195,6 +197,49 @@ end
 function love.textinput(t)
     if screen=='create' and #draft.name+#t<=48 and not t:find('[%c|]') then draft.name=draft.name..t end
 end
+local function familyScreen()
+    local s=state; local f=s.family; local F=sim.family
+    text('FAMÍLIA',22,20,30,palette.accent)
+    local partner=sim.people.activePartner(s)
+    text(partner and (sim.people.relation(partner)..': '..partner.name) or 'Sem relacionamento ativo',22,65,18,palette.muted)
+    text('Vagas ocupadas/reservadas: '..F.occupied(s)..' / '..sim.people.capacity(s),22,94,14,palette.muted)
+    local function act(action,id)
+        local ok,msg=sim.familyAction(s,action,id); notice=msg or ''; if ok then save() end
+    end
+    if f.pending then
+        local p=f.pending
+        text((p.mode=='birth' and 'Nascimento previsto' or 'Acolhimento previsto')..' em '..math.max(0,p.due-s.day)..' dias',22,135,18,palette.accent,676)
+        if p.mode=='birth' then text('Condições da gestação: '..p.health..'% • +1 alimento e água/dia',22,163,14,palette.muted,676) end
+    elseif s.dead==0 and s.pending==0 then
+        button(22,125,332,55,'Planejar nascimento','Gestação abstrata: 280 dias',function() act('birth') end)
+        button(366,125,332,55,'Planejar acolhimento','Chegada em 7 dias',function() act('adopt') end)
+    end
+    text('FILHOS ('..#f.children..')',22,205,18,palette.accent)
+    local maxpage=math.max(1,math.ceil(#f.children/5)); childPage=math.min(childPage,maxpage)
+    for i=(childPage-1)*5+1,math.min(childPage*5,#f.children) do
+        local c=f.children[i]; local id=c.id
+        local info=c.health>0 and ('Saúde '..c.health..'% / Vínculo '..c.bond..'%') or 'Falecido'
+        button(22,240+((i-1)%5)*55,676,50,c.name..' • '..F.age(s,c)..' anos',info,function() childSelected=id; notice='' end)
+    end
+    button(22,522,160,35,'Anterior',nil,function() childPage=math.max(1,childPage-1) end)
+    button(538,522,160,35,'Próxima',nil,function() childPage=math.min(maxpage,childPage+1) end)
+    text(childPage..' / '..maxpage,200,530,14,palette.muted,320,'center')
+    local c=F.get(s,childSelected)
+    if c then
+        rect(palette.panel,22,570,676,224,8)
+        text(c.name..' • '..(c.mode=='birth' and 'Nascimento' or 'Acolhimento'),36,580,22,palette.accent)
+        text('Educação: '..c.education..'%  •  Vínculo: '..c.bond..'%',36,612,14,palette.text)
+        local a=c.attrs
+        text('FOR '..a.strength..'  AGI '..a.agility..'  INT '..a.intellect..'  CAR '..a.charisma..'  RES '..a.endurance,36,636,14,palette.muted,648)
+        if c.health>0 and s.dead==0 and s.pending==0 then
+            button(36,670,209,56,'Tempo juntos','2 horas',function() act('bond',c.id) end)
+            button(255,670,209,56,'Cuidar','1 medicamento',function() act('heal',c.id) end)
+            button(474,670,210,56,'Ensinar','A partir de 5 anos',function() act('teach',c.id) end)
+        end
+    else text('Ainda não há filhos registrados.',22,590,16,palette.muted,676,'center') end
+    text(notice,22,803,14,palette.danger,676)
+    button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
+end
 local function breakupScreen()
     local n=sim.people.get(state,selected)
     text('ENCERRAR RELACIONAMENTO?',22,100,30,palette.danger,676,'center')
@@ -207,7 +252,7 @@ end
 function love.draw()
     local sw,sh=g.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2
     g.clear(palette.bg); buttons={}; g.push(); g.translate(ox,oy); g.scale(scale)
-    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() else game() end
+    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() else game() end
     g.pop()
 end
 function love.mousepressed(x,y,b)
@@ -220,7 +265,7 @@ function love.keypressed(k)
         local b=utf8.offset(draft.name,-1); if b then draft.name=draft.name:sub(1,b-1) end
     elseif k=='escape' then
         if screen=='breakup' then screen='people'; notice=''
-        elseif screen=='people' or screen=='profile' then screen='game'; notice=''
+        elseif screen=='people' or screen=='profile' or screen=='family' then screen='game'; notice=''
         elseif screen=='create' then screen='menu'; notice=''
         elseif screen=='game' then save(); screen='menu'; notice='' end
     end
