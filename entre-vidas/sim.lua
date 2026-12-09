@@ -215,7 +215,14 @@ function M.advance(s)
   return true
  end
  for i,n in ipairs(s.people) do if health.tick(n,s.week,log,false) then bereavement(i) end end
- for _,n in ipairs(s.people) do n.cooldown=math.max(0,n.cooldown-1);n.trust=clamp(n.trust-math.random(0,2)) end
+ for i,n in ipairs(s.people) do
+  if n.vitals.alive then
+   n.cooldown=math.max(0,n.cooldown-1)
+   local r=M.link(s,0,i)
+   local floor=r and math.floor(r.quality/2) or 15
+   if n.trust>floor then n.trust=math.max(floor,n.trust-math.random(0,2)) end
+  end
+ end
  local snapshot={};for _,r in ipairs(s.links) do snapshot[#snapshot+1]=r end
  for _,r in ipairs(snapshot) do
   if M.link(s,r.a,r.b)==r then
@@ -225,7 +232,9 @@ function M.advance(s)
    end
    if M.link(s,r.a,r.b)==r then
     if r.a~=0 and r.b~=0 and r.kind=="Namoro" and not r.secret and r.quality>=75 and s.week-r.since>=12 and not conflict(s,r.a,r) and not conflict(s,r.b,r) and actor(s,r.a).marriageDesire>=65 and actor(s,r.b).marriageDesire>=65 and math.random()<.025 then r.kind="Casamento";log(s,name(s,r.a).." e "..name(s,r.b).." se casaram.") end
-    r.quality=clamp(r.quality+math.random(-4,3))
+    -- A strong NPC relationship is not doomed by a permanently negative drift.
+    local delta=(r.a~=0 and r.b~=0) and math.random(-2,2) or math.random(-3,2)
+    r.quality=clamp(r.quality+delta)
     if r.quality<20 then remove(s,r);log(s,"O vínculo entre "..name(s,r.a).." e "..name(s,r.b).." terminou.") end
    end
   end
