@@ -1,4 +1,4 @@
-VIDA APÓS O FIM — Protótipo 0.8
+VIDA APÓS O FIM — Protótipo 0.9
 
 Como jogar no Windows:
 1. Instale LÖVE 11.5: https://love2d.org/
@@ -14,6 +14,7 @@ main.lua: interface e integração com LÖVE.
 character.lua: criação, atributos, XP, níveis e especializações por profissão.
 family.lua: planejamento familiar, chegada de filhos, cuidados, educação e atributos herdáveis.
 people.lua: sobreviventes procedurais, necessidades, confiança, amizade e atividades diárias.
+trade.lua: caravanas, escambo, estoque e preços por escassez.
 legacy.lua: sucessão, parentescos e histórico das gerações.
 farm.lua: produção diária, horta, captação de água e sazonalidade.
 routine.lua: avanço automático do tempo, reservas e interrupções.
@@ -37,3 +38,5 @@ Novidades 0.6: rotina automática de 1, 7, 30 ou 365 dias, simulada hora a hora 
 Novidades 0.7: menu Produção, horta e captação de água com níveis 1–5 limitados pelo abrigo. A horta consome 1 água/dia por nível e entrega 8 alimentos por nível a cada quatro dias irrigados; o ciclo pausa sem água e o replantio está incluído no rendimento. A captação oferece 3–5 águas/dia por nível conforme estação (modelo abstrato, sem meteorologia real). O estoque é produzido antes do consumo de moradores e família, inclusive na rotina automática. V6 lê V1–V5, iniciando produção em nível zero. Ainda não há criação de animais, deterioração dos estoques, comércio ou sucessão.
 
 Novidades 0.8: ao morrer, é possível continuar como filho adulto (18+) vivo da geração atual. O calendário, recursos, construções e NPCs são mantidos; atributos e educação do sucessor determinam a nova ficha. Os vínculos românticos anteriores não são herdados; os pais registrados e parceiros ativos anteriores são identificados como familiares, sem romance. Irmãos permanecem no abrigo. Antecessores deixam de consumir recursos como dependentes e ficam no registro familiar. O histórico registra nome, idade e dia de falecimento. A morte por velhice aos 95 anos é uma regra simplificada e provisória. V7 lê V1–V6. Ainda não há sucessão por menores, filhos de NPCs independentes ou árvore genealógica gráfica; registros limitados a 1000.
+
+Novidades 0.9: caravanas itinerantes com estoque próprio chegam pela primeira vez dois dias após o início (ou migração de uma partida antiga), permanecem dois dias e retornam após 5–7 dias. Escambo sem moeda entre alimento, água, medicamentos e materiais, com quantidades de 1–10, preços marginais por escassez, margem comercial e influência do carisma. Cada troca leva uma hora e transfere recursos reais entre os estoques. O avanço de tempo tem opção de parar na chegada da caravana. V8 lê V1–V7, inicializando o comércio ausente. Ainda não há facções, rotas físicas ou moeda; as caravanas são entidades comerciais abstratas.
