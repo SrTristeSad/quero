@@ -1,4 +1,4 @@
-VIDA APÓS O FIM — Protótipo 0.28
+VIDA APÓS O FIM — Protótipo 0.29
 
 Como jogar no Windows:
 1. Instale LÖVE 11.5: https://love2d.org/
@@ -14,6 +14,7 @@ save_store.lua: gravação verificada e recuperação de salvamentos.
 run_tests.lua: executa todas as suítes de teste.
 build.py: empacota exclusivamente os arquivos do jogo em um .love.
 build_windows.py: cria um ZIP portátil Windows a partir do runtime oficial.
+transport.lua: recuperação de veículos, viagens e exploração regional.
 routes.lua: rotas comerciais permanentes e cargas em trânsito.
 urban.lua: estágios de desenvolvimento urbano, bairros e serviços públicos.
 school.lua: escola comunitária, educação, professores e formação profissional.
@@ -110,3 +111,5 @@ Novidades 0.26: escola disponível na aba Pessoas, após fundar o assentamento. 
 Novidades 0.27: promoção do assentamento para vila (8 habitantes, 3 níveis de moradias, defesa 2, escola 1, tecnologia 2 e 16 materiais) e depois cidade (18 habitantes, moradias 5, defesa 4, escola 2, tecnologia 4, 2 bairros, saneamento, posto de saúde e 30 materiais). População inclui protagonista, moradores NPC e familiares vivos não promovidos. Cada bairro acrescenta 4 vagas; vila permite 2 bairros, cidade 4. Capacidade máxima de 32 vagas além do protagonista, preservando limite de 40 NPCs vivos conhecidos. Saneamento usa 2 águas quando há reserva e melhora higiene do protagonista; posto de saúde usa 1 medicamento para cuidar de um morador ferido; armazém comunitário reduz perdas de recursos em ataques. Serviços são abstrações, não edifícios em mapa. Promoção e construção exigem liderança e 4 horas. V22 lê V1–V21 e preserva os estágios na sucessão. Teste isolado test_urban.lua passou em Lua, com hashes iguais aos arquivos publicados. Integração e renderização completas pendentes.
 
 Novidades 0.28: três rotas fixas com comunidades aliadas. Refúgio do Vale troca 3 águas por 5 alimentos; Estação Aurora troca 3 alimentos por 5 águas; Fortaleza da Estrada troca 4 alimentos por 5 águas. Abertura custa 4 materiais, e cada viagem custa 1 material. A viagem dura 2–3 dias, com intervalo de 7 dias após entrega. Os estoques dos dois lados são debitados na partida e as cargas são entregues na chegada. Tensão regional, reduzida pelas defesas de ambos os lados, pode atrasar uma entrega em um dia. Falta de suprimentos adia a partida por três dias; ruptura de aliança encerra a rota e devolve cargas em trânsito (sem reembolsar custos de transporte). Rotas preservam reservas mínimas; a rotina pode pausar em interrupções comerciais. A tela é acessível por Escambo. Formato V23 lê V1–V22; rotas persistem entre gerações. Transporte abstrato, sem veículos físicos ou preços negociáveis; o comércio ambulante anterior permanece independente. Testes adicionados à suíte.
+
+Novidades 0.29: aba Mundo > Viagens. Exploração de ferro-velho (6 h a pé), depósito rodoviário (10 h) e entreposto rural (12 h), desbloqueados em sequência. Visitas ao ferro-velho localizam motocicleta, carro e furgão; recuperação exige oficina e 4, 7 ou 10 materiais, respectivamente. Veículos reduzem a duração de viagens, ampliam carga recuperada, consomem combustível compartilhado com o gerador e sofrem desgaste. Reparo custa 2 materiais e recupera 25 pontos de condição. Viagens são de ida e volta, com risco de encontros e simulação de necessidades; recompensas só são creditadas se o protagonista sobreviver. Não há direção física, mapa navegável ou automação motorizada das rotas comerciais. V24 lê V1–V23; veículos, visitas e combustível são preservados na sucessão. Teste isolado test_transport.lua passou em Lua e arquivos foram conferidos por SHA; integração completa e renderização permanecem pendentes.
