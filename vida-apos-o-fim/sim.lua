@@ -35,6 +35,8 @@ local households=require('households')
 M.households=households
 local economy=require('economy')
 M.economy=economy
+local school=require('school')
+M.school=school
 local clamp = function(v,a,b) return math.max(a,math.min(b,v)) end
 local function log(s,t)
     table.insert(s.log,1,t)
@@ -52,7 +54,7 @@ function M.new(origin,draft)
     if not o then return nil end
     local q=character.make(o.name,draft)
     if not q then return nil end
-    return {economy=economy.new(),households=households.new(),tech=tech.new(),climate=climate.new(),gear=gear.new(),story=story.new(1),animals=animals.new(),politics=politics.new(),territory=territory.new(),settlement=settlement.new(),factions=factions.new(),trade=trade.new(1),legacy=legacy.new(),farm=farm.new(),family=family.new(),character=q,people={},encounter=0,origin=o.name, day=1,hour=8,age=draft and draft.age or 28,health=100, hunger=85, thirst=85, energy=100, morale=75, food=o.food,water=o.water,medicine=o.medicine,materials=o.materials,skill=o.skill, shelter=1, trust=0,companion=0, infected=0,dead=0, pending=0, log={'Você encontrou um abrigo improvisado. O mundo não é mais o mesmo.'}}
+    return {school=school.new(),economy=economy.new(),households=households.new(),tech=tech.new(),climate=climate.new(),gear=gear.new(),story=story.new(1),animals=animals.new(),politics=politics.new(),territory=territory.new(),settlement=settlement.new(),factions=factions.new(),trade=trade.new(1),legacy=legacy.new(),farm=farm.new(),family=family.new(),character=q,people={},encounter=0,origin=o.name, day=1,hour=8,age=draft and draft.age or 28,health=100, hunger=85, thirst=85, energy=100, morale=75, food=o.food,water=o.water,medicine=o.medicine,materials=o.materials,skill=o.skill, shelter=1, trust=0,companion=0, infected=0,dead=0, pending=0, log={'Você encontrou um abrigo improvisado. O mundo não é mais o mesmo.'}}
 end
 local function attr(s,id) return s.character.attrs[id] end
 local function award(s,n)
@@ -73,10 +75,12 @@ local function daily(s)
     trade.daily(s,log)
     farm.daily(s,log)
     tech.daily(s,log)
+    school.prepare(s)
     economy.plan(s)
     people.daily(s,log)
     family.daily(s,log)
     households.daily(s,log)
+    school.daily(s,log)
     animals.daily(s,log)
     economy.market(s,log)
     settlement.daily(s,log)
@@ -100,6 +104,14 @@ end
 function M.succeed(s,id)
     local ok,msg=legacy.succeed(s,id,log)
     if ok then households.propagateKin(s); s.climate=climate.new(); politics.succession(s,log) end
+    return ok,msg
+end
+function M.schoolAction(s,id,value)
+    if s.dead==1 or s.pending~=0 or story.pending(s) then return false,'Ação indisponível.' end
+    if s.settlement.founded==1 and not politics.isLeader(s) then return false,'A administração pertence ao líder eleito.' end
+    if s.energy<15 and id=='build' then return false,'Você precisa descansar.' end
+    local ok,msg=school.action(s,id,value,log)
+    if ok and id=='build' then advance(s,4) end
     return ok,msg
 end
 function M.techAction(s,id)
@@ -295,7 +307,7 @@ end
 local keys={'day','hour','age','health','hunger','thirst','energy','morale','food','water','medicine','materials','skill','shelter','trust','companion','infected','dead','pending'}
 function M.encode(s)
     people.init(s)
-    local out={'V20',s.origin}
+    local out={'V21',s.origin}
     for _,k in ipairs(keys) do out[#out+1]=tostring(s[k]) end
     out[#out+1]=tostring(#s.people); out[#out+1]=tostring(s.encounter)
     for _,n in ipairs(s.people) do out[#out+1]=people.encode(n) end
@@ -315,16 +327,17 @@ function M.encode(s)
     out[#out+1]=tech.encode(s.tech)
     for _,v in ipairs(households.encode(s)) do out[#out+1]=v end
     for _,v in ipairs(economy.encode(s)) do out[#out+1]=v end
+    for _,v in ipairs(school.encode(s)) do out[#out+1]=v end
     for _,v in ipairs(s.log) do out[#out+1]=v end
     return table.concat(out,'\n')
 end
 function M.decode(str)
     if type(str)~='string' then return nil end
     local lines={}; for v in str:gmatch('[^\n]+') do lines[#lines+1]=v end
-    if lines[1]~='V1' and lines[1]~='V2' and lines[1]~='V3' and lines[1]~='V4' and lines[1]~='V5' and lines[1]~='V6' and lines[1]~='V7' and lines[1]~='V8' and lines[1]~='V9' and lines[1]~='V10' and lines[1]~='V11' and lines[1]~='V12' and lines[1]~='V13' and lines[1]~='V14' and lines[1]~='V15' and lines[1]~='V16' and lines[1]~='V17' and lines[1]~='V18' and lines[1]~='V19' and lines[1]~='V20' then return nil end
+    if lines[1]~='V1' and lines[1]~='V2' and lines[1]~='V3' and lines[1]~='V4' and lines[1]~='V5' and lines[1]~='V6' and lines[1]~='V7' and lines[1]~='V8' and lines[1]~='V9' and lines[1]~='V10' and lines[1]~='V11' and lines[1]~='V12' and lines[1]~='V13' and lines[1]~='V14' and lines[1]~='V15' and lines[1]~='V16' and lines[1]~='V17' and lines[1]~='V18' and lines[1]~='V19' and lines[1]~='V20' and lines[1]~='V21' then return nil end
     local s={origin=lines[2],log={}}
     local valid=false; for _,o in ipairs(M.origins) do if s.origin==o.name then valid=true end end
-    if (lines[1]=='V7' or lines[1]=='V8' or lines[1]=='V9' or lines[1]=='V10' or lines[1]=='V11' or lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20') and (s.origin=='Nascido no apocalipse' or s.origin=='Sobrevivente do apocalipse') then valid=true end
+    if (lines[1]=='V7' or lines[1]=='V8' or lines[1]=='V9' or lines[1]=='V10' or lines[1]=='V11' or lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' or lines[1]=='V21') and (s.origin=='Nascido no apocalipse' or s.origin=='Sobrevivente do apocalipse') then valid=true end
     if not valid then return nil end
     for i,k in ipairs(keys) do local n=tonumber(lines[i+2]); if not n or n~=n or n<0 or n==math.huge then return nil end; s[k]=n end
     -- Reject invalid core fields before decoding dependent modules.
@@ -334,9 +347,9 @@ function M.decode(str)
     if s.skill%1~=0 or s.skill<1 or s.skill>10 or s.shelter%1~=0 or s.shelter<1 or s.shelter>5 then return nil end
     for _,k in ipairs({'companion','infected','dead','pending'}) do if s[k]~=0 and s[k]~=1 then return nil end end
     local pos=#keys+3
-    if lines[1]=='V2' or lines[1]=='V3' or lines[1]=='V4' or lines[1]=='V5' or lines[1]=='V6' or lines[1]=='V7' or lines[1]=='V8' or lines[1]=='V9' or lines[1]=='V10' or lines[1]=='V11' or lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' then
+    if lines[1]=='V2' or lines[1]=='V3' or lines[1]=='V4' or lines[1]=='V5' or lines[1]=='V6' or lines[1]=='V7' or lines[1]=='V8' or lines[1]=='V9' or lines[1]=='V10' or lines[1]=='V11' or lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' or lines[1]=='V21' then
         local count,enc=tonumber(lines[pos]),tonumber(lines[pos+1]); pos=pos+2
-        if not count or count<0 or count>((lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20') and people.MAX_RECORDS or 40) or count%1~=0 or not enc or enc<0 or enc%1~=0 then return nil end
+        if not count or count<0 or count>((lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' or lines[1]=='V21') and people.MAX_RECORDS or 40) or count%1~=0 or not enc or enc<0 or enc%1~=0 then return nil end
         s.people={}; s.encounter=enc
         for i=1,count do local n=people.decode(lines[pos]); if not n or n.id~=i then return nil end; s.people[i]=n; pos=pos+1 end
         local n=people.get(s,enc)
@@ -350,62 +363,65 @@ function M.decode(str)
         if partners>1 or people.living(s.people)>people.MAX_LIVING then return nil end
         people.sync(s)
     else people.init(s) end
-    if lines[1]=='V3' or lines[1]=='V4' or lines[1]=='V5' or lines[1]=='V6' or lines[1]=='V7' or lines[1]=='V8' or lines[1]=='V9' or lines[1]=='V10' or lines[1]=='V11' or lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' then
+    if lines[1]=='V3' or lines[1]=='V4' or lines[1]=='V5' or lines[1]=='V6' or lines[1]=='V7' or lines[1]=='V8' or lines[1]=='V9' or lines[1]=='V10' or lines[1]=='V11' or lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' or lines[1]=='V21' then
         s.character=character.decode(lines[pos]); pos=pos+1
         if not s.character then return nil end
     else s.character=character.make(s.origin) end
-    if lines[1]=='V5' or lines[1]=='V6' or lines[1]=='V7' or lines[1]=='V8' or lines[1]=='V9' or lines[1]=='V10' or lines[1]=='V11' or lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' then
+    if lines[1]=='V5' or lines[1]=='V6' or lines[1]=='V7' or lines[1]=='V8' or lines[1]=='V9' or lines[1]=='V10' or lines[1]=='V11' or lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' or lines[1]=='V21' then
         s.family,pos=family.decode(s,lines,pos)
         if not s.family then return nil end
     else s.family=family.new() end
-    if lines[1]=='V6' or lines[1]=='V7' or lines[1]=='V8' or lines[1]=='V9' or lines[1]=='V10' or lines[1]=='V11' or lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' then
+    if lines[1]=='V6' or lines[1]=='V7' or lines[1]=='V8' or lines[1]=='V9' or lines[1]=='V10' or lines[1]=='V11' or lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' or lines[1]=='V21' then
         s.farm=farm.decode(lines[pos],s.shelter); pos=pos+1
         if not s.farm then return nil end
     else s.farm=farm.new() end
-    if lines[1]=='V7' or lines[1]=='V8' or lines[1]=='V9' or lines[1]=='V10' or lines[1]=='V11' or lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' then
+    if lines[1]=='V7' or lines[1]=='V8' or lines[1]=='V9' or lines[1]=='V10' or lines[1]=='V11' or lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' or lines[1]=='V21' then
         s.legacy,pos=legacy.decode(s,lines,pos); if not s.legacy then return nil end
         if (s.legacy.current>0)~=(s.origin=='Nascido no apocalipse' or s.origin=='Sobrevivente do apocalipse') then return nil end
     else s.legacy=legacy.new() end
-    if lines[1]=='V8' or lines[1]=='V9' or lines[1]=='V10' or lines[1]=='V11' or lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' then
+    if lines[1]=='V8' or lines[1]=='V9' or lines[1]=='V10' or lines[1]=='V11' or lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' or lines[1]=='V21' then
         s.trade=trade.decode(lines[pos],s.day); pos=pos+1
         if not s.trade then return nil end
     else s.trade=trade.new(s.day) end
-    if lines[1]=='V9' or lines[1]=='V10' or lines[1]=='V11' or lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' then
+    if lines[1]=='V9' or lines[1]=='V10' or lines[1]=='V11' or lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' or lines[1]=='V21' then
         s.factions,pos=factions.decode(lines,pos,s.day); if not s.factions then return nil end
     else s.factions=factions.new() end
-    if lines[1]=='V10' or lines[1]=='V11' or lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' then
+    if lines[1]=='V10' or lines[1]=='V11' or lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' or lines[1]=='V21' then
         s.settlement=settlement.decode(lines[pos],s); pos=pos+1
         if not s.settlement then return nil end
     else s.settlement=settlement.new() end
-    if lines[1]=='V11' or lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' then
+    if lines[1]=='V11' or lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' or lines[1]=='V21' then
         s.territory,pos=territory.decode(lines,pos,s); if not s.territory then return nil end
     else s.territory=territory.new() end
-    if lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' then
-        s.politics=politics.decode(lines[pos],s,lines[1]~='V18' and lines[1]~='V19' and lines[1]~='V20'); pos=pos+1
+    if lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' or lines[1]=='V21' then
+        s.politics=politics.decode(lines[pos],s,lines[1]~='V18' and lines[1]~='V19' and lines[1]~='V20' and lines[1]~='V21'); pos=pos+1
         if not s.politics then return nil end
     else s.politics=politics.new(); politics.start(s) end
-    if lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' then
+    if lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' or lines[1]=='V21' then
         s.animals=animals.decode(lines[pos],s); pos=pos+1
         if not s.animals then return nil end
     else s.animals=animals.new() end
-    if lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' then
+    if lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' or lines[1]=='V21' then
         s.story,pos=story.decode(lines,pos,s); if not s.story then return nil end
     else s.story=story.new(s.day) end
-    if lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' then
+    if lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' or lines[1]=='V21' then
         s.gear=gear.decode(lines[pos]); pos=pos+1; if not s.gear then return nil end
     else s.gear=gear.new() end
-    if lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' then
+    if lines[1]=='V16' or lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' or lines[1]=='V21' then
         s.climate=climate.decode(lines[pos]); pos=pos+1; if not s.climate then return nil end
     else s.climate=climate.new() end
-    if lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' then
+    if lines[1]=='V17' or lines[1]=='V18' or lines[1]=='V19' or lines[1]=='V20' or lines[1]=='V21' then
         s.tech=tech.decode(lines[pos],s); pos=pos+1; if not s.tech then return nil end
     else s.tech=tech.new() end
-    if lines[1]=='V19' or lines[1]=='V20' then
+    if lines[1]=='V19' or lines[1]=='V20' or lines[1]=='V21' then
         s.households,pos=households.decode(lines,pos,s); if not s.households then return nil end
     else s.households=households.new() end
-    if lines[1]=='V20' then
+    if lines[1]=='V20' or lines[1]=='V21' then
         s.economy,pos=economy.decode(lines,pos,s); if not s.economy then return nil end
     else s.economy=economy.new() end
+    if lines[1]=='V21' then
+        s.school,pos=school.decode(lines,pos,s); if not s.school then return nil end
+    else s.school=school.new() end
     if family.occupied(s)>people.capacity(s) then return nil end
     for i=pos,math.min(#lines,pos+11) do s.log[#s.log+1]=lines[i] end
     return s
