@@ -1,4 +1,4 @@
-VIDA APÓS O FIM — Protótipo 0.21
+VIDA APÓS O FIM — Protótipo 0.22
 
 Como jogar no Windows:
 1. Instale LÖVE 11.5: https://love2d.org/
@@ -6,13 +6,16 @@ Como jogar no Windows:
 3. Escolha uma profissão. Explore, coma, beba, durma e melhore seu abrigo.
 
 A partida é salva automaticamente após cada ação, com cópia de segurança e recuperação. Iniciar nova partida substitui o salvamento principal após confirmação. F5 tenta salvar novamente.
-Não há instalador, executável independente, APK, ou mapa 3D nesta versão.
+Não há instalador ou APK publicado. Há um script para gerar o executável portátil Windows usando a distribuição oficial LÖVE 11.5. O jogo não tem mapa 3D.
 O envelhecimento ocorre a cada 365 dias. A infecção zumbi não tem cura neste protótipo.
 
 Arquivos:
 save_store.lua: gravação verificada e recuperação de salvamentos.
 run_tests.lua: executa todas as suítes de teste.
 build.py: empacota exclusivamente os arquivos do jogo em um .love.
+build_windows.py: cria um ZIP portátil Windows a partir do runtime oficial.
+clock.lua: avanço horário, desgaste de necessidades, mudança de dia e interrupção por morte.
+test_packaging.py: testes estruturais dos empacotadores, usando runtime simulado.
 main.lua: interface e integração com LÖVE.
 art.lua: retratos e cenários procedurais determinísticos.
 soundscape.lua: síntese sonora e modos de áudio.
@@ -80,3 +83,12 @@ Novidades 0.19: interface reorganizada em quatro abas (Sobreviver, Pessoas, Abri
 Novidades 0.20: retratos estilizados gerados por nome e identificador, sem consumir a sequência aleatória da simulação; retratos na ficha, encontros, sobreviventes, família e cabeçalho. O retrato do descendente é preservado quando ele assume a próxima geração. Ilustrações vetoriais de cidade, abrigo e moradores variam com hora e chuva. Sons originais sintetizados de clique, alerta e vento; áudio opcional em três modos, salvo separadamente em audio.txt, com degradação silenciosa se o dispositivo não oferecer áudio. Sem arquivos externos de arte ou som. Regras e salvamentos V17 inalterados. Retratos ainda são estilizados e não permitem personalização manual.
 
 Novidades 0.21: salvamento com verificação do estado, cópia de segurança da última partida válida e arquivo temporário. O carregamento tenta o arquivo principal, depois a cópia de segurança e, por último, o temporário. Avisos de falha são exibidos até o próximo salvamento bem-sucedido. Validação de limites dos campos principais sem modificar o formato V17. Para testar, abra um terminal nesta pasta e execute lua run_tests.lua (ou texlua run_tests.lua). Para empacotar, execute python build.py (no Windows também py build.py). O arquivo Vida-Apos-o-Fim.love é criado nesta pasta, com main.lua na raiz do ZIP. Abra com LÖVE 11.5 instalado. A geração do pacote verifica o ZIP, mas não substitui o teste de execução gráfica.
+
+Novidades 0.22: atualização de necessidades hora a hora; danos por fome, sede e infecção são calculados a cada hora, sem cobrar retroativamente toda a duração da ação. Uma ação termina quando a saúde chega a zero; o mundo muda de dia ao cruzar meia-noite. Mercados fornecem de 1 a 4 alimentos e de 1 a 4 águas por exploração concluída (antes 0–3). A expansão agrícola exige autorização do líder após a fundação do assentamento. Salvamento V17 permanece compatível. Testes isolados do relógio e empacotamento executados em Lua e Python com código conferido por SHA de blob. Testes integrados e execução gráfica continuam pendentes.
+
+Windows portátil (geração local):
+1. Baixe e extraia o ZIP oficial Windows do LÖVE 11.5 em uma pasta própria. Conserve love.exe, as DLLs e as licenças.
+2. Nesta pasta do projeto, execute: py build_windows.py "C:\\love-11.5-win64"
+3. Extraia Vida-Apos-o-Fim-Windows.zip e execute Vida-Apos-o-Fim.exe; mantenha as DLLs junto ao executável. O runtime deve ser da arquitetura desejada. Não é necessário instalar LÖVE separadamente no computador que receber o pacote gerado.
+4. Teste do empacotador: py test_packaging.py. Testes Lua: lua run_tests.lua ou texlua run_tests.lua.
+O script valida a estrutura do ZIP e o arquivo de jogo incorporado; não confirma a execução do binário Windows. Não inclui o runtime no repositório.
