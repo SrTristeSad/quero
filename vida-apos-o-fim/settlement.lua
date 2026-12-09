@@ -1,14 +1,16 @@
 local S={}
 local P=require('people')
+local E=require('economy')
 S.roles={'Livre','Agricultura','Captação','Oficina','Enfermaria','Vigia'}
 S.policies={'Cooperativa','Reserva de emergência'}
 local function int(n,a,b) return type(n)=='number' and n>=a and n<=b and n%1==0 end
 function S.new() return {founded=0,housing=0,defense=0,policy=1,raids=0,assignments={}} end
 function S.role(s,id) return s.settlement.assignments[id] or 1 end
+function S.effectiveRole(s,id) return E.role(s,id) end
 function S.guard(s)
     local count=0
     for _,n in ipairs(s.people) do
-        if n.status=='camp' and n.age>=18 and n.health>=30 and S.role(s,n.id)==6 then count=count+1 end
+        if n.status=='camp' and n.age>=18 and n.health>=30 and S.effectiveRole(s,n.id)==6 then count=count+1 end
     end
     return count
 end
@@ -53,23 +55,25 @@ end
 function S.work(s,n,log)
     local c=s.settlement
     if not c or c.founded~=1 or n.age<18 or n.health<30 then return false end
-    local role=S.role(s,n.id)
+    local role=S.effectiveRole(s,n.id)
     if role==1 then return false end
     if c.policy==2 and (s.food<=2 or s.water<=2) and role~=2 and role~=3 then
         log(s,n.name..' suspendeu sua tarefa devido à reserva de emergência.')
         return true
     end
+    local bonus=E.rank(E.get(s,n.id),role)>=3 and 1 or 0
     if role==2 then
-        local amount=(n.job=='Agricultor' or n.job=='Cozinheiro') and 3 or 2
+        local amount=((n.job=='Agricultor' or n.job=='Cozinheiro') and 3 or 2)+bonus
         s.food=s.food+amount; log(s,n.name..' produziu '..amount..' alimentos.')
     elseif role==3 then
-        s.water=s.water+3; log(s,n.name..' coletou 3 águas.')
+        s.water=s.water+3+bonus; log(s,n.name..' coletou '..(3+bonus)..' águas.')
     elseif role==4 then
-        local amount=n.job=='Mecânico' and 2 or 1
+        local amount=(n.job=='Mecânico' and 2 or 1)+bonus
         s.materials=s.materials+amount; log(s,n.name..' recuperou materiais.')
     elseif role==5 then
         if s.day%3==0 then s.medicine=s.medicine+1; log(s,n.name..' recuperou um medicamento.') end
     end
+    E.record(s,n,role,log)
     return true
 end
 function S.daily(s,log)
