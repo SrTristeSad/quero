@@ -7,10 +7,17 @@ local names={'Alice','Nina','Sofia','Clara','Eva','Isabel','Leo','Noah','Gabriel
 function F.new() return {children={},pending=nil,lastPlan=0} end
 function F.count(s)
     local count=0
-    for _,c in ipairs(s.family.children) do if c.health>0 then count=count+1 end end
+    for _,c in ipairs(s.family.children) do if c.health>0 and c.promoted~=1 then count=count+1 end end
     return count
 end
 function F.age(s,c) return math.max(0,math.floor((s.day-c.born)/365)) end
+function F.relation(s,c)
+    local generation=s.legacy and #s.legacy.history+1 or 1
+    if c.promoted==1 then return s.legacy and s.legacy.current==c.id and 'Protagonista atual' or 'Antecessor' end
+    if (c.generation or 1)==generation then return 'Filho(a)' end
+    if (c.generation or 1)==generation-1 then return 'Irmão/irmã' end
+    return 'Familiar'
+end
 function F.occupied(s)
     return P.count(s)+F.count(s)+(s.family.pending and 1 or 0)
 end
@@ -20,7 +27,7 @@ function F.plan(s,mode,log)
     if not n or n.romance~=2 then return false,'É necessário ter uma união estável.' end
     if s.age<18 or n.age<18 then return false,'Apenas adultos podem planejar uma família.' end
     if s.family.pending then return false,'Já existe uma chegada planejada.' end
-    if #s.family.children>=20 then return false,'Limite de registros familiares atingido.' end
+    if #s.family.children>=1000 then return false,'Limite de registros familiares atingido.' end
     if F.occupied(s)>=P.capacity(s) then return false,'Não há espaço no abrigo.' end
     if s.day-n.since<7 or n.trust<85 or n.affinity<80 then return false,'É preciso ter 7 dias de união, confiança 85 e afinidade 80.' end
     if s.health<60 or n.health<60 or s.infected==1 then return false,'A saúde de ambos deve estar estável.' end
@@ -38,7 +45,7 @@ function F.plan(s,mode,log)
 end
 local function makeChild(s,p)
     local n=P.get(s,p.parent)
-    local c={id=#s.family.children+1,name=names[math.random(#names)],born=s.day,health=100,bond=50,education=0,parent=p.parent,mode=p.mode,attrs={}}
+    local c={id=#s.family.children+1,name=names[math.random(#names)],born=s.day,health=100,bond=50,education=0,parent=p.parent,mode=p.mode,attrs={},generation=s.legacy and #s.legacy.history+1 or 1,promoted=0}
     if p.mode=='adopt' then c.born=s.day-math.random(2,8)*365 end
     for i,a in ipairs(C.attributes) do
         local npc=clamp(2+n.skill+((n.id+i)%3)-1,1,10)
@@ -49,7 +56,7 @@ local function makeChild(s,p)
 end
 function F.daily(s,log)
     for _,c in ipairs(s.family.children) do
-        if c.health>0 then
+        if c.health>0 and c.promoted~=1 then
             if s.food>0 and s.water>0 then
                 s.food=s.food-1; s.water=s.water-1; c.health=clamp(c.health+2,0,100)
             else
@@ -57,7 +64,10 @@ function F.daily(s,log)
                 if c.health==0 then log(s,c.name..' não sobreviveu à falta de suprimentos.')
                 else log(s,c.name..' precisa de suprimentos.') end
             end
-            if c.health>0 and (s.day-c.born)%365==0 then log(s,c.name..' completou '..F.age(s,c)..' anos.') end
+            if c.health>0 and (s.day-c.born)%365==0 then
+                if F.age(s,c)>=95 then c.health=0; log(s,c.name..' faleceu de velhice.')
+                else log(s,c.name..' completou '..F.age(s,c)..' anos.') end
+            end
         end
     end
     local p=s.family.pending
@@ -84,7 +94,7 @@ end
 function F.get(s,id) return s.family.children[id] end
 function F.care(s,id,action,log)
     local c=F.get(s,id)
-    if not c or c.health==0 then return false,'Familiar indisponível.' end
+    if not c or c.health==0 or c.promoted==1 then return false,'Familiar indisponível.' end
     if action=='bond' then
         if c.bond==100 then return false,'Vínculo já está no máximo.' end
         c.bond=clamp(c.bond+8,0,100); log(s,'Você passou tempo com '..c.name..'.')
@@ -105,6 +115,7 @@ function F.encode(s)
     for _,c in ipairs(f.children) do
         local row={c.id,c.name,c.born,c.health,c.bond,c.education,c.parent,c.mode}
         for _,a in ipairs(C.attributes) do row[#row+1]=c.attrs[a.id] end
+        row[#row+1]=c.generation or 1; row[#row+1]=c.promoted or 0
         out[#out+1]=table.concat(row,'|')
     end
     return out
@@ -115,7 +126,7 @@ end
 function F.decode(s,lines,pos)
     local t=split(lines[pos]); if #t~=6 then return nil end
     local count,last,parent,due,mode,health=tonumber(t[1]),tonumber(t[2]),tonumber(t[3]),tonumber(t[4]),t[5],tonumber(t[6])
-    if not int(count,0,20) or not int(last,0,s.day) or not int(parent,0,#s.people) or not int(due,0,s.day+280) or not int(health,0,100) then return nil end
+    if not int(count,0,1000) or not int(last,0,s.day) or not int(parent,0,#s.people) or not int(due,0,s.day+280) or not int(health,0,100) then return nil end
     local f=F.new(); f.lastPlan=last
     if parent>0 then
         if (mode~='birth' and mode~='adopt') or due<=s.day or health==0 then return nil end
@@ -124,10 +135,12 @@ function F.decode(s,lines,pos)
     pos=pos+1
     for i=1,count do
         t=split(lines[pos]); pos=pos+1
-        if #t~=13 or tonumber(t[1])~=i or not C.validName(t[2]) then return nil end
+        if (#t~=13 and #t~=15) or tonumber(t[1])~=i or not C.validName(t[2]) then return nil end
         local c={id=i,name=t[2],born=tonumber(t[3]),health=tonumber(t[4]),bond=tonumber(t[5]),education=tonumber(t[6]),parent=tonumber(t[7]),mode=t[8],attrs={}}
         if not int(c.born,-2920,s.day) or not int(c.health,0,100) or not int(c.bond,0,100) or not int(c.education,0,100) or not int(c.parent,1,#s.people) or (c.mode~='birth' and c.mode~='adopt') then return nil end
         for j,a in ipairs(C.attributes) do local v=tonumber(t[8+j]); if not int(v,1,10) then return nil end; c.attrs[a.id]=v end
+        c.generation=#t==15 and tonumber(t[14]) or 1; c.promoted=#t==15 and tonumber(t[15]) or 0
+        if not int(c.generation,1,1001) or not int(c.promoted,0,1) then return nil end
         f.children[i]=c
     end
     return f,pos
