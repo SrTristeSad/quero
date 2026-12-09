@@ -57,11 +57,16 @@ function M.chance(p,d)
     local strength=p.strength+p.mana+p.endurance+2*(skill and skill.level or 0)+gear.attack+gear.defense
     return math.max(5,math.min(95,math.floor(50+3*(strength-d.difficulty))))
 end
-function M.start(w,p,id)
+function M.start(w,p,id,allies)
     local d=M.find(w,id)
     local ok,reason=M.allowed(p,d)
     if not ok then return nil,reason end
-    return C.start(p,d)
+    local seen={[p]=true}
+    for i,ally in ipairs(allies or {}) do
+        if i>2 or seen[ally] or not p.guildId or ally.guildId~=p.guildId or not M.allowed(ally,d) then return nil,"Equipe invalida." end
+        seen[ally]=true
+    end
+    return C.start(p,d,allies)
 end
 function M.finish(w,b)
     if b.finalized or b.status=="active" then return false,"Combate ainda ativo ou ja encerrado." end
@@ -70,13 +75,21 @@ function M.finish(w,b)
     b.finalized=true
     local p=b.person
     C.practice(b)
+    for _,ally in ipairs(b.team) do if ally.hp==0 then ally.person.recovery=2 end end
     if b.status=="won" then
-        p.money=p.money+d.reward
-        p.inventory=p.inventory or {}
-        p.inventory[d.loot]=(p.inventory[d.loot] or 0)+d.count
-        P.gain(p,math.floor(d.xp*(p.talentFactor or 1)))
+        local people={p}
+        for _,ally in ipairs(b.team) do people[#people+1]=ally.person end
+        local function share(total,index)
+            return math.floor(total/#people)+(index<=total%#people and 1 or 0)
+        end
+        for index,member in ipairs(people) do
+            member.money=member.money+share(d.reward,index)
+            member.inventory=member.inventory or {}
+            member.inventory[d.loot]=(member.inventory[d.loot] or 0)+share(d.count,index)
+            P.gain(member,math.floor(share(d.xp,index)*(member.talentFactor or 1)))
+        end
         close(w,i,"cleared",p.name)
-        return true,string.format("Portal #%d concluido: +%d creditos, %d %s.",d.id,d.reward,d.count,d.loot)
+        return true,string.format("Portal #%d concluido: sua parte +%d creditos, %d %s.",d.id,share(d.reward,1),share(d.count,1),d.loot)
     end
     if b.status=="lost" then
         p.recovery=2
@@ -84,8 +97,8 @@ function M.finish(w,b)
     end
     return true,"Expedicao abandonada. Portal continua aberto."
 end
-function M.raid(w,p,id,rng)
-    local b,reason=M.start(w,p,id)
+function M.raid(w,p,id,rng,allies)
+    local b,reason=M.start(w,p,id,allies)
     if not b then return false,reason end
     C.auto(b,rng)
     return M.finish(w,b)

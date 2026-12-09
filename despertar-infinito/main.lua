@@ -3,25 +3,42 @@ local A=require("src.awakening")
 local D=require("src.portals")
 local C=require("src.combat")
 local E=require("src.equipment")
-local player,npcs,message,world,selected,battle,shop
+local G=require("src.guilds")
+local player,npcs,message,world,selected,battle,shop,guilds,guildScreen
+local guildIndex=1
+local teamMode=false
+local function people()
+    local list={player};for _,npc in ipairs(npcs) do list[#list+1]=npc end;return list
+end
 local shopIndex=1
 local battleChoices={{"Atacar","attack"},{"Usar habilidade","skill"},{"Defender / recuperar mana","guard"},{"Fugir","flee"}}
 local choices={
     {"Tentar despertar","awaken"},{"Treinar","train"},{"Trabalhar","work"},
     {"Entrar no portal","raid"},{"Reavaliar rank","evaluate"},
-    {"Aprender habilidade","learn"},{"Avancar um mes","wait"},{"Loja e oficina","shop"}
+    {"Aprender habilidade","learn"},{"Avancar um mes","wait"},{"Loja e oficina","shop"},{"Guildas e equipes","guild"}
 }
-local function tick()
+local function tick(used)
+    used=used or {}
     for _,npc in ipairs(npcs) do
-        if not npc.awakened and love.math.random(1,100)<=15 then P.awaken(npc,love.math.random) end
-        if npc.awakened then E.auto(npc) end
-        local portal=D.choose(world,npc)
-        if portal and love.math.random(1,100)<=50 then
-            D.raid(world,npc,portal.id,love.math.random)
-            P.act(npc,"wait")
-        else
-            local acts=npc.awakened and {"train","work"} or {"work","wait"}
-            P.act(npc,acts[love.math.random(1,#acts)])
+        if not used[npc] then
+            if not npc.awakened and love.math.random(1,100)<=15 then P.awaken(npc,love.math.random) end
+            if npc.awakened then E.auto(npc) end
+            if npc.awakened and npc.rank and not npc.guildId and love.math.random(1,100)<=25 then
+                G.join(guilds,npc,love.math.random(1,2),people())
+            end
+            local portal=D.choose(world,npc)
+            if portal and love.math.random(1,100)<=50 then
+                local allies=G.team(npc,npcs,function(a) return D.allowed(a,portal) end,used)
+                local ok=D.raid(world,npc,portal.id,love.math.random,allies)
+                if ok then
+                    for _,a in ipairs(allies) do P.act(a,"wait");used[a]=true end
+                end
+                P.act(npc,"wait")
+            else
+                local acts=npc.awakened and {"train","work"} or {"work","wait"}
+                P.act(npc,acts[love.math.random(1,#acts)])
+            end
+            used[npc]=true
         end
         if npc.awakened and npc.months%6==0 then P.evaluate(npc) end
     end
@@ -34,13 +51,16 @@ local function combatAction(action)
     if battle.status~="active" then
         local _,result=D.finish(world,battle)
         message=result
+        local used={}
+        for _,ally in ipairs(battle.team) do P.act(ally.person,"wait");used[ally.person]=true end
         battle=nil
         P.act(player,"wait")
-        tick()
+        tick(used)
     end
 end
 local function advance(action)
-    if action=="shop" then shop=true;shopIndex=1;message="Escolha um item ou material.";return
+    if action=="guild" then guildScreen=true;guildIndex=1;return
+    elseif action=="shop" then shop=true;shopIndex=1;message="Escolha um item ou material.";return
     elseif action=="evaluate" then
         local rank=P.evaluate(player)
         message=rank and ("Rank oficial: "..rank) or "Voce ainda nao despertou."
@@ -53,7 +73,8 @@ local function advance(action)
         P.act(player,"wait")
     elseif action=="raid" then
         local d=world.open[selected]
-        local session,reason=D.start(world,player,d and d.id)
+        local allies=teamMode and G.team(player,npcs,function(a) return D.allowed(a,d) end) or {}
+        local session,reason=D.start(world,player,d and d.id,allies)
         if not session then message=reason;return end
         battle=session
         return
@@ -80,6 +101,7 @@ function love.load()
     player=P.new("Jogador",{civilian=true})
     npcs={P.new("Lia",{civilian=true}),P.new("Caio",{civilian=true}),P.new("Nina",{civilian=true})}
     P.awaken(npcs[2],love.math.random)
+    guilds=G.new()
     world=D.new(love.math.random)
     D.spawn(world,love.math.random,1)
     D.spawn(world,love.math.random,2)
@@ -114,6 +136,9 @@ local function drawBattle(g)
     end
     g.setColor(0.9,0.94,1);g.printf(b.log,20,470,g.getWidth()-40)
     g.print("O calendario fica pausado durante a expedicao.",20,550)
+    for i,a in ipairs(b.team) do
+        g.print(string.format("%s | HP %d/%d | MP %d/%d",a.person.name,a.hp,a.maxHp,a.mana,a.maxMana),460,200+i*32)
+    end
 end
 local function shopAction()
     local item=E.catalog[shopIndex]
@@ -162,12 +187,49 @@ local function drawShop(g)
     g.setColor(0.17,0.23,0.34);g.rectangle("fill",20,620,160,35,4,4)
     g.setColor(1,1,1);g.print("Voltar",30,628)
 end
+local function guildActions()
+    local rows={}
+    for _,g in ipairs(guilds.list) do
+        local entry=g
+        rows[#rows+1]={label="Entrar: "..entry.name.." | "..#G.members(entry,people()).."/"..G.maxMembers,run=function() return G.join(guilds,player,entry.id,people()) end}
+    end
+    rows[#rows+1]={label="Fundar guilda (250 creditos)",run=function() return G.found(guilds,player,"Guilda de "..player.name) end}
+    rows[#rows+1]={label="Sair da guilda",run=function() return G.leave(guilds,player,people()) end}
+    for _,npc in ipairs(npcs) do
+        local target=npc
+        rows[#rows+1]={label="Convidar: "..target.name,run=function() return G.recruit(guilds,player,target,people(),love.math.random) end}
+    end
+    rows[#rows+1]={label="Modo de expedicao: "..(teamMode and "Equipe" or "Solo"),run=function() teamMode=not teamMode;return true,teamMode and "Equipe ativada." or "Modo solo." end}
+    rows[#rows+1]={label="Voltar",run=function() guildScreen=false;return true,"" end}
+    return rows
+end
+local function guildAction(index)
+    local row=guildActions()[index]
+    if row then local _,msg=row.run();message=msg;guildIndex=math.min(index,#guildActions()) end
+end
+local function drawGuild(g)
+    g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
+    local current=G.find(guilds,player.guildId)
+    g.print("GUILDAS | "..(current and current.name or "Sem guilda").." | Creditos: "..player.money,20,20)
+    g.print("Setas / Enter ou clique | Esc: voltar | Aliados precisam de rank e estar recuperados.",20,50)
+    for i,row in ipairs(guildActions()) do
+        local y=90+(i-1)*42
+        g.setColor(guildIndex==i and 0.28 or 0.15,0.23,0.34);g.rectangle("fill",20,y,650,36,4,4)
+        g.setColor(1,1,1);g.print(row.label,30,y+8)
+    end
+    if current then
+        g.setColor(0.9,0.94,1);g.print("Lider: "..current.leader,700,90)
+        for i,member in ipairs(G.members(current,people())) do g.print(member.name.." | "..status(member),700,120+i*28) end
+    end
+    g.setColor(0.9,0.94,1);g.printf(message,20,620,g.getWidth()-40)
+end
 function love.draw()
     local g=love.graphics
     if battle then drawBattle(g);return end
     if shop then drawShop(g);return end
+    if guildScreen then drawGuild(g);return end
     g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
-    g.print("DESPERTAR INFINITO | Prototipo 0.5",20,18)
+    g.print("DESPERTAR INFINITO | Prototipo 0.6",20,18)
     g.print(string.format("%s | %d anos | %s",player.name,player.age,status(player)),20,52)
     g.print(string.format("Creditos: %d | XP: %d/%d",player.money,player.xp,player.awakened and P.required(player.level) or 0),20,78)
     g.print(string.format("Forca: %d | Mana: %d | Resistencia: %d",player.strength,player.mana,player.endurance),20,104)
@@ -176,7 +238,7 @@ function love.draw()
     g.print(skill and string.format("Habilidade ativa: %s (Nv. %d)",player.activeAbility,skill.level) or "Habilidade ativa: nenhuma",20,156)
     local w=280
     for i,c in ipairs(choices) do
-        local y=190+(i-1)*42
+        local y=190+(i-1)*37
         g.setColor(0.17,0.23,0.34);g.rectangle("fill",20,y,w,34,5,5)
         g.setColor(1,1,1);g.print(i..". "..c[1],30,y+7)
     end
@@ -207,9 +269,16 @@ function love.draw()
     table.sort(items)
     g.printf("Inventario: "..(#items>0 and table.concat(items," | ") or "Vazio"),20,588,g.getWidth()-40)
     g.printf(message,20,630,g.getWidth()-40)
-    g.print("Cada acao mensal tambem atualiza os NPCs.",20,680)
+    g.print("Equipe: "..(teamMode and "Guilda" or "Solo").." | Cada acao mensal atualiza os NPCs.",20,680)
 end
 function love.keypressed(key)
+    if guildScreen then
+        if key=="escape" then guildScreen=false
+        elseif key=="up" then guildIndex=math.max(1,guildIndex-1)
+        elseif key=="down" then guildIndex=math.min(#guildActions(),guildIndex+1)
+        elseif key=="return" or key=="kpenter" then guildAction(guildIndex) end
+        return
+    end
     if shop then
         if key=="escape" then shop=false
         elseif key=="up" then shopIndex=math.max(1,shopIndex-1)
@@ -225,6 +294,10 @@ function love.keypressed(key)
 end
 function love.mousepressed(x,y,button)
     if button~=1 then return end
+    if guildScreen then
+        if x>=20 and x<=670 then for i=1,#guildActions() do local y0=90+(i-1)*42;if y>=y0 and y<y0+36 then guildIndex=i;guildAction(i);return end end end
+        return
+    end
     if shop then
         if x>=20 and x<=love.graphics.getWidth()-20 then
             if y>=620 and y<655 and x<=180 then shop=false;return end
@@ -244,7 +317,7 @@ function love.mousepressed(x,y,button)
     end
     if x<20 or x>300 then return end
     for i,c in ipairs(choices) do
-        local top=190+(i-1)*42
+        local top=190+(i-1)*37
         if y>=top and y<top+34 then advance(c[2]);return end
     end
 end

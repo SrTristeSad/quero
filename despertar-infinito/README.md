@@ -57,3 +57,11 @@ Toda alteração deste projeto deve permanecer dentro de `despertar-infinito/`. 
 - Transações não avançam o calendário; compras duplicadas e receitas sem recursos são recusadas.
 - Testes adicionais: `lua tests/equipment.lua` e `lua tests/equipment_combat.lua`.
 - Preços, receitas, raridades e disponibilidade são provisórios; mercado de preços fixos e sem venda de equipamentos ou durabilidade.
+
+## Protótipo 0.6
+- Guildas e equipes (ação 9): duas guildas iniciais, ingresso, fundação por 250 créditos, saída, sucessão do líder e convites a NPCs.
+- Modo solo ou equipe da guilda, até dois aliados elegíveis; todos precisam do rank oficial do portal e estar recuperados.
+- Aliados possuem HP, mana, equipamento, ações automáticas e podem curar o líder ou atacar. A queda do líder encerra a expedição; aliados derrotados precisam de recuperação.
+- Créditos, materiais e XP base são divididos entre participantes; talentos continuam modificando XP individual. A soma dos créditos e materiais é preservada.
+- NPCs podem ingressar em guildas iniciais e participar de equipes próprias. Cada personagem realiza no máximo uma atividade mensal.
+- Teste: `lua tests/guilds.lua`. Nomes, limite e valores provisórios; ainda sem administração financeira de guilda, contratos ou salvamento.

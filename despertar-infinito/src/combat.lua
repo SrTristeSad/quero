@@ -10,7 +10,7 @@ local effects={
     ["Encantamento"]="attack",["Reparo"]="heal",
     ["Deteccao"]="focus",["Extracao"]="focus"
 }
-function M.start(p,d)
+function M.start(p,d,allies)
     local gear=E.bonuses(p)
     local maxHp=55+p.endurance*7+gear.hp
     local maxMana=12+p.mana*3+gear.mana
@@ -22,7 +22,14 @@ function M.start(p,d)
             attack=math.max(2,math.floor(d.difficulty*(boss and 0.37 or 0.22))),
             boss=boss}
     end
-    return {person=p,gear=gear,portalId=d.id,enemies=enemies,index=1,hp=maxHp,maxHp=maxHp,
+    local team={}
+    for _,ally in ipairs(allies or {}) do
+        local bonus=E.bonuses(ally)
+        local hp=55+ally.endurance*7+bonus.hp
+        local mana=12+ally.mana*3+bonus.mana
+        team[#team+1]={person=ally,gear=bonus,hp=hp,maxHp=hp,mana=mana,maxMana=mana,uses={}}
+    end
+    return {person=p,team=team,gear=gear,portalId=d.id,enemies=enemies,index=1,hp=maxHp,maxHp=maxHp,
         mana=maxMana,maxMana=maxMana,turn=0,status="active",log="A expedicao comecou.",uses={}}
 end
 function M.effect(p)
@@ -74,6 +81,31 @@ function M.step(b,action,rng)
         e.hp=math.max(0,e.hp-damage)
         log[#log+1]="Dano: "..damage.."."
     end
+    if action~="flee" then
+        for _,ally in ipairs(b.team) do
+            if ally.hp>0 and e.hp>0 then
+                local a=ally.person
+                local s=a.activeAbility and a.abilities[a.activeAbility]
+                local effect=M.effect(a)
+                local cost=s and (3+math.min(s.level,8)) or 0
+                local hit=math.max(1,a.strength+math.floor(a.skill/2)+ally.gear.attack+rng(0,3))
+                if s and ally.mana>=cost and effect=="heal" and b.hp<b.maxHp*0.65 then
+                    ally.mana=ally.mana-cost
+                    ally.uses[a.activeAbility]=(ally.uses[a.activeAbility] or 0)+1
+                    b.hp=math.min(b.maxHp,b.hp+7+a.mana+s.level*3)
+                    hit=0;log[#log+1]=a.name.." curou o lider."
+                elseif s and ally.mana>=cost and (effect=="attack" or effect=="focus") then
+                    ally.mana=ally.mana-cost
+                    ally.uses[a.activeAbility]=(ally.uses[a.activeAbility] or 0)+1
+                    hit=hit+a.mana+s.level*2
+                end
+                if hit>0 then
+                    e.hp=math.max(0,e.hp-hit)
+                    log[#log+1]=a.name.." causou "..hit.." de dano."
+                end
+            end
+        end
+    end
     if e.hp==0 then
         b.index=b.index+1
         log[#log+1]=e.name.." derrotado."
@@ -82,10 +114,13 @@ function M.step(b,action,rng)
         end
         -- No free attack by the next enemy on the same turn.
     else
-        local hit=math.max(1,e.attack+rng(0,3)-math.floor(p.endurance/4)-b.gear.defense)
-        if guard then hit=math.max(1,math.floor(hit/3)) end
-        b.hp=math.max(0,b.hp-hit)
-        log[#log+1]="Dano recebido: "..hit.."."
+        local targets={b}
+        for _,ally in ipairs(b.team) do if ally.hp>0 then targets[#targets+1]=ally end end
+        local target=#targets>1 and targets[rng(1,#targets)] or b
+        local hit=math.max(1,e.attack+rng(0,3)-math.floor(target.person.endurance/4)-target.gear.defense)
+        if target==b and guard then hit=math.max(1,math.floor(hit/3)) end
+        target.hp=math.max(0,target.hp-hit)
+        log[#log+1]=target.person.name.." recebeu "..hit.." de dano."
         if b.hp==0 then b.status="lost" end
     end
     if b.turn>=160 and b.status=="active" then b.status="fled";log[#log+1]="Expedicao interrompida por exaustao." end
@@ -109,5 +144,6 @@ function M.auto(b,rng)
 end
 function M.practice(b)
     for name,count in pairs(b.uses) do A.practice(b.person,name,count*8) end
+    for _,ally in ipairs(b.team) do for name,count in pairs(ally.uses) do A.practice(ally.person,name,count*8) end end
 end
 return M
