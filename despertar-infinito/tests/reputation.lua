@@ -1,0 +1,31 @@
+local R=require("src.reputation")
+local P=require("src.progression")
+local Q=require("src.contracts")
+local D=require("src.portals")
+local City=require("src.cities")
+local G=require("src.guilds")
+local Save=require("src.save")
+local function low(a,b) return a end
+local a,b=P.new("A"),P.new("B")
+a.socialId=1;b.socialId=2;a.cityId=1;b.cityId=1;a.guildId=1;b.guildId=1
+b.strength=100
+local w=D.new();w.cityIds={1}
+local d=D.spawn(w,low,1)
+local fight=assert(D.start(w,a,d.id,{b}));fight.status="won"
+assert(D.finish(w,fight,low))
+assert(R.init(a).fame==8 and R.init(b).fame==8)
+assert(w.guildPrestige[1].points==10 and w.guildPrestige[1].clears==1)
+assert(not D.finish(w,fight,low) and R.init(a).clears==1)
+local s=Q.new();local city=City.new();Q.refresh(s,city,w,low)
+assert(Q.accept(s,a,s.list[1],w))
+assert(Q.deliver(s,a,w,city.list[1]))
+assert(R.init(a).contracts==1 and R.init(a).fame==10)
+assert(R.hunters({a,b},"fame")[1].id==1)
+assert(R.hunters({a,b},"power")[1].id==2)
+assert(Q.accept(s,a,s.list[1],w));assert(Q.abandon(s,a,w))
+assert(R.init(a).failures==1 and R.init(a).trust==3)
+local rows=R.guilds(w,G.new(),{a,b});assert(rows[1].score==10 and rows[1].members==2)
+a.dead=true;assert(#R.hunters({a,b},"fame")==1)
+local restored=Save.decode(Save.encode({world=w,person=a}))
+assert(restored.world.guildPrestige[1].points==10 and restored.person.reputation.fame==10)
+print("OK: independent rankings, reputation, shared victories, contract outcomes and persistence")

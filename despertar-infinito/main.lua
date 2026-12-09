@@ -16,6 +16,8 @@ local Dashboard=require("src.dashboard")
 local Events=require("src.events")
 local Population=require("src.population")
 local Q=require("src.contracts")
+local Rep=require("src.reputation")
+local rankingScreen,rankingMode,rankingOffset=false,1,0
 local contracts,contractScreen,contractIndex,contractOffset=nil,false,1,0
 local narrative,eventError,eventChoice
 local utf8=require("utf8")
@@ -158,7 +160,8 @@ end
 local function advance(action)
     if succession then return end
     if (action=="social" or action=="romance") and #npcs==0 then message="Nao ha outros adultos disponiveis.";return end
-    if action=="contracts" then contractScreen=true;contractIndex=1;contractOffset=0;return
+    if action=="ranking" then rankingScreen=true;rankingMode=1;rankingOffset=0;return
+    elseif action=="contracts" then contractScreen=true;contractIndex=1;contractOffset=0;return
     elseif action=="journal" then journalScreen=true;journalOffset=0;return
     elseif action=="family" then familyScreen=true;familyIndex=1;return
     elseif action=="romance" then romanceScreen=true;romanceTarget=1;romanceIndex=1;return
@@ -205,6 +208,7 @@ local function advance(action)
     tick()
 end
 local function resetScreens()
+    rankingScreen=false;rankingMode=1;rankingOffset=0
     contractScreen=false;contractIndex=1;contractOffset=0
     shop=false;guildScreen=false;careerScreen=false;cityScreen=false;socialScreen=false;romanceScreen=false;familyScreen=false;journalScreen=false;journalOffset=0
     shopIndex=1;guildIndex=1;careerIndex=1;cityIndex=1;socialTarget=1;socialIndex=1;romanceTarget=1;romanceIndex=1;familyIndex=1
@@ -640,7 +644,7 @@ local function inherit()
     local heir=succession.heir
     for i,p in ipairs(npcs) do if p==heir then table.remove(npcs,i);break end end
     player=heir;generation=generation+1;succession=nil
-    contractScreen=false
+    contractScreen=false;rankingScreen=false
     narrative.pending=nil;eventError=nil;eventChoice=1
     battle=nil;shop=false;guildScreen=false;careerScreen=false;cityScreen=false;socialScreen=false;romanceScreen=false;familyScreen=false
     teamMode=false;socialTarget=1;romanceTarget=1;guildIndex=1;journalScreen=false;journalOffset=0
@@ -723,11 +727,13 @@ end
 local function drawDashboard(g)
     local l=Dashboard.layout(g.getWidth())
     g.clear(0.07,0.09,0.13)
-    g.setColor(0.64,0.78,1);g.print("DESPERTAR INFINITO  /  Geracao "..generation.."  /  0.17",20,18)
+    g.setColor(0.64,0.78,1);g.print("DESPERTAR INFINITO  /  Geracao "..generation.."  /  0.18",20,18)
     g.setColor(0.94,0.96,1);g.print(player.name.."  |  "..player.age.." anos  |  "..status(player),20,54)
     local city=City.find(cities,player.cityId)
     g.print(city.name.."  |  Mes "..world.month.."  |  "..R.status(player),20,82)
     g.print("Creditos "..player.money.."  |  Divida "..player.debt.."  |  "..F.job(player.job).name,20,110)
+    local rep=Rep.init(player)
+    g.print("Prestigio: "..Rep.label(player).." | Fama "..rep.fame.." | Confianca "..rep.trust,20,132)
     panel(g,l.left);panel(g,l.center);panel(g,l.right)
     g.setColor(0.65,0.78,1);g.print("ATIVIDADES",l.left.x+12,163)
     for _,b in ipairs(l.buttons) do
@@ -847,6 +853,37 @@ local function drawContracts(g)
     g.setColor(0.9,0.94,1);g.printf(message or "",24,575,g.getWidth()-48)
     g.print("Setas / Enter ou clique. Servicos e entregas consomem um mes.",24,645)
 end
+local function rankingRows()
+    if rankingMode==3 then return Rep.guilds(world,guilds,people()) end
+    return Rep.hunters(people(),rankingMode==2 and "power" or "fame")
+end
+local function drawRanking(g)
+    g.clear(0.07,0.09,0.13)
+    g.setColor(0.9,0.94,1);g.print("REGISTRO MUNDIAL | Esc: voltar",24,25)
+    local rep=Rep.init(player)
+    g.print("Sua fama: "..rep.fame.." | Confianca publica: "..rep.trust.." | Reputacao local: "..(rep.localScores[player.cityId] or 0),24,60)
+    for i,label in ipairs({"Fama dos cacadores","Poder base dos cacadores","Prestigio das guildas"}) do
+        local x=24+(i-1)*300
+        g.setColor(rankingMode==i and 0.26 or 0.15,0.24,0.36);g.rectangle("fill",x,95,288,40,5,5)
+        g.setColor(1,1,1);g.print(label,x+12,107)
+    end
+    local rows=rankingRows()
+    rankingOffset=math.max(0,math.min(rankingOffset,math.max(0,#rows-10)))
+    for i=1,10 do
+        local index=rankingOffset+i
+        local item=rows[index]
+        if item then
+            local y=155+(i-1)*43
+            g.setColor(rankingMode~=3 and item.id==player.socialId and 0.23 or 0.13,0.20,0.29)
+            g.rectangle("fill",24,y,g.getWidth()-48,38,4,4)
+            g.setColor(0.94,0.96,1);g.print("#"..index.."  "..item.name,36,y+10)
+            local detail=rankingMode==3 and ("Membros "..item.members.." | Portais "..item.clears.." | Pontos "..item.score)
+                or ("Rank "..item.rank.." | Nv "..item.level.." | Portais "..item.clears.." | "..(rankingMode==2 and "Poder " or "Fama ")..item.score)
+            g.printf(detail,420,y+10,g.getWidth()-460,"right")
+        end
+    end
+    g.setColor(0.65,0.78,1);g.print("Esquerda/direita: categoria | Cima/baixo ou roda: navegar",24,620)
+end
 local function drawGame()
     local g=love.graphics
     if draft then drawDraft(g);return end
@@ -863,6 +900,7 @@ local function drawGame()
     if familyScreen then drawFamily(g);return end
     if journalScreen then drawJournal(g);return end
     if contractScreen then drawContracts(g);return end
+    if rankingScreen then drawRanking(g);return end
     drawDashboard(g)
 end
 local function gameKey(key)
@@ -887,6 +925,14 @@ local function gameKey(key)
         elseif key=="down" then eventChoice=math.min(count,eventChoice+1)
         elseif key=="return" or key=="kpenter" then eventAction(eventChoice)
         else local i=tonumber(key);if i and i>=1 and i<=count then eventAction(i) end end
+        return
+    end
+    if rankingScreen then
+        if key=="escape" or key=="f10" then rankingScreen=false
+        elseif key=="left" then rankingMode=(rankingMode+1)%3+1;rankingOffset=0
+        elseif key=="right" then rankingMode=rankingMode%3+1;rankingOffset=0
+        elseif key=="up" then rankingOffset=math.max(0,rankingOffset-1)
+        elseif key=="down" then rankingOffset=math.min(math.max(0,#rankingRows()-10),rankingOffset+1) end
         return
     end
     if contractScreen then
@@ -963,6 +1009,7 @@ local function gameKey(key)
     if key=="f5" then advance("family");return end
     if key=="f7" then advance("journal");return end
     if key=="f8" then advance("contracts");return end
+    if key=="f10" then advance("ranking");return end
     if key=="left" then selected=math.max(1,selected-1);return end
     if key=="right" then selected=math.max(1,math.min(#world.open,selected+1));return end
     local i=key=="0" and 10 or tonumber(key)
@@ -984,6 +1031,10 @@ local function gameMouse(x,y,button)
         if x>=30 and x<=love.graphics.getWidth()-30 then
             for i=1,#narrative.pending.choices do local top=245+(i-1)*82;if y>=top and y<top+68 then eventChoice=i;eventAction(i);return end end
         end
+        return
+    end
+    if rankingScreen then
+        if y>=95 and y<135 then for i=1,3 do local left=24+(i-1)*300;if x>=left and x<left+288 then rankingMode=i;rankingOffset=0;return end end end
         return
     end
     if contractScreen then
@@ -1079,6 +1130,7 @@ function love.textinput(t)
     if draft and draftFocus==1 and not t:match("[%c]") and #draft.name+#t<=72 then draft.name=draft.name..t end
 end
 function love.wheelmoved(x,y)
+    if rankingScreen then rankingOffset=math.max(0,math.min(math.max(0,#rankingRows()-10),rankingOffset-math.floor(y)));return end
     if journalScreen then journalOffset=math.max(0,math.min(math.max(0,#journal-8),journalOffset+math.floor(y))) end
 end
 function love.quit()

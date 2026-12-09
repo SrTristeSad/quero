@@ -146,3 +146,10 @@ Toda alteração deste projeto deve permanecer dentro de `despertar-infinito/`. 
 - Serviços e entregas consomem um mês, pagam créditos e experiência profissional; entregas removem materiais. Portais concedem bônus somente ao contratante que participou de uma vitória válida.
 - Expiração, abandono, fechamento por terceiros e morte encerram contratos; progresso e histórico limitado são persistidos. Saves antigos recebem quadro novo.
 - Teste adicional: `lua tests/contracts.lua`. Emissores e recompensas são abstrações do sistema, sem orçamento individual ou criação manual de contratos. Valores provisórios.
+
+## Protótipo 0.18
+- Registro mundial (F10): rankings separados por fama dos caçadores, poder base (força + mana + resistência, sem equipamentos) e prestígio acumulado das guildas.
+- Fama, confiança pública (-100 a 100), reputação local por cidade, contadores de vitórias, contratos e falhas. Rank oficial e nível permanecem independentes.
+- Vitórias em portais aumentam fama e confiança proporcionalmente ao rank do portal; guildas recebem pontos uma vez por vitória, mesmo com vários membros participantes. Contratos concluídos e reconstrução voluntária aumentam reputação; abandono ou expiração de contrato aceito reduz confiança.
+- Rankings consideram caçadores vivos avaliados e guildas existentes. Dados persistem automaticamente, sem reconstruir realizações anteriores ao 0.18; antigos saves começam a contabilizar a partir desta versão.
+- Teste adicional: `lua tests/reputation.lua`. Pesos provisórios; fama não altera ainda a seleção de contratos, preços ou comportamento social dos NPCs.

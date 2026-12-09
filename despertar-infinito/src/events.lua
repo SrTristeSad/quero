@@ -1,6 +1,7 @@
 -- Contextual stories. Pending events contain only serializable data.
 local P=require("src.progression")
 local S=require("src.social")
+local Rep=require("src.reputation")
 local M={chance=45,cooldown=6}
 function M.new() return {nextId=1,last={},pending=nil,resolved=0} end
 local function option(label,effect) return {label=label,effect=effect or {}} end
@@ -92,7 +93,7 @@ function M.resolve(state,p,npcs,city,index,rng)
  if f.career then p.careerXP=(p.careerXP or 0)+f.career end
  if f.xp then P.gain(p,f.xp) end
  if f.debt then p.debt=math.max(0,(p.debt or 0)+f.debt) end
- if f.condition then city.condition=math.min(100,city.condition+f.condition) end
+ if f.condition then city.condition=math.min(100,city.condition+f.condition);Rep.change(p,city.id,2,f.condition) end
  if target then
   S.record(p,target,"evento_"..e.kind,e.month,f.affinity or 0,f.trust or 0,0)
   S.record(target,p,"evento_"..e.kind,e.month,f.affinity or 0,f.trust or 0,0)

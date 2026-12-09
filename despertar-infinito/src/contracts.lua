@@ -2,6 +2,7 @@
 local D=require("src.portals")
 local E=require("src.equipment")
 local P=require("src.progression")
+local Rep=require("src.reputation")
 local M={maxOpen=18,maxHistory=80}
 function M.new() return {nextId=1,list={},history={},completed=0,failed=0} end
 local function add(s,c)
@@ -58,6 +59,7 @@ local function reward(s,p,c,world)
  p.money=p.money+c.reward
  if c.career then p.careerXP=(p.careerXP or 0)+c.career end
  if c.xp then P.gain(p,c.xp) end
+ Rep.contract(p,c)
  finish(s,c,"completed",world.month)
  return true,"Contrato concluido: "..c.title.." | +"..c.reward.." cr."
 end
@@ -75,6 +77,7 @@ end
 function M.abandon(s,p,world)
  local c=M.active(s,p)
  if not c then return false,"Sem contrato ativo." end
+ Rep.failure(p,c)
  finish(s,c,"cancelled",world.month);return true,"Contrato abandonado."
 end
 function M.onClear(s,world,people,portalId)
@@ -99,11 +102,13 @@ function M.onClear(s,world,people,portalId)
 end
 function M.tick(s,world,people)
  local live={}
- for _,p in ipairs(people) do if not p.dead and not p.fatalCause then live[p.socialId]=true end end
+ for _,p in ipairs(people) do if not p.dead and not p.fatalCause then live[p.socialId]=p end end
  for i=#s.list,1,-1 do
   local c=s.list[i]
   if c.status=="accepted" and not live[c.ownerId] then finish(s,c,"unavailable",world.month)
-  elseif c.expires<=world.month then finish(s,c,"expired",world.month)
+  elseif c.expires<=world.month then
+   if c.status=="accepted" and live[c.ownerId] then Rep.failure(live[c.ownerId],c) end
+   finish(s,c,"expired",world.month)
   elseif c.kind=="portal" and not D.find(world,c.portalId) then finish(s,c,"unavailable",world.month) end
  end
 end

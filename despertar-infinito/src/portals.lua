@@ -3,6 +3,7 @@ local P=require("src.progression")
 local C=require("src.combat")
 local E=require("src.equipment")
 local Life=require("src.lifecycle")
+local Rep=require("src.reputation")
 local M={}
 local ranks={"E","D","C","B","A","S"}
 local power={14,25,42,65,95,140}
@@ -98,6 +99,7 @@ function M.finish(w,b,rng)
             member.inventory[d.loot]=(member.inventory[d.loot] or 0)+share(d.count,index)
             P.gain(member,math.floor(share(d.xp,index)*(member.talentFactor or 1)))
         end
+        Rep.portal(w,d,people)
         d.participantIds={}
         for _,member in ipairs(people) do if member.socialId then d.participantIds[#d.participantIds+1]=member.socialId end end
         close(w,i,"cleared",p.name)
