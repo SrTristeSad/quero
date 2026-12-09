@@ -1,4 +1,4 @@
-VIDA APÓS O FIM — Protótipo 0.24
+VIDA APÓS O FIM — Protótipo 0.25
 
 Como jogar no Windows:
 1. Instale LÖVE 11.5: https://love2d.org/
@@ -14,6 +14,7 @@ save_store.lua: gravação verificada e recuperação de salvamentos.
 run_tests.lua: executa todas as suítes de teste.
 build.py: empacota exclusivamente os arquivos do jogo em um .love.
 build_windows.py: cria um ZIP portátil Windows a partir do runtime oficial.
+economy.lua: funções autônomas, experiência profissional, créditos e reservas pessoais.
 households.lua: famílias autônomas, uniões, nascimentos e genealogia dos NPCs.
 population.lua: renovação de NPCs, arquivo histórico e migração de liderança.
 clock.lua: avanço horário, desgaste de necessidades, mudança de dia e interrupção por morte.
@@ -98,3 +99,5 @@ O script valida a estrutura do ZIP e o arquivo de jogo incorporado; não confirm
 Novidades 0.23: limite de 40 sobreviventes vivos conhecidos separado do arquivo de até 4.096 identidades permanentes. NPCs falecidos não impedem novos encontros e seus identificadores nunca são reutilizados, preservando referências de parentesco, eventos e eleições. A tela Sobreviventes permite alternar entre vivos e falecidos. Mortes de desconhecidos fora do abrigo não interrompem a rotina automática, a menos que alterem vínculos ou outra condição que exija atenção. Formato V18 lê V1–V17 e migra o antigo identificador 41 do conselho provisório para 4097, permitindo NPCs com ID 41 ou superior. O arquivo continua limitado a 4.096 registros; a população não é infinita. Testes de renovação e integração adicionados.
 
 Novidades 0.24: moradores adultos disponíveis podem formar uniões autônomas em assentamentos fundados. A cada 30 dias há oportunidade de formação de casal; após 90 dias juntos, com saúde, reservas, idade e capacidade adequadas, podem planejar um nascimento abstrato em 280 dias. Após um nascimento, o intervalo mínimo para novo planejamento é de 730 dias. A vaga é reservada durante o planejamento; se faltar espaço no limite global de NPCs, a chegada é adiada. Crianças consomem recursos e crescem por aniversários até 18 anos; não podem trabalhar, votar ou ter romance. A genealogia impede uniões com ancestrais comuns registrados, e parentesco com o protagonista é propagado aos descendentes. A morte ou saída de um dos adultos encerra a união e cancela um nascimento planejado. A tela Sobreviventes mostra parceiros e pais; a rotina pausa em acontecimentos familiares importantes. V19 lê V1–V18. As uniões são abstratas, sem simulação biológica individual, e a árvore genealógica dos NPCs não torna seus filhos herdeiros do protagonista. Testes de integração adicionados; execução completa pendente.
+
+Novidades 0.25: moradores adultos de assentamentos fundados escolhem funções conforme escassez, profissão original, experiência e distribuição de trabalhadores. A escolha é revista semanalmente; atribuições manuais do líder têm prioridade (Livre ativa autonomia). Cada dia de trabalho rende experiência específica e 2 créditos, com níveis 1–4 nos marcos de 10, 30 e 60 dias. Nível 3 ou superior aumenta produção de alimentos, água e materiais em uma unidade. Guardas autônomos contam na defesa. Quando há excedente de pelo menos sete dias de suprimentos, adultos podem comprar uma unidade de alimento e água por 4 créditos, até sete de cada em reservas pessoais. O estoque comunitário é debitado; em falta de suprimentos públicos, adultos com registro profissional podem consumir sua reserva. Créditos são uma contabilidade interna, ainda não há moeda negociável pelo jogador, salários configuráveis ou mercado entre NPCs. Crianças não trabalham. Formato V20 lê V1–V19; progresso profissional e créditos persistem durante a sucessão. Fichas e divisão de tarefas mostram funções e créditos. Testes adicionados; validação completa pendente.
