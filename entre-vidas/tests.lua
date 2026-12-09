@@ -169,3 +169,46 @@ while #capped.people<24 do capped.energy=3;assert(sim.act(capped,"meet")) end
 capped.energy=3;capped.people[1].life.routine=1
 assert(sim.act(capped,"visit",1) and #capped.people==24)
 print("OK: NPC finances, homes, repeat encounters, contact cap and 0.5 migration")
+
+-- Health and succession: no passive revival, preserve world and distribute estate.
+local health=require("health")
+local legacy=require("legacy")
+local wellness=sim.new("Mulher","Indefinida")
+assert(sim.act(wellness,"exercise") and wellness.vitals.fitness==50)
+assert(sim.act(wellness,"read") and wellness.vitals.intellect==55)
+wellness.vitals.health=45;wellness.vitals.illness=2
+assert(sim.act(wellness,"doctor") and wellness.vitals.health==63 and wellness.vitals.illness==0 and wellness.money==380)
+local deadNPC=wellness.people[1]
+deadNPC.vitals.health=0
+assert(sim.advance(wellness) and not deadNPC.vitals.alive and not sim.link(wellness,1,2))
+assert(not sim.act(wellness,"talk",1))
+assert(save.unpack(save.pack(wellness,1)))
+local dynasty=sim.new("Homem","Indefinida")
+dynasty.week=1041;dynasty.age=38
+dynasty.children={
+ {id=1,name="Sofia",gender="Mulher",born=1,parents={0,3},care=95},
+ {id=2,name="Lucas",gender="Homem",born=900,parents={0,3},care=80}
+}
+legacy.ensure(dynasty)
+dynasty.money=10200;dynasty.city.owned[2]=true;dynasty.finance.debt=26000
+assert(sim.act(dynasty,"will",1))
+assert(not sim.act(dynasty,"inherit",1))
+dynasty.vitals.health=0
+assert(sim.advance(dynasty) and not dynasty.vitals.alive)
+local net,shares=sim.estate(dynasty)
+assert(net==20000 and shares[1]==15000 and shares[2]==5000)
+assert(not sim.act(dynasty,"inherit",2))
+local week=dynasty.week;local neighbor=dynasty.people[1]
+assert(sim.act(dynasty,"inherit",1))
+assert(dynasty.legacy.generation==2 and dynasty.legacy.name=="Sofia" and dynasty.age==20)
+assert(dynasty.week==week and dynasty.money==15000 and dynasty.finance.debt==0)
+assert(dynasty.people[1]==neighbor and #dynasty.children==0 and dynasty.legacy.kin[3])
+assert(not sim.act(dynasty,"flirt",3) and sim.act(dynasty,"talk",3))
+assert(not sim.act(dynasty,"inherit",1))
+assert(dynasty.legacy.history[1].children[2].share==5000)
+assert(save.unpack(save.pack(dynasty,2)))
+local old=sim.new("Homem","Heterossexual");old.legacy=nil;old.vitals=nil
+for _,n in ipairs(old.people) do n.vitals=nil end
+local converted=assert(save.unpack(save.pack(old,3)))
+assert(converted.legacy.generation==1 and converted.vitals.alive)
+print("OK: health, succession, estate, kinship and migration")
