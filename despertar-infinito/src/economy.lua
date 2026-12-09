@@ -28,14 +28,15 @@ function M.apply(p,id)
  p.job=id
  return true,"Emprego: "..j.name
 end
-function M.work(p)
+function M.work(p,factor)
  M.init(p)
  local j=M.job(p.job)
  if not M.eligible(p,j) then return false,"Escolha um emprego disponivel." end
  if not P.act(p,"work") then return false,"Trabalho indisponivel." end
- p.money=p.money-80+j.salary
+ local salary=math.max(1,math.floor(j.salary*(factor or 1)+0.5))
+ p.money=p.money-80+salary
  p.careerXP=p.careerXP+1
- return true,"Salario: "..j.salary.." creditos."
+ return true,"Salario: "..salary.." creditos."
 end
 function M.bestJob(p)
  M.init(p)
@@ -45,11 +46,12 @@ function M.bestJob(p)
  end
  if best then p.job=best.id end
 end
-function M.settle(p)
+function M.settle(p,cost)
  M.init(p)
- local paid=math.min(p.money,M.livingCost)
+ cost=cost or M.livingCost
+ local paid=math.min(p.money,cost)
  p.money=p.money-paid
- p.debt=p.debt+M.livingCost-paid
+ p.debt=p.debt+cost-paid
  local repayment=math.min(p.money,p.debt)
  p.money=p.money-repayment;p.debt=p.debt-repayment
  return paid,repayment

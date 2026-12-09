@@ -30,6 +30,7 @@ function M.spawn(w,rng,tier)
     local d={id=w.nextId,rank=ranks[tier],tier=tier,biome=b.name,monster=b.monster,
         boss=b.boss,loot=b.loot,count=count,difficulty=power[tier]+count,
         expires=w.month+rng(2,4),reward=80*tier+count*15,xp=35*tier+count*5}
+    if w.cityIds and #w.cityIds>0 then d.cityId=w.cityIds[rng(1,#w.cityIds)] end
     w.nextId=w.nextId+1
     w.open[#w.open+1]=d
     return d
@@ -47,6 +48,7 @@ end
 function M.allowed(p,d)
     if not d then return false,"Portal indisponivel." end
     if not p.awakened then return false,"Apenas despertados podem entrar." end
+    if d.cityId and p.cityId~=d.cityId then return false,"Portal em outra cidade." end
     if rankIndex(p.rank)<d.tier then return false,"Rank oficial insuficiente." end
     if (p.recovery or 0)>0 then return false,"Recupere-se antes de outra expedicao." end
     return true

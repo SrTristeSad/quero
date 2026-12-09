@@ -72,3 +72,11 @@ Toda alteração deste projeto deve permanecer dentro de `despertar-infinito/`. 
 - Mercado com estoque, compra e venda de materiais, preços ajustados pela oferta e demanda simulada, margem de compra e transações dos NPCs.
 - O calendário e as despesas avançam uma vez por ação mensal; compras e mudança de emprego não consomem tempo.
 - Teste adicional: `lua tests/economy.lua`. Valores provisórios. Empresas próprias, propriedades, contratos e salvamento ainda não implementados.
+
+## Protótipo 0.8
+- Cidades e patrimônio (F2 ou botão no painel): três cidades com infraestrutura, atividade econômica e histórico de rupturas.
+- Portais vinculados a cidades; acesso local, viagem paga que consome um mês.
+- Compra e venda de apartamentos e casas, manutenção de imóveis em outras cidades; negócios próprios com receitas, custos e liquidação.
+- Rupturas danificam infraestrutura e reduzem salários e receitas; reconstrução gradual, despesas locais aumentam com danos.
+- NPCs podem investir em moradias e negócios, respeitando saldo, dívida e experiência.
+- Teste adicional: `lua tests/cities.lua`. Valores provisórios; mercado de materiais ainda global, sem empregados contratáveis ou mapa navegável.

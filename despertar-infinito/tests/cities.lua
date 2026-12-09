@@ -1,0 +1,33 @@
+local City=require("src.cities")
+local P=require("src.progression")
+local F=require("src.economy")
+local D=require("src.portals")
+local function low(a,b) return a end
+local s=City.new()
+local p=P.new("Resident",{civilian=true})
+F.init(p);City.init(p)
+p.money=2000;p.careerXP=3
+assert(City.buyHome(s,p,"apartment") and p.money==1400)
+assert(City.cost(s,p)==42)
+assert(not City.buyHome(s,p,"house"))
+assert(City.found(s,p,"shop") and p.money==750)
+assert(City.income(s,p)==60)
+assert(City.travel(s,p,2) and p.money==715)
+assert(City.cost(s,p)==45 and City.income(s,p)==48)
+assert(not City.travel(s,p,2))
+local w=D.new();w.cityIds={1}
+local portal=D.spawn(w,low,1)
+assert(portal.cityId==1)
+local hunter=P.new("Hunter");City.init(hunter);hunter.cityId=2
+assert(not D.allowed(hunter,portal))
+hunter.cityId=1;assert(D.allowed(hunter,portal))
+D.tick(w,low);City.tick(s,w);D.tick(w,low);City.tick(s,w)
+assert(s.list[1].condition==90 and s.list[1].ruptures==1)
+assert(City.income(s,p)<48)
+assert(City.salaryFactor(s,hunter)<1)
+local prior=p.money
+City.settle(s,p);assert(p.money>prior)
+assert(City.travel(s,p,1))
+assert(City.sellHome(s,p) and not City.home(p))
+assert(City.close(s,p) and not p.businesses[1])
+print("OK: cities, travel, property, business, local portal and rupture")

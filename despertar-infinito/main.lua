@@ -5,6 +5,9 @@ local C=require("src.combat")
 local E=require("src.equipment")
 local G=require("src.guilds")
 local F=require("src.economy")
+local City=require("src.cities")
+local cities,cityScreen
+local cityIndex=1
 local market,careerScreen
 local careerIndex=1
 local player,npcs,message,world,selected,battle,shop,guilds,guildScreen
@@ -26,6 +29,7 @@ local function tick(used)
         if not used[npc] then
             if not npc.awakened and love.math.random(1,100)<=15 then P.awaken(npc,love.math.random) end
             F.bestJob(npc)
+            City.auto(cities,npc)
             if npc.awakened then E.auto(npc) end
             F.tradeNPC(market,npc)
             if npc.awakened and npc.rank and not npc.guildId and love.math.random(1,100)<=25 then
@@ -42,15 +46,19 @@ local function tick(used)
             else
                 local acts=npc.awakened and {"train","work"} or {"work","wait"}
                 local action=acts[love.math.random(1,#acts)]
-                if action=="work" then F.work(npc) else P.act(npc,action) end
+                if action=="work" then F.work(npc,City.salaryFactor(cities,npc)) else P.act(npc,action) end
             end
             used[npc]=true
         end
         if npc.awakened and npc.months%6==0 then P.evaluate(npc) end
     end
-    for _,person in ipairs(people()) do F.settle(person) end
-    F.tick(market,love.math.random)
     D.tick(world,love.math.random)
+    City.tick(cities,world)
+    for _,person in ipairs(people()) do
+        City.settle(cities,person)
+        F.settle(person,City.cost(cities,person))
+    end
+    F.tick(market,love.math.random)
     selected=math.max(1,math.min(selected,#world.open))
 end
 local function combatAction(action)
@@ -67,7 +75,8 @@ local function combatAction(action)
     end
 end
 local function advance(action)
-    if action=="career" then careerScreen=true;careerIndex=1;return
+    if action=="city" then cityScreen=true;cityIndex=1;return
+    elseif action=="career" then careerScreen=true;careerIndex=1;return
     elseif action=="guild" then guildScreen=true;guildIndex=1;return
     elseif action=="shop" then shop=true;shopIndex=1;message="Escolha um item ou material.";return
     elseif action=="evaluate" then
@@ -99,7 +108,7 @@ local function advance(action)
         P.act(player,"wait")
         message="Aprendeu: "..name
     elseif action=="work" then
-        local ok,msg=F.work(player);message=msg
+        local ok,msg=F.work(player,City.salaryFactor(cities,player));message=msg
         if not ok then return end
     else
         if not P.act(player,action) then message="Atividade indisponivel antes do despertar.";return end
@@ -115,9 +124,12 @@ function love.load()
     P.awaken(npcs[2],love.math.random)
     guilds=G.new()
     market=F.new()
-    for _,person in ipairs(people()) do F.init(person) end
+    cities=City.new()
+    for _,person in ipairs(people()) do F.init(person);City.init(person) end
+    npcs[2].cityId=2;npcs[3].cityId=3
     world=D.new(love.math.random)
-    D.spawn(world,love.math.random,1)
+    world.cityIds={1,2,3}
+    D.spawn(world,love.math.random,1).cityId=1
     D.spawn(world,love.math.random,2)
     selected=1
     message="Sua vida comeca antes do despertar."
@@ -255,11 +267,11 @@ local function drawCareer(g)
     g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
     g.print("VIDA PROFISSIONAL | Esc: voltar",20,20)
     g.print("Emprego: "..F.job(player.job).name.." | Experiencia profissional: "..player.careerXP,20,55)
-    g.print("Creditos: "..player.money.." | Divida: "..player.debt.." | Despesa mensal: "..F.livingCost,20,82)
+    g.print("Creditos: "..player.money.." | Divida: "..player.debt.." | Despesa mensal: "..City.cost(cities,player),20,82)
     for i,j in ipairs(F.jobs) do
         local y=130+(i-1)*54
         g.setColor(careerIndex==i and 0.28 or 0.15,0.23,0.34);g.rectangle("fill",20,y,g.getWidth()-40,46,5,5)
-        g.setColor(1,1,1);g.print(j.name.." | Salario: "..j.salary.." | "..(F.eligible(player,j) and "Disponivel" or "Bloqueado"),30,y+5)
+        g.setColor(1,1,1);g.print(j.name.." | Salario: "..math.floor(j.salary*City.salaryFactor(cities,player)+0.5).." | "..(F.eligible(player,j) and "Disponivel" or "Bloqueado"),30,y+5)
         g.print("Experiencia: "..j.experience..(j.class and (" | Classe: "..j.class) or (j.awakened and " | Despertado" or "")),30,y+23)
     end
     g.setColor(0.9,0.94,1);g.printf(message,20,500,g.getWidth()-40)
@@ -267,14 +279,58 @@ local function drawCareer(g)
     g.setColor(0.17,0.23,0.34);g.rectangle("fill",20,600,160,38,5,5)
     g.setColor(1,1,1);g.print("Voltar",30,610)
 end
+local function cityRows()
+    local rows={}
+    for _,c in ipairs(cities.list) do
+        local city=c
+        rows[#rows+1]={label=city.name.." | Infraestrutura "..city.condition.."% | Rupturas "..city.ruptures..(player.cityId==city.id and " | Atual" or " | Viajar: 35 cr"),run=function()
+            local ok,msg=City.travel(cities,player,city.id)
+            if ok then P.act(player,"wait");tick() end
+            return ok,msg
+        end}
+    end
+    for _,h in ipairs(City.homes) do
+        local home=h
+        rows[#rows+1]={label="Comprar "..home.name.." | "..home.price.." cr",run=function() return City.buyHome(cities,player,home.id) end}
+    end
+    rows[#rows+1]={label="Vender imovel local",run=function() return City.sellHome(cities,player) end}
+    for _,b in ipairs(City.businesses) do
+        local business=b
+        rows[#rows+1]={label="Abrir "..business.name.." | "..business.price.." cr",run=function() return City.found(cities,player,business.id) end}
+    end
+    rows[#rows+1]={label="Encerrar negocio local",run=function() return City.close(cities,player) end}
+    rows[#rows+1]={label="Voltar",run=function() cityScreen=false;return true,"" end}
+    return rows
+end
+local function cityAction(i)
+    local row=cityRows()[i]
+    if row then local _,msg=row.run();message=msg end
+end
+local function drawCity(g)
+    g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
+    local city=City.find(cities,player.cityId)
+    local home=City.home(player)
+    g.print("CIDADES E PATRIMONIO | "..city.name.." | Creditos: "..player.money,20,20)
+    g.print("Moradia: "..(home and home.name or "Aluguel").." | Despesas: "..City.cost(cities,player).." | Renda liquida dos bens: "..City.income(cities,player),20,50)
+    for i,row in ipairs(cityRows()) do
+        local y=86+(i-1)*43
+        g.setColor(cityIndex==i and 0.28 or 0.15,0.23,0.34);g.rectangle("fill",20,y,g.getWidth()-40,37,4,4)
+        g.setColor(1,1,1);g.print(row.label,30,y+8)
+    end
+    local event=cities.events[#cities.events]
+    g.setColor(0.9,0.94,1);g.printf(event and ("Ultimo evento: "..event) or "Nenhuma ruptura registrada.",20,535,g.getWidth()-40)
+    g.printf(message,20,570,g.getWidth()-40)
+    g.print("Setas / Enter ou clique | Esc: voltar",20,630)
+end
 function love.draw()
     local g=love.graphics
     if battle then drawBattle(g);return end
     if shop then drawShop(g);return end
     if guildScreen then drawGuild(g);return end
     if careerScreen then drawCareer(g);return end
+    if cityScreen then drawCity(g);return end
     g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
-    g.print("DESPERTAR INFINITO | Prototipo 0.7",20,18)
+    g.print("DESPERTAR INFINITO | Prototipo 0.8",20,18)
     g.print(string.format("%s | %d anos | %s",player.name,player.age,status(player)),20,52)
     g.print(string.format("Creditos: %d | XP: %d/%d",player.money,player.xp,player.awakened and P.required(player.level) or 0),20,78)
     g.print(string.format("Forca: %d | Mana: %d | Resistencia: %d",player.strength,player.mana,player.endurance),20,104)
@@ -292,6 +348,9 @@ function love.draw()
         g.print(npc.name.." | "..status(npc),330,190+i*42)
         g.print(npc.class or "Sem poderes",330,208+i*42)
     end
+    g.setColor(0.17,0.23,0.34);g.rectangle("fill",330,365,270,36,5,5)
+    g.setColor(1,1,1);g.print("F2. Cidades e patrimonio",340,375)
+    g.print(City.find(cities,player.cityId).name,330,420)
     g.setColor(0.65,0.78,1)
     g.print("Portais ativos | setas esquerda/direita",625,190)
     local d=world.open[selected]
@@ -305,6 +364,7 @@ function love.draw()
         g.print("Recompensa: "..d.reward.." creditos",625,384)
         local ok,reason=D.allowed(player,d)
         g.printf(ok and ("Estimativa de poder: "..D.chance(player,d).."/100") or reason,625,412,320)
+        g.print("Cidade: "..(d.cityId and City.find(cities,d.cityId).name or "-"),625,460)
     else g.print("Nenhum portal aberto.",625,220) end
     g.setColor(0.9,0.94,1)
     g.print(string.format("Mes %d | Fechados: %d | Rupturas: %d",world.month,world.cleared,world.ruptures),20,536)
@@ -317,6 +377,13 @@ function love.draw()
     g.print("Equipe: "..(teamMode and "Guilda" or "Solo").." | Cada acao mensal atualiza os NPCs.",20,680)
 end
 function love.keypressed(key)
+    if cityScreen then
+        if key=="escape" then cityScreen=false
+        elseif key=="up" then cityIndex=math.max(1,cityIndex-1)
+        elseif key=="down" then cityIndex=math.min(#cityRows(),cityIndex+1)
+        elseif key=="return" or key=="kpenter" then cityAction(cityIndex) end
+        return
+    end
     if careerScreen then
         if key=="escape" then careerScreen=false
         elseif key=="up" then careerIndex=math.max(1,careerIndex-1)
@@ -339,6 +406,7 @@ function love.keypressed(key)
         return
     end
     if battle then local i=tonumber(key);if i and battleChoices[i] then combatAction(battleChoices[i][2]) end;return end
+    if key=="f2" then advance("city");return end
     if key=="left" then selected=math.max(1,selected-1);return end
     if key=="right" then selected=math.max(1,math.min(#world.open,selected+1));return end
     local i=key=="0" and 10 or tonumber(key)
@@ -346,6 +414,12 @@ function love.keypressed(key)
 end
 function love.mousepressed(x,y,button)
     if button~=1 then return end
+    if cityScreen then
+        if x>=20 and x<=love.graphics.getWidth()-20 then
+            for i=1,#cityRows() do local top=86+(i-1)*43;if y>=top and y<top+37 then cityIndex=i;cityAction(i);return end end
+        end
+        return
+    end
     if careerScreen then
         if x>=20 and x<=love.graphics.getWidth()-20 then
             if x<=180 and y>=600 and y<638 then careerScreen=false;return end
@@ -371,6 +445,7 @@ function love.mousepressed(x,y,button)
         end
         return
     end
+    if x>=330 and x<=600 and y>=365 and y<401 then advance("city");return end
     if x>=625 and y>=190 and y<248 and #world.open>0 then
         selected=selected%#world.open+1;return
     end
