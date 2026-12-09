@@ -284,6 +284,28 @@ local interrupted=sim.new(1); interrupted.food=100; interrupted.water=100
 local stop=assert(sim.fastForward(interrupted,10))
 assert(stop.hours==112 and E.pending(interrupted))
 assert(old.story.active==0)
+-- Equipamentos: combate abstrato, munição, desgaste, reparo e persistência.
+local equipped=quietNew(1); local G=sim.gear; local q=equipped.gear
+local silent=function() end
+local low=function(a,b) return b and a or 1 end
+local high=function(a,b) return b or a end
+assert(not sim.gearAction(equipped,'equip',3))
+q.condition[3]=80; q.ammo=2
+assert(sim.gearAction(equipped,'equip',3))
+local hit=G.encounter(equipped,silent,low)
+assert(hit.damage==0 and q.ammo==1 and q.condition[3]==76 and q.wins==1)
+local fail=G.encounter(equipped,silent,high)
+assert(fail.damage>0 and q.ammo==0 and q.condition[4]<100)
+G.encounter(equipped,silent,low); assert(q.ammo==0)
+equipped.materials=10
+assert(sim.gearAction(equipped,'repair',3) and q.condition[3]==100)
+assert(sim.decode(sim.encode(equipped)).gear.weapon==3)
+assert(sim.gearAction(equipped,'stance',1))
+local durability=q.condition[3]
+G.encounter(equipped,silent,low)
+assert(q.condition[3]==durability)
+assert(not G.decode('3|4|0|2|0|0|100|0|0|100|0'))
+assert(old.gear.weapon==1)
 for seed=1,100 do
     math.randomseed(seed); local x=sim.new(seed%3+1)
     for i=1,100 do
