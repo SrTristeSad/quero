@@ -15,7 +15,7 @@ love={
   end,
   getDimensions=function() return width,height end,
   setColor=noop,rectangle=noop,clear=noop,push=noop,pop=noop,scale=noop,
-  setFont=noop,printf=noop,setScissor=noop
+  setFont=noop,printf=noop,setScissor=noop,translate=noop,ellipse=noop,line=noop,circle=noop,setLineWidth=noop,setLineJoin=noop
  },
  mouse={getPosition=function() return mx,my end},
  filesystem={read=function(p) return files[p] end,write=function(p,v) files[p]=v;return true end}
