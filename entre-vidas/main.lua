@@ -1,6 +1,7 @@
 local sim=require("sim")
 local save=require("save")
 local U=require("ui")
+local art=require("art")
 local s,seq,notice=nil,0,""
 local saveError=""
 local gender,orientation="Homem",1
@@ -46,6 +47,18 @@ local function stats(a,x,y,w)
  for _,v in ipairs(a) do U.bar(v[1],v[2],x,y,w);y=y+43 end
  return y
 end
+local function journal(t,x,y,w)
+ if #t==0 then return para("Nenhum acontecimento.",x,y,w,"muted") end
+ for _,entry in ipairs(t) do
+  local week,body=entry:match("^Semana (%d+):%s*(.*)$")
+  local icon="note"
+  if entry:find("rumor",1,true) then icon="rumor" elseif entry:find("romântico",1,true) then icon="heart" elseif entry:find("R$",1,true) then icon="economy" end
+  art.icon(icon,x,y+2,18)
+  if week then y=y+txt("SEMANA "..week,x+28,y,w-28,"small","muted")+5 end
+  y=y+txt(body or entry,x+28,y,w-28,"body")+13;U.rule(x,y-5,w);y=y+7
+ end
+ return y
+end
 local function list(t,x,y,w)
  if #t==0 then return para("Nenhum registro.",x,y,w,"muted") end
  for _,line in ipairs(t) do y=para(line,x,y,w);U.rule(x,y-5,w);y=y+7 end
@@ -57,7 +70,10 @@ local function choose(t,items,current,fn,x,y,w)
 end
 local function drawHome(x,y,w)
  y=heading("Sua vida",x,y,w,"Semana "..s.week.." • Geração "..s.legacy.generation)
- y=para(s.legacy.name.."  |  "..s.age.." anos  |  "..s.orientation,x,y,w)
+ art.portrait(s.legacy.name,s.legacy.generation,s.age,x,y,84,s.vitals.alive)
+ local ny=para(s.legacy.name,x+98,y,w-98)
+ ny=para(s.age.." anos • "..s.orientation,x+98,ny,w-98,"muted")
+ y=math.max(y+98,ny)
  y=stats({{"Saúde",s.vitals.health},{"Humor",s.vitals.mood},{"Reputação",s.reputation}},x,y,w)
  y=heading("Situação atual",x,y+8,w)
  y=para("Profissão: "..(sim.jobs[s.finance.job] and sim.jobs[s.finance.job].name or "Sem emprego"),x,y,w)
@@ -74,14 +90,20 @@ local function drawPeople(x,y,w)
  local start=math.floor((selected-1)/6)*6+1
  for i=start,math.min(start+5,#s.people) do
   local idx=i;local n=s.people[i];local col=(i-start)%2
-  btn(n.name..(n.vitals.alive and "" or " (falecido)"),x+col*(half+10),y+math.floor((i-start)/2)*48,half,function() selected=idx;detail="profile" end,selected==i and "selected" or nil)
+  local px=x+col*(half+10);local py=y+math.floor((i-start)/2)*66
+  U.button("",px,py,half,58,function() selected=idx;detail="profile" end,selected==i and "selected" or nil)
+  art.portrait(n.name,idx,n.age,px+6,py+7,44,n.vitals.alive)
+  txt(n.name,px+57,py+8,half-63,"small")
+  txt(n.vitals.alive and (n.age.." anos") or "Falecido",px+57,py+35,half-63,"small","muted")
  end
- y=y+math.ceil(math.min(6,#s.people-start+1)/2)*48
+ y=y+math.ceil(math.min(6,#s.people-start+1)/2)*66
  btn("Anterior",x,y,half,function() selected=math.max(1,start-6) end,nil,start>1)
  btn("Próxima",x+half+10,y,half,function() selected=start+6 end,nil,start+6<=#s.people)
  y=y+57
  local n=s.people[selected]
- y=heading(n.name,x,y,w,n.age.." anos • "..n.relation.." • "..n.personality)
+ art.portrait(n.name,selected,n.age,x,y,96,n.vitals.alive)
+ local ny=heading(n.name,x+110,y,w-110,n.age.." anos • "..n.relation.." • "..n.personality)
+ y=math.max(y+110,ny)
  y=para(sim.status(s,selected),x,y,w)
  y=stats({{"Confiança",n.trust},{"Atração",n.attraction}},x,y,w)
  local labels={{"profile","Perfil"},{"memory","Memórias"},{"tastes","Gostos"}}
@@ -124,7 +146,10 @@ local function drawSocial(x,y,w)
  local e=s.social.event
  if e then
   local spec=sim.eventSpec(e)
-  y=heading(spec.title,x,y,w,money(e.cost).." • Até semana "..e.expires)
+  art.portrait(s.people[e.host].name,e.host,s.people[e.host].age,x,y,74,true)
+ art.icon(art.eventIcon(e.kind),x+82,y+2,22)
+ local ey=heading(spec.title,x+110,y,w-110,money(e.cost).." • Até semana "..e.expires)
+ y=math.max(y+86,ey)
   y=para(sim.eventDescription(s,e),x,y,w)
   y=action(spec.accept,"event_accept",nil,x,y,w,"primary",s.energy>0 and s.money>=e.cost)
   y=action(spec.decline,"event_decline",nil,x,y,w)
@@ -208,7 +233,7 @@ function love.draw()
  if not s then
   local width=math.min(420,w-48);local x=(w-width)/2;local y=math.max(30,(h-360)/2)
   U.panel(x-16,y-20,width+32,350)
-  y=heading("Entre Vidas",x,y,width,"Simulador de vida adulta • 0.15")
+  y=heading("Entre Vidas",x,y,width,"Simulador de vida adulta • 0.16")
   y=choose("Gênero",{"Homem","Mulher"},gender=="Homem" and 1 or 2,function(i) gender=i==1 and "Homem" or "Mulher" end,x,y,width)
   y=choose("Orientação",sim.orientations,orientation,function(i) orientation=i end,x,y,width)
   y=btn("Começar aos 18 anos",x,y+12,width,function() s=sim.new(gender,sim.orientations[orientation]);selected=1;go("home");persist() end,"primary")
@@ -229,14 +254,14 @@ function love.draw()
   local y=U.region("content",x,top+10,cw+4,ph-20)
   if not s.vitals.alive then y=drawFamily(x,y,cw)
   else y=render[view](x,y,cw) end
-  y=heading("Diário",x,y+16,cw);y=list(s.log,x,y,cw)
+  y=heading("Diário",x,y+16,cw);y=journal(s.log,x,y,cw)
   U.endRegion(y)
   local labels={"Vida","Pessoas","Social","Carreira","Cidade","Família","Saúde","Perfil"}
   local gap=5;local bw=(w-16-gap*3)/4
   for i,a in ipairs(nav) do
    local id=a[1];local col=(i-1)%4;local row=math.floor((i-1)/4)
    local label=labels[i]..(id=="social" and s.social.event and " !" or "")
-   U.button(label,8+col*(bw+gap),bottom+6+row*47,bw,44,function() go(id) end,view==id and "selected" or nil,s.vitals.alive or id=="family")
+   U.button(label,8+col*(bw+gap),bottom+6+row*47,bw,44,function() go(id) end,view==id and "selected" or nil,s.vitals.alive or id=="family",id)
   end
   local half=(w-21)/2
   if confirmNew then
@@ -250,7 +275,7 @@ function love.draw()
   U.finish();return
  end
  txt("ENTRE VIDAS",20,15,220,"heading")
- txt("0.15 • Simulação de vida",20,43,230,"small","muted")
+ txt("0.16 • Simulação de vida",20,43,230,"small","muted")
  local sx=270;local sw=(w-sx-20)/4
  local items={{"Semana",s.week},{"Saldo",money(s.money)},{"Dívida",money(s.finance.debt)},{"Ações",s.energy}}
  for i,a in ipairs(items) do local x=sx+(i-1)*sw;txt(a[1],x,12,sw-10,"small","muted");txt(a[2],x,31,sw-10,"heading") end
@@ -258,7 +283,7 @@ function love.draw()
  U.panel(16,top,198,ph)
  local yy=top+15
  for _,a in ipairs(nav) do local id=a[1];local title=a[2]..(id=="social" and s.social.event and " (!)" or "")
-  U.button(title,27,yy,176,32,function() go(id) end,view==id and "selected" or nil,s.vitals.alive or id=="family");yy=yy+38
+  U.button(title,27,yy,176,32,function() go(id) end,view==id and "selected" or nil,s.vitals.alive or id=="family",id);yy=yy+38
  end
  yy=btn("Avançar semana",27,yy+5,176,nextWeek,"primary",s.vitals.alive)
  if confirmNew then
@@ -271,14 +296,14 @@ function love.draw()
  local y=U.region("content",contentX,top+16,contentW,ph-32)
  if not s.vitals.alive then y=drawFamily(contentX,y,contentW-10)
  else y=render[view](contentX,y,contentW-10) end
- if not wide then y=heading("Diário",contentX,y+16,contentW-10);y=list(s.log,contentX,y,contentW-10) end
+ if not wide then y=heading("Diário",contentX,y+16,contentW-10);y=journal(s.log,contentX,y,contentW-10) end
  U.endRegion(y)
  if wide then
   local dx=cx+cw+12;local dw=w-dx-16
   U.panel(dx,top,dw,ph)
   local dy=U.region("journal",dx+14,top+16,dw-28,ph-32)
   dy=heading("Diário",dx+14,dy,dw-38,"Acontecimentos recentes")
-  dy=list(s.log,dx+14,dy,dw-38);U.endRegion(dy)
+  dy=journal(s.log,dx+14,dy,dw-38);U.endRegion(dy)
  end
  txt(saveError~="" and saveError or notice,18,bottom+8,w-36,"small",saveError~="" and "danger" or "muted")
  U.finish()
