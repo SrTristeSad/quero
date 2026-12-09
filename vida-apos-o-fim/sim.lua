@@ -319,6 +319,12 @@ function M.decode(str)
     if (lines[1]=='V7' or lines[1]=='V8' or lines[1]=='V9' or lines[1]=='V10' or lines[1]=='V11' or lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17') and (s.origin=='Nascido no apocalipse' or s.origin=='Sobrevivente do apocalipse') then valid=true end
     if not valid then return nil end
     for i,k in ipairs(keys) do local n=tonumber(lines[i+2]); if not n or n~=n or n<0 or n==math.huge then return nil end; s[k]=n end
+    -- Reject invalid core fields before decoding dependent modules.
+    if s.day<1 or s.day%1~=0 or s.day>1000000000 or s.hour%1~=0 or s.hour>=24 or s.age%1~=0 or s.age<18 or s.age>95 then return nil end
+    for _,k in ipairs({'health','hunger','thirst','energy','morale','trust'}) do if s[k]>100 then return nil end end
+    for _,k in ipairs({'food','water','medicine','materials'}) do if s[k]%1~=0 or s[k]>1000000000 then return nil end end
+    if s.skill%1~=0 or s.skill<1 or s.skill>10 or s.shelter%1~=0 or s.shelter<1 or s.shelter>5 then return nil end
+    for _,k in ipairs({'companion','infected','dead','pending'}) do if s[k]~=0 and s[k]~=1 then return nil end end
     local pos=#keys+3
     if lines[1]=='V2' or lines[1]=='V3' or lines[1]=='V4' or lines[1]=='V5' or lines[1]=='V6' or lines[1]=='V7' or lines[1]=='V8' or lines[1]=='V9' or lines[1]=='V10' or lines[1]=='V11' or lines[1]=='V12' or lines[1]=='V13' or lines[1]=='V14' or lines[1]=='V15' or lines[1]=='V16' or lines[1]=='V17' then
         local count,enc=tonumber(lines[pos]),tonumber(lines[pos+1]); pos=pos+2
