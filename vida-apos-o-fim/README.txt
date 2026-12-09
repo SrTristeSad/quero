@@ -1,4 +1,4 @@
-VIDA APÓS O FIM — Protótipo 0.5
+VIDA APÓS O FIM — Protótipo 0.6
 
 Como jogar no Windows:
 1. Instale LÖVE 11.5: https://love2d.org/
@@ -14,6 +14,7 @@ main.lua: interface e integração com LÖVE.
 character.lua: criação, atributos, XP, níveis e especializações por profissão.
 family.lua: planejamento familiar, chegada de filhos, cuidados, educação e atributos herdáveis.
 people.lua: sobreviventes procedurais, necessidades, confiança, amizade e atividades diárias.
+routine.lua: avanço automático do tempo, reservas e interrupções.
 sim.lua: regras de sobrevivência e persistência sem dependência de LÖVE.
 conf.lua: configuração de janela.
 test.lua: testes da simulação; execute lua test.lua no diretório do projeto.
@@ -28,3 +29,5 @@ Novidades 0.3: criação de personagem com nome, idade inicial (18–65), identi
 Novidades 0.4: amizades podem evoluir para namoro e casamento (uma união simbólica no abrigo). O NPC possui afinidade e disposição própria para romance; pode recusar pedidos. Namoro exige amizade, confiança 75 e afinidade 50. Casamento exige sete dias de namoro, confiança 85 e afinidade 80. Nesta versão, o jogador pode ter um relacionamento ativo por vez. NPCs podem terminar por baixa confiança ou abandonar o abrigo. Separação voluntária requer confirmação. O salvamento V4 lê versões V1–V3; conhecidos antigos ganham afinidade zero e disposição inicial determinada pelo ID. Ainda não há filhos, gravidez, genética, nem romance entre NPCs.
 
 Novidades 0.5: menu Família, planejamento de nascimento (280 dias) ou acolhimento (7 dias), com concordância do parceiro, condições mínimas de saúde e suprimentos, e vaga reservada no abrigo. A gestação é uma abstração de jogo, sem definição de sexo biológico ou de quem gesta. Filhos têm idade, saúde, vínculo, educação e atributos; cada filho vivo ocupa uma vaga e consome diariamente um alimento e uma água. A gestação também requer suprimentos extras. Os atributos no nascimento combinam os atributos do jogador com um perfil simplificado do parceiro; no acolhimento são aleatórios. V5 lê V1–V4 com família vazia. Ainda não é possível jogar como descendente; não há avanço rápido de anos, nem famílias entre NPCs.
+
+Novidades 0.6: rotina automática de 1, 7, 30 ou 365 dias, simulada hora a hora pelo mesmo relógio do jogo. Come e bebe conforme as necessidades, dorme à noite ou quando está cansado, e preserva a reserva diária do abrigo. Interrompe por falta de recursos, saúde em queda, infecção, encontros ou alterações relevantes de NPCs e família. Não coleta recursos automaticamente nem concede XP. O relatório distingue o tempo efetivamente passado e o consumo pessoal; os moradores mantêm seu consumo e atividades normais. Não muda o formato V5 de salvamento. Ainda não há agricultura ou sucessão; avançar períodos longos depende do estoque.
