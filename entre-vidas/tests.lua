@@ -120,15 +120,52 @@ assert(sim.act(town,"move",2) and town.money==37900 and sim.livingCost(town)==32
 assert(sim.act(town,"sellhome",1) and town.money==48700 and sim.assets(town)==0)
 assert(not sim.act(town,"visit",2))
 sim.advance(town);assert(town.money==48380 and town.energy==3)
+for _,person in ipairs(town.people) do person.life.routine=1 end
 assert(sim.act(town,"visit",2) and town.money==48355 and #town.people==5)
 assert(town.people[5].district=="Centro" and town.people[5].place==2 and town.city.visits==1)
 assert(not sim.act(town,"visit",99))
 local restoredTown=assert(save.unpack(save.pack(town,1)))
 assert(restoredTown.city.home==2 and restoredTown.city.visits==1 and restoredTown.people[5].place==2)
 local old=sim.new("Mulher","Bissexual");old.city=nil
-for _,person in ipairs(old.people) do person.district=nil;person.place=nil end
+for _,person in ipairs(old.people) do person.district=nil;person.place=nil;person.life=nil end
 old.money=1234
 local migrated=assert(save.unpack(save.pack(old,1)))
 assert(migrated.money==1234 and migrated.city.home==1 and migrated.people[1].district=="Vila Nova")
 town.city.home=99;assert(not save.unpack(save.pack(town,1)))
 print("OK: property, housing, venues and 0.4 save migration")
+
+-- Independent NPC finances, housing, recurring encounters and migration.
+local nlife=require("npc_life")
+local world=sim.new("Homem","Indefinida")
+local person=world.people[1]
+local f=person.life
+f.job=1;f.xp=0;f.money=1000;f.debt=0;f.home=1;f.owned=false;f.routine=1
+local beforePlayer=world.money
+local random=math.random
+math.random=function(a,b) if not a then return .99 end;if b then return a end;return 1 end
+nlife.week(world,function() end)
+math.random=random
+assert(f.money==1220 and f.xp==1 and world.money==beforePlayer)
+local count=#world.people
+local prior=f.encounters
+local ok,_,who=sim.act(world,"visit",1)
+assert(ok and who==1 and #world.people==count and f.encounters==prior+1)
+local _,_,second=sim.act(world,"visit",1)
+assert(second==2 and #world.people==count)
+f.money=14000;f.debt=0
+math.random=function(a,b) if not a then return .99 end;if b then return a end;return 1 end
+nlife.week(world,function() end)
+math.random=random
+assert(f.owned and f.money==2220 and sim.npcProperty(person)==12000)
+local copy=assert(save.unpack(save.pack(world,7)))
+assert(copy.people[1].life.owned and copy.people[1].life.money==2220)
+local previous=sim.new("Mulher","Pansexual")
+for _,n in ipairs(previous.people) do n.life=nil end
+local migrated=assert(save.unpack(save.pack(previous,1)))
+assert(migrated.people[1].life.job==1 and migrated.people[1].life.routine==1)
+copy.people[1].life.routine=99;assert(not save.unpack(save.pack(copy,1)))
+local capped=sim.new("Homem","Indefinida")
+while #capped.people<24 do capped.energy=3;assert(sim.act(capped,"meet")) end
+capped.energy=3;capped.people[1].life.routine=1
+assert(sim.act(capped,"visit",1) and #capped.people==24)
+print("OK: NPC finances, homes, repeat encounters, contact cap and 0.5 migration")
