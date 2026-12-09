@@ -194,6 +194,28 @@ assert(savedCamp.settlement.housing==1 and sim.settlement.role(savedCamp,2)==6)
 camp2.day=14; sim.settlement.daily(camp2,function() end)
 assert(camp2.settlement.raids==1)
 assert(old.settlement.founded==0)
+-- Territórios: negociação, trégua, administração, rendimento e persistência.
+local region=sim.new(1); region.food=500; region.water=500; region.materials=100
+local R=sim.territory; local z=region.territory.regions[1]
+assert(not sim.territoryAction(region,1,'mediate'))
+region.factions[1].known=1; region.factions[2].known=1
+region.factions[1].reputation=60; region.factions[2].reputation=60
+z.tension=80
+assert(sim.territoryAction(region,1,'mediate') and z.tension==40 and z.truce==15)
+assert(not sim.territoryAction(region,1,'steward'))
+region.day=2; region.trade=sim.trade.new(region.day); region.settlement.founded=1
+region.factions[1].pact=1; region.factions[2].pact=1; z.tension=20
+assert(sim.territoryAction(region,1,'steward') and z.owner==4)
+local regionalSave=assert(sim.decode(sim.encode(region)))
+assert(regionalSave.territory.regions[1].owner==4)
+region.day=6; local yield=region.food; R.daily(region,function() end)
+assert(region.food==yield+3)
+assert(sim.territoryAction(region,1,'release') and z.owner==1)
+local dispute=sim.new(1); dispute.factions[1].known=1
+dispute.day=6; dispute.territory.regions[1].tension=80
+R.daily(dispute,function() end)
+assert(dispute.territory.regions[1].disputes==1 and dispute.territory.events==1)
+assert(old.territory.regions[1].owner==1)
 for seed=1,100 do
     math.randomseed(seed); local x=sim.new(seed%3+1)
     for i=1,100 do
