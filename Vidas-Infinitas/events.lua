@@ -223,6 +223,31 @@ local civicEvents={
   }}
 }
 for _,d in ipairs(civicEvents) do definitions[#definitions+1]=d end
+local groupEvents={
+ {id='circle_invite',title='Um convite do seu círculo',weight=4,
+  eligible=function(s)
+   if not s.circles then return false end
+   for _,id in ipairs(s.circles.friends) do
+    local n=person(s,id)
+    if n and n.location.city==s.location.city and n.bond>=55 then return id end
+   end
+   return false
+  end,
+  description=function(s,e) local n=person(s,e.target); return (n and n.name or 'Uma amizade')..' está organizando um encontro de amigos e convidou você.' end,
+  options={
+   {label='Aceitar o convite',hint='Afinidade +8; confiança +5; felicidade +6.',target=true,apply=function(s,e) relation(s,e.target,8,5,-3); change(s,'happy',6); s.circles.invites=s.circles.invites+1 end},
+   {label='Recusar educadamente',hint='Sem penalidade.',apply=function() end}
+  }},
+ {id='club_project',title='Uma atividade especial no clube',weight=3,
+  eligible=function(s) return s.circles and s.circles.city==s.location.city and next(s.circles.memberships)~=nil end,
+  description=function() return 'Seu clube está preparando uma atividade especial para os associados. Você pode ajudar na organização ou participar como visitante.' end,
+  options={
+   {label='Ajudar a organizar',hint='Comunicação +8; reputação +3; energia -5.',apply=function(s) skill(s,'communication',8); s.civic.reputation=clamp(s.civic.reputation+3); s.wellness.energy=clamp(s.wellness.energy-5) end},
+   {label='Participar como convidado',hint='Felicidade +5.',apply=function(s) change(s,'happy',5) end},
+   {label='Não participar',hint='Sem penalidade.',apply=function() end}
+  }}
+}
+for _,d in ipairs(groupEvents) do definitions[#definitions+1]=d end
 local byId={}
 for _,d in ipairs(definitions) do byId[d.id]=d end
 M.eventCount=#definitions

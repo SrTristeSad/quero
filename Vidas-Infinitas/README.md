@@ -1,4 +1,4 @@
-# Vidas Infinitas 0.17 — Alpha de teste
+# Vidas Infinitas 0.18 — Alpha de teste
 
 Simulador de vida com elementos de RPG, em Lua e LÖVE2D.
 
@@ -97,3 +97,6 @@ Carreira > Fama oferece cinco trajetórias paralelas ao emprego convencional: ar
 
 ## Romance (0.17)
 Pessoas > Romance permite configurar identidade e preferências de gênero (incluindo não buscar romance), escolher encontros gratuitos ou pagos, convidar adultos não aparentados e construir interesse recíproco. A recusa impede novas tentativas naquele ano; os convites recusados não cobram dinheiro. Namoro exige interesse 60 e encontro aceito, além das condições anteriores; casamento exige confiança 70 e tensão até 25. Ex-parceiros podem reconstruir amizade antes de um novo namoro; conflitos intensos podem levar o parceiro a terminar espontaneamente. Perfis antigos recebem preferências abertas e identidades iniciais procedurais, editáveis pelo jogador. A compatibilidade de NPCs entre si continua usando as regras antigas; adoção e demais mecânicas de família foram mantidas. Testes integrais e validação gráfica ainda pendentes.
+
+## Clubes e círculos sociais (0.18)
+Pessoas > Grupos contém cinco clubes locais (leitura, esporte, arte, tecnologia e culinária), inscrição em até três, reunião por clube a cada ano, desenvolvimento de habilidades e convívio com contatos que compartilham interesses. O círculo pessoal aceita até seis amizades locais com afinidade e confiança suficientes; encontros anuais exigem dois amigos na cidade. Dois novos acontecimentos interativos oferecem convites de amigos e atividades especiais em clubes. Vínculos utilizam IDs persistentes, contatos falecidos saem do círculo e mudanças de cidade encerram inscrições locais; amizades distantes permanecem no círculo. As atividades não alteram preferências nem iniciam romance automaticamente. Clubes ainda não geram NPCs novos por conta própria, e os grupos não são herdados. Valores e limites são provisórios. Teste de integração escrito; execução completa e validação gráfica pendentes.

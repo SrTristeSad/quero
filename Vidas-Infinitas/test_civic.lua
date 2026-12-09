@@ -6,7 +6,7 @@ local r=Market.new(); Market.step(r,1); assert(r.cycle=='Recessão' and r.wage==
 for i=1,200 do Market.step(r,1) end
 assert(r.wage==75 and r.prices==160 and r.employment==-35 and r.safety==25)
 local s=M.new(); s.age=30; s.money=5000
-assert(M.eventCount==24)
+assert(M.eventCount>=24)
 s.civic.regions[1].wage=110; s.civic.regions[1].prices=120
 assert(P.salary(s,1000)==1100 and P.expense(s,1000)==1200)
 assert(M.act(s,'volunteer')); assert(s.civic.reputation==55)

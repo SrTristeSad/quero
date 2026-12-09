@@ -1,4 +1,4 @@
-local sim=require('romance')
+local sim=require('circles')
 local avatar=require('avatar')
 local store=require('save_store')
 local s,tab,selected,notice,offset='','Vida',1,'',0
@@ -12,6 +12,7 @@ local cityChoice,districtChoice=1,2
 local residencePage=1
 local socialPage=1
 local romanceStyle=1
+local clubChoice=1
 local goalChoice,interestChoice=1,1
 local W,H=1100,720
 local mobile=false
@@ -120,8 +121,8 @@ local function career()
 end
 local function social()
  text('Relacionamentos',302,180,24)
- for i,label in ipairs({'Pessoas','Interações','Meu perfil','Vida NPC','Romance'}) do
-  btn(302+(i-1)*86,215,83,34,label,function() socialPage=i end,true,socialPage==i)
+ for i,label in ipairs({'Pessoas','Ações','Perfil','Vida NPC','Romance','Grupos'}) do
+  btn(302+(i-1)*72,215,69,34,label,function() socialPage=i end,true,socialPage==i)
  end
  if socialPage==3 then
   local p=s.socialProfile
@@ -159,6 +160,27 @@ local function social()
    local eligible=false; for _,idx in ipairs(sim.heirs(s)) do if idx==selected then eligible=true end end
    btn(525,525,207,36,'Continuar como filho(a)',function() local ok,msg=sim.succeed(s,selected); notice=msg; if ok then tab='Vida'; selected=1; offset=0; socialPage=1; save() end end,eligible,true)
   end
+ elseif socialPage==6 then
+  local d=sim.clubs[clubChoice]; local c=s.circles
+  text('Clubes e círculo de amizade',302,266,18)
+  btn(302,301,42,32,'<',function() clubChoice=(clubChoice-2)%#sim.clubs+1 end,true)
+  text(d.name,350,308,14,C.ink,334,'center')
+  btn(690,301,42,32,'>',function() clubChoice=clubChoice%#sim.clubs+1 end,true)
+  text('Contatos com interesses em comum: '..#sim.clubRoster(s,clubChoice),302,341,12,C.muted,430)
+  if c.memberships[clubChoice] then
+   action(302,365,208,'Reunião R$ '..sim.clubCost(s,clubChoice),'club_meet',clubChoice)
+   action(520,365,212,'Sair do clube','club_leave',clubChoice)
+  else action(302,365,430,'Entrar R$ '..sim.clubCost(s,clubChoice),'club_join',clubChoice) end
+  local roster=sim.circleRoster(s); local localCount=0
+  for _,v in ipairs(roster) do if v.localMember then localCount=localCount+1 end end
+  text('Meu círculo: '..#roster..'/6 | Na cidade: '..localCount,302,414,14,C.ink,430)
+  text('Contato selecionado: '..(n and n.name or 'Nenhum'),302,439,12,C.muted,430)
+  action(302,462,208,'Convidar amigo','circle_add',selected)
+  action(520,462,212,'Retirar do círculo','circle_remove',selected)
+  action(302,505,430,'Encontro em grupo R$ '..sim.partyCost(s),'circle_party')
+  text('Reuniões: '..c.meetings..' | Festas: '..c.parties..' | Convites aceitos: '..c.invites,302,554,12,C.muted,430)
+  local names={}; for _,v in ipairs(roster) do names[#names+1]=v.person.name end
+  text(#names>0 and table.concat(names,', ') or 'Nenhum amigo no círculo.',302,579,12,C.muted,430)
  elseif socialPage==5 and n then
   local p=s.romanceProfile; local r=sim.romanceInfo(s,selected)
   text('Preferências e encontros (18+)',302,264,18)
@@ -471,7 +493,7 @@ local function desktopDraw()
  if tab=='Vida' then home() elseif tab=='Carreira' then career() elseif tab=='Pessoas' then social() elseif tab=='Saúde' then health() elseif tab=='Finanças' then finance() elseif tab=='Moradia' then residence() elseif tab=='Legado' then legacy() else text('Começar outra vida?',302,190,24); text('A partida atual será substituída. Esta ação não pode ser desfeita.',302,240,16,C.muted,430); btn(302,310,208,42,'Confirmar',newlife,true,true); btn(520,310,212,42,'Cancelar',function() tab='Vida' end,true) end
  panel(762,92,314,565); text('Diário de vida',780,114,24); text('Os acontecimentos mais recentes',780,150,12,C.muted)
  local y=183; for i,e in ipairs(s.log) do local _,lines=fonts[14]:getWrap(e.text,278); local h=#lines*18+39; if y+h>642 then break end; text(e.age..' anos',780,y,12,C.accent); text(e.text,780,y+19,14,C.ink,278); rect(780,y+h-8,278,1,C.line); y=y+h end
- text(notice~='' and notice or 'Alpha 0.17 • teste • Salvamento automático',24,674,14,C.muted,1052)
+ text(notice~='' and notice or 'Alpha 0.18 • teste • Salvamento automático',24,674,14,C.muted,1052)
 end
 local function shifted(dx,dy,draw)
  local first=#buttons+1
