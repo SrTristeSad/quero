@@ -19,7 +19,7 @@ function Cache.new(renderer,limit)
 end
 function Cache:get(person,expression)
  local look=Life.appearance(person,expression)
- local key=Cache.key(look)
+ local key=Cache.key(look).."|fit:"..tostring(self.renderer.fit and self.renderer.fit.revision or 0)
  self.clock=self.clock+1
  local e=self.entries[key]
  if e then self.hits=self.hits+1;e.used=self.clock;return e.canvas end

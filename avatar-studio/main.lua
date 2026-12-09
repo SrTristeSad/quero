@@ -38,6 +38,7 @@ end
 function love.load()
     love.graphics.setBackgroundColor(0.94,0.95,0.97)
     avatar=Avatar.new();rig=Rig.new(avatar);cache=Cache.new(avatar,64);mount()
+    local ok,err=avatar:loadFits();if not ok then setStatus(false,err) end
 end
 function love.update(dt) if rigMode and not galleryOpen then rig:update(dt) end end
 local function render(x,y,h) if rigMode then return rig:draw(x,y,h) end return avatar:draw(x,y,h) end
@@ -149,7 +150,7 @@ function love.draw()
     local w,h=love.graphics.getDimensions()
     buttons={}
     love.graphics.setColor(0.12,0.17,0.25)
-    love.graphics.print("AVATAR STUDIO  |  ALPHA 0.9",24,20)
+    love.graphics.print("AVATAR STUDIO  |  ALPHA 0.10",24,20)
     love.graphics.print(status,24,h-28)
     if galleryOpen then drawGallery(w,h);return end
     button(w-164,12,144,32,"Galeria de avatares",function() openGallery(gallerySource) end)
@@ -319,6 +320,14 @@ function love.draw()
     button(right,565,150,38,"Salvar",function() local ok,err=avatar:save();setStatus(ok,ok and "Personagem salvo." or err) end)
     button(right+158,565,150,38,"Carregar",function() local ok,err=avatar:load();setStatus(ok,ok and "Personagem carregado." or err) end)
     button(right,610,308,38,"Exportar PNG",export)
+    if not rigMode and k~="body" and p then
+        button(right,656,150,32,"Gravar encaixe",function()
+            local ok,err=avatar:saveFit(k);setStatus(ok,ok and "Encaixe compartilhado salvo." or err)
+        end)
+        button(right+158,656,150,32,"Apagar encaixe",function()
+            local ok,err=avatar:resetFit(k);setStatus(ok,ok and "Encaixe original restaurado." or err)
+        end)
+    end
 end
 function love.mousepressed(x,y,b)
     if b~=1 then return end

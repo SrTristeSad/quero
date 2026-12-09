@@ -1,6 +1,7 @@
 local C = require("src.catalog")
 local Anchors = require("src.anchors")
 local Tint = require("src.tint")
+local Fit = require("src.fit")
 local A = {}
 A.__index=A
 local order={"body","bottom","shoes","top","eyes","nose","mouth","hair","accessory"}
@@ -19,7 +20,7 @@ local function trim(data,r)
 end
 function A.new()
     return setmetatable({sheets={},sprites={},selected={body=1,eyes=1,nose=1,mouth=1,hair=1},
-        adjust={},colors={},mounted=false,shader=Tint.new()},A)
+        adjust={},colors={},mounted=false,shader=Tint.new(),fit=Fit.new()},A)
 end
 function A:mount(path)
     if self.mounted then return true end
@@ -67,6 +68,37 @@ function A:applyAppearance(look)
     self.selected,self.colors,self.adjust=selected,colors,{}
     return self
 end
+function A:loadFits()
+    local text=love.filesystem.read("calibration.avf")
+    if not text then return true end
+    local f,err=Fit.decode(text)
+    if not f then return false,err end
+    f.revision=self.fit.revision+1
+    self.fit=f
+    return true
+end
+function A:saveFit(k)
+    local p=self.selected[k] or 0
+    if k=="body" or p==0 then return false,"Selecione uma peca." end
+    local old=self.fit:get(self.selected.body,k,p)
+    local v=Fit.combine(old,self:offset(k),1)
+    local ok,err=pcall(self.fit.set,self.fit,self.selected.body,k,p,v.x,v.y,v.scale)
+    if not ok then return false,err end
+    local written,msg=love.filesystem.write("calibration.avf",self.fit:encode())
+    if not written then self.fit:set(self.selected.body,k,p,old.x,old.y,old.scale);return false,msg end
+    self.adjust[k]=nil
+    return true
+end
+function A:resetFit(k)
+    local p=self.selected[k] or 0
+    if k=="body" or p==0 then return false,"Selecione uma peca." end
+    local old=self.fit:get(self.selected.body,k,p)
+    self.fit:remove(self.selected.body,k,p)
+    local ok,err=love.filesystem.write("calibration.avf",self.fit:encode())
+    if not ok then self.fit:set(self.selected.body,k,p,old.x,old.y,old.scale);return false,err end
+    self.adjust[k]=nil
+    return true
+end
 function A:part(k) return C.parts[k][self.selected[k] or 0] end
 function A:step(k,n)
     local min=k=="body" and 1 or 0
@@ -100,7 +132,7 @@ function A:layout(cx,foot,maxH)
     local x,y=cx-w/2,foot-h
     local ba=self:offset("body")
     h=h*ba.scale;w=w*ba.scale
-    x=cx-w/2+ba.x;y=foot-h+ba.y
+    x=cx-w/2+ba.x*maxH/520;y=foot-h+ba.y*maxH/520
     local slots=Anchors.slots(self.selected.body,body,x,y,w,h)
     slots.body={x+w/2,y+h/2,w,h}
     local accessory=self:part("accessory")
@@ -120,7 +152,7 @@ function A:draw(cx,foot,maxH)
     for _,k in ipairs(order) do
         local p=self:part(k);local s=self:sprite(p)
         if s then
-            local q=slots[k];local a=k=="body" and {x=0,y=0,scale=1} or self:offset(k)
+            local q=slots[k];local a=k=="body" and {x=0,y=0,scale=1} or Fit.combine(self.fit:get(self.selected.body,k,self.selected[k]),self:offset(k),maxH/520)
             -- Align lower garments by waistband, and hair by crown, rather than center.
             local originY=s.h/2
             if k=="bottom" then originY=s.h*.06 elseif k=="hair" then originY=s.h*.28 end
