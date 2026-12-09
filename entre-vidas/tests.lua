@@ -212,3 +212,43 @@ for _,n in ipairs(old.people) do n.vitals=nil end
 local converted=assert(save.unpack(save.pack(old,3)))
 assert(converted.legacy.generation==1 and converted.vitals.alive)
 print("OK: health, succession, estate, kinship and migration")
+
+-- Social memory, confirmed discovery, rumor propagation and invitations.
+local social=require("social")
+local neighborhood=sim.new("Homem","Indefinida")
+local n=neighborhood.people[1]
+assert(sim.act(neighborhood,"talk",1))
+assert(n.social.memories[1].kind=="talk" and n.social.impression==1)
+assert(sim.act(neighborhood,"talk",1) and #n.social.memories==1)
+assert(#neighborhood.social.rumors==0)
+social.publish(neighborhood,1)
+assert(n.social.impression==-17 and #neighborhood.social.rumors==1)
+local rng=math.random
+math.random=function(a,b) if not a then return 0 end;if b then return a end;return 1 end
+social.week(neighborhood,function() end)
+math.random=rng
+assert(neighborhood.social.rumors[1].heard[2])
+assert(neighborhood.people[2].social.memories[1].kind=="rumor")
+assert(neighborhood.social.event)
+neighborhood.energy=3
+assert(sim.act(neighborhood,"apologize",1))
+assert(n.social.impression==-13 and not sim.act(neighborhood,"apologize",1))
+n.life.debt=75
+local cash=neighborhood.money
+assert(sim.act(neighborhood,"help",1) and n.life.debt==0 and neighborhood.money==cash-75)
+assert(n.social.memories[1].kind=="help")
+neighborhood.social.event={host=2,cost=30,expires=neighborhood.week+2}
+cash=neighborhood.money
+assert(sim.act(neighborhood,"event_accept"))
+assert(neighborhood.money==cash-30 and neighborhood.social.event==false)
+assert(neighborhood.people[2].social.memories[1].kind=="party")
+local copy=assert(save.unpack(save.pack(neighborhood,1)))
+assert(copy.people[1].social.impression==n.social.impression and copy.social.rumors[1].heard[2])
+copy.people[1].social.impression=101
+assert(not save.unpack(save.pack(copy,1)))
+local oldSocial=sim.new("Mulher","Indefinida");oldSocial.social=nil
+for _,p in ipairs(oldSocial.people) do p.social=nil end
+assert(save.unpack(save.pack(oldSocial,1)).social.nextId==1)
+social.reset(neighborhood)
+assert(#neighborhood.social.rumors==0 and #n.social.memories==0 and n.social.impression==0)
+print("OK: social memory, rumors, help, apology, events and save migration")
