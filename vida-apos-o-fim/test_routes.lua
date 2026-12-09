@@ -1,6 +1,6 @@
 local R=require('routes')
 local silent=function() end
-local s={day=1,food=100,water=100,materials=20,settlement={founded=1,defense=0},routes=R.new(),factions={},territory={regions={}}}
+local s={people={},family={children={}},day=1,food=100,water=100,materials=20,settlement={founded=1,defense=0},routes=R.new(),factions={},territory={regions={}}}
 for i=1,3 do
     s.factions[i]={known=1,pact=1,population=12,food=100,water=100,defense=0}
     s.territory.regions[i]={tension=0}
