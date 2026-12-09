@@ -309,6 +309,26 @@ q.ammo=1; G.encounter(equipped,silent,low)
 assert(q.condition[3]==durability-7 and q.ammo==0)
 assert(not G.decode('3|4|0|2|0|0|100|0|0|100|0'))
 assert(old.gear.weapon==1)
+-- Clima, exposição, higiene, tratamento e migração.
+local climateState=quietNew(1); local CL=sim.climate
+assert(CL.weather(1,12).season=='Primavera')
+assert(CL.weather(300,1).season=='Inverno')
+assert(CL.weather(17,12).rain==2)
+climateState.day=300; climateState.hour=0; climateState.gear.armor=0
+CL.tick(climateState,8,true,silent)
+assert(climateState.climate.body<=355 and climateState.health<100)
+CL.tick(climateState,8,false,silent); assert(climateState.climate.body>=365)
+climateState.climate.hygiene=20; climateState.hour=23
+CL.tick(climateState,1,false,silent); assert(climateState.climate.illness==48)
+climateState.water=5; climateState.medicine=2
+climateState.trade=sim.trade.new(climateState.day)
+assert(sim.healthAction(climateState,'wash') and climateState.climate.hygiene>=99)
+assert(sim.healthAction(climateState,'treat') and climateState.climate.illness<24)
+assert(sim.decode(sim.encode(climateState)).climate.illness==climateState.climate.illness)
+local clean=quietNew(1); clean.food=50; clean.water=50; clean.climate.hygiene=45
+local washed=assert(sim.fastForward(clean,1)); assert(washed.washes==1 and clean.climate.hygiene>=90)
+assert(not CL.decode('999|100|0|0'))
+assert(old.climate.body==370)
 for seed=1,100 do
     math.randomseed(seed); local x=sim.new(seed%3+1)
     for i=1,100 do
