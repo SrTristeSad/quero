@@ -16,7 +16,8 @@ function U.load()
 end
 function U.begin()
  local w,h=love.graphics.getDimensions()
- U.scale=math.min(1,w/900,h/620)
+ U.mobile=w<h or w<600
+ U.scale=U.mobile and math.min(w/360,h/620) or math.min(1,w/900,h/620)
  U.w=w/U.scale;U.h=h/U.scale
  U.hits={};U.areas={};U.active=nil
  love.graphics.clear(colors.bg)
@@ -83,6 +84,35 @@ function U.scroll(x,y,dy)
    U.offsets[a.id]=math.max(0,math.min(a.max or 0,(U.offsets[a.id] or 0)-dy*54));return
   end
  end
+end
+function U.touchStart(id,x,y)
+ if U.touch then return end
+ local area
+ for i=#U.areas,1,-1 do
+  local a=U.areas[i];local lx,ly=x/U.scale,y/U.scale
+  if lx>=a.x and lx<a.x+a.w and ly>=a.y and ly<a.y+a.h then area=a.id;break end
+ end
+ U.touch={id=id,x=x,y=y,last=y,area=area,drag=false}
+end
+function U.touchMove(id,x,y)
+ local t=U.touch
+ if not t or t.id~=id then return end
+ if not t.drag and math.max(math.abs(x-t.x),math.abs(y-t.y))>8*U.scale then t.drag=true end
+ if t.drag and t.area then
+  for _,a in ipairs(U.areas) do
+   if a.id==t.area then
+    U.offsets[a.id]=math.max(0,math.min(a.max or 0,(U.offsets[a.id] or 0)+(t.last-y)/U.scale))
+    break
+   end
+  end
+ end
+ t.last=y
+end
+function U.touchEnd(id,x,y)
+ local t=U.touch
+ if not t or t.id~=id then return end
+ U.touchMove(id,x,y);U.touch=nil
+ if not t.drag then return U.press(x,y) end
 end
 function U.reset(id) U.offsets[id]=0 end
 function U.press(x,y)
