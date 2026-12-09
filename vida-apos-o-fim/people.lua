@@ -5,7 +5,7 @@ local names={'Lia','Marcos','Helena','João','Cecília','Rafael','Marta','Davi',
 local jobs={'Agricultor','Mecânico','Enfermeiro','Professor','Comerciante','Cozinheiro'}
 local traits={'Solidário','Reservado','Pragmático','Corajoso'}
 local function new(id,name)
-    return {id=id,name=name or names[math.random(#names)],age=math.random(20,65),job=jobs[math.random(#jobs)],trait=traits[math.random(#traits)],trust=20,health=100,food=math.random(2,5),water=math.random(2,5),status='away',skill=math.random(1,5),bond=0,romance=0,affinity=0,interest=roll(75) and 1 or 0,since=0,lastProposal=0}
+    return {id=id,name=name or names[math.random(#names)],age=math.random(20,65),job=jobs[math.random(#jobs)],trait=traits[math.random(#traits)],trust=20,health=100,food=math.random(2,5),water=math.random(2,5),status='away',skill=math.random(1,5),bond=0,romance=0,affinity=0,interest=roll(75) and 1 or 0,since=0,lastProposal=0,kin=0}
 end
 function P.get(s,id)
     for _,n in ipairs(s.people) do if n.id==id then return n end end
@@ -17,6 +17,7 @@ function P.activePartner(s)
     end
 end
 function P.relation(n)
+    if n.kin==1 then return 'Familiar' end
     if n.romance==2 then return n.status=='dead' and 'Cônjuge falecido' or 'Casamento' end
     if n.romance==1 then return n.status=='dead' and 'Parceiro falecido' or 'Namoro' end
     if n.romance==3 then return 'Ex-parceiro' end
@@ -66,7 +67,10 @@ function P.daily(s,log)
     for _,n in ipairs(s.people) do
         if n.status~='dead' then
             if (s.day-1)%365==0 then n.age=n.age+1 end
-            if n.status=='camp' then
+            if n.age>=95 then
+                n.health=0; n.status='dead'; log(s,n.name..' faleceu de velhice.')
+                if s.encounter==n.id then s.encounter=0; s.pending=0 end
+            elseif n.status=='camp' then
                 if s.food>0 and s.water>0 then
                     s.food=s.food-1; s.water=s.water-1
                     n.trust=clamp(n.trust+3); n.health=clamp(n.health+3)
@@ -120,6 +124,7 @@ end
 function P.interact(s,id,action,log)
     local n=P.get(s,id)
     if not n or n.status~='camp' then return false,'Sobrevivente indisponível.' end
+    if n.kin==1 and (action=='affection' or action=='date' or action=='marry') then return false,'Esse personagem pertence à sua família.' end
     if action=='talk' then
         n.trust=clamp(n.trust+(n.trait=='Reservado' and 5 or 8)); log(s,'Você conversou com '..n.name..'.')
     elseif action=='help' then
@@ -165,7 +170,7 @@ function P.interact(s,id,action,log)
     else return false,'Ação inválida.' end
     P.sync(s); return true
 end
-local fields={'id','name','age','job','trait','trust','health','food','water','status','skill','bond','romance','affinity','interest','since','lastProposal'}
+local fields={'id','name','age','job','trait','trust','health','food','water','status','skill','bond','romance','affinity','interest','since','lastProposal','kin'}
 function P.encode(n)
     local t={}; for _,k in ipairs(fields) do t[#t+1]=tostring(n[k]) end
     return table.concat(t,'|')
@@ -173,15 +178,16 @@ end
 function P.decode(line)
     if not line then return nil end
     local t={}; for v in line:gmatch('[^|]+') do t[#t+1]=v end
-    if #t~=12 and #t~=#fields then return nil end
+    if #t~=12 and #t~=17 and #t~=#fields then return nil end
     local legacy=#t==12
     local n={}; for i,k in ipairs(fields) do n[k]=t[i] end
     if legacy then n.romance=0; n.affinity=0; n.interest=(tonumber(n.id) or 0)%5~=0 and 1 or 0; n.since=0; n.lastProposal=0 end
-    for _,k in ipairs({'id','age','trust','health','food','water','skill','bond','romance','affinity','interest','since','lastProposal'}) do
+    if #t<18 then n.kin=0 end
+    for _,k in ipairs({'id','age','trust','health','food','water','skill','bond','romance','affinity','interest','since','lastProposal','kin'}) do
         local v=tonumber(n[k]); if not v or v~=v or v<0 or v==math.huge or v%1~=0 then return nil end; n[k]=v
     end
     if n.trust>100 or n.health>100 or n.id<1 or n.bond>1 or n.skill<1 or n.skill>5 or not ({camp=true,away=true,dead=true})[n.status] then return nil end
-    if n.romance>3 or n.affinity>100 or n.interest>1 or ((n.romance==1 or n.romance==2) and (n.since<1 or n.age<18 or n.status=='away')) then return nil end
+    if n.kin>1 or (n.kin==1 and (n.romance==1 or n.romance==2)) or n.romance>3 or n.affinity>100 or n.interest>1 or ((n.romance==1 or n.romance==2) and (n.since<1 or n.age<18 or n.status=='away')) then return nil end
     return n
 end
 return P
