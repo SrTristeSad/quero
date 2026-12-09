@@ -44,6 +44,7 @@ function M.evaluate(person)
     end
 end
 function M.act(person, action)
+    if person.dead then return false end
     if person.age<18 and action~="wait" then return false end
     if not person.awakened and (action=="train" or action=="raid") then return false end
     local factor=person.talentFactor or 1

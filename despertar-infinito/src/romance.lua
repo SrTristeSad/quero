@@ -15,6 +15,8 @@ function M.init(p,gender,preference)
  p.preference=p.preference or preference
 end
 local function related(a,b)
+ for _,id in ipairs(a.ancestorIds or {}) do if id==b.socialId then return true end end
+ for _,id in ipairs(b.ancestorIds or {}) do if id==a.socialId then return true end end
  for _,id in ipairs(a.parentIds or {}) do
   if id==b.socialId then return true end
   for _,other in ipairs(b.parentIds or {}) do if id==other then return true end end
@@ -23,7 +25,7 @@ local function related(a,b)
  return false
 end
 function M.likes(a,b)
- return not related(a,b) and a.age>=18 and b.age>=18 and a.preference~=nil and b.gender~=nil
+ return not a.dead and not b.dead and not a.fatalCause and not b.fatalCause and not related(a,b) and a.age>=18 and b.age>=18 and a.preference~=nil and b.gender~=nil
   and (a.preference=="Todos" or a.preference==b.gender)
 end
 function M.attraction(a,b)

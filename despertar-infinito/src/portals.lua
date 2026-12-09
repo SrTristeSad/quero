@@ -2,6 +2,7 @@
 local P=require("src.progression")
 local C=require("src.combat")
 local E=require("src.equipment")
+local Life=require("src.lifecycle")
 local M={}
 local ranks={"E","D","C","B","A","S"}
 local power={14,25,42,65,95,140}
@@ -47,6 +48,7 @@ function M.find(w,id)
 end
 function M.allowed(p,d)
     if not d then return false,"Portal indisponivel." end
+    if p.dead or p.fatalCause then return false,"Personagem indisponivel." end
     if p.age and p.age<18 then return false,"Expedicoes apenas para adultos." end
     if not p.awakened then return false,"Apenas despertados podem entrar." end
     if d.cityId and p.cityId~=d.cityId then return false,"Portal em outra cidade." end
@@ -71,14 +73,19 @@ function M.start(w,p,id,allies)
     end
     return C.start(p,d,allies)
 end
-function M.finish(w,b)
+function M.finish(w,b,rng)
     if b.finalized or b.status=="active" then return false,"Combate ainda ativo ou ja encerrado." end
     local d,i=M.find(w,b.portalId)
     if not d then return false,"Portal indisponivel." end
     b.finalized=true
     local p=b.person
     C.practice(b)
-    for _,ally in ipairs(b.team) do if ally.hp==0 then ally.person.recovery=2 end end
+    rng=rng or math.random
+    local function wounded(person)
+        person.recovery=2
+        if w.mortality and rng(1,100)<=Life.combatRisk(d.tier) then person.fatalCause="Ferimentos em expedicao" end
+    end
+    for _,ally in ipairs(b.team) do if ally.hp==0 then wounded(ally.person) end end
     if b.status=="won" then
         local people={p}
         for _,ally in ipairs(b.team) do people[#people+1]=ally.person end
@@ -95,7 +102,8 @@ function M.finish(w,b)
         return true,string.format("Portal #%d concluido: sua parte +%d creditos, %d %s.",d.id,share(d.reward,1),share(d.count,1),d.loot)
     end
     if b.status=="lost" then
-        p.recovery=2
+        wounded(p)
+        if p.fatalCause then return true,"Ferimentos fatais. Portal permanece aberto." end
         return true,"Derrota. Portal aberto; 1 mes de recuperacao apos esta acao."
     end
     return true,"Expedicao abandonada. Portal continua aberto."
@@ -104,7 +112,7 @@ function M.raid(w,p,id,rng,allies)
     local b,reason=M.start(w,p,id,allies)
     if not b then return false,reason end
     C.auto(b,rng)
-    return M.finish(w,b)
+    return M.finish(w,b,rng)
 end
 function M.choose(w,p)
     local best

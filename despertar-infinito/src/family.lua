@@ -5,7 +5,7 @@ local S=require("src.social")
 local R=require("src.romance")
 local M={fee=150,adoptionFee=100,childCost=15,maxChildren=3}
 function M.new(nextId)
- return {nextId=nextId or 1,minors={},pending={}}
+ return {nextId=nextId or 1,minors={},pending={},archive={}}
 end
 function M.init(p)
  p.parentIds=p.parentIds or {}
@@ -15,7 +15,7 @@ local function byId(people,id)
  for _,p in ipairs(people) do if p.socialId==id then return p end end
 end
 function M.find(state,people,id)
- return byId(people,id) or byId(state.minors,id)
+ return byId(people,id) or byId(state.minors,id) or byId(state.archive or {},id)
 end
 local function has(list,id)
  for _,v in ipairs(list) do if v==id then return true end end
@@ -71,6 +71,8 @@ local function create(state,a,b,plan,month,rng)
  S.init(child,id,rng);M.init(child)
  R.init(child,R.genders[rng(1,#R.genders)],nil)
  child.parentIds={a.socialId,b.socialId};child.origin=plan.kind
+ child.ancestorIds={a.socialId,b.socialId}
+ for _,parent in ipairs({a,b}) do for _,id in ipairs(parent.ancestorIds or {}) do if not has(child.ancestorIds,id) then child.ancestorIds[#child.ancestorIds+1]=id end end end
  M.init(a);M.init(b)
  a.childIds[#a.childIds+1]=id;b.childIds[#b.childIds+1]=id
  a.lastChildMonth=month;b.lastChildMonth=month

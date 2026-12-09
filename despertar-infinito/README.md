@@ -103,3 +103,10 @@ Toda alteração deste projeto deve permanecer dentro de `despertar-infinito/`. 
 - Menores ficam fora da simulação adulta, crescem mensalmente, estudam dos seis aos dezessete anos e entram na população adulta aos 18. Despertar e expedições são restritos a adultos neste protótipo.
 - NPCs casados podem mudar de cidade e formar famílias autonomamente. Não criam filhos com o jogador sem sua ação. Custos mensais por dependente; painel de filhos e eventos.
 - Teste adicional: `lua tests/family.lua`. Sem guarda judicial, nomes personalizados, simulação detalhada de educação, morte, sucessão ou salvamento. Regras e valores provisórios.
+
+## Protótipo 0.12
+- Mortalidade mensal a partir de 65 anos, crescente por faixa etária; morte natural garantida aos 105. Risco fatal em derrota de combate (incluindo aliados incapacitados), variável por rank do portal.
+- Registro de falecidos, viuvez, saída da guilda, cancelamento de planos familiares pendentes. Vínculos genealógicos permanecem consultáveis.
+- Patrimônio líquido, materiais, equipamentos, imóveis e empresas passam ao filho vivo mais velho (incluindo menores), ou ao parceiro sobrevivente na ausência de filhos. Dívidas são abatidas do dinheiro disponível; duplicatas de imóveis/empresas liquidadas por metade do preço base. Não há transferência de poderes.
+- Após morrer, o jogador pode continuar como o descendente adulto vivo mais velho (Enter ou clique). Sem sucessor adulto, a partida termina. A nova geração mantém seu próprio histórico e o mundo anterior.
+- Teste adicional: `lua tests/lifecycle.lua`. Regras provisórias: herdeiro único, sem testamento, sem seleção de sucessor menor, sem aposentadoria ou salvamento. Não há simulação de morte de menores.

@@ -9,6 +9,8 @@ local City=require("src.cities")
 local S=require("src.social")
 local R=require("src.romance")
 local Family=require("src.family")
+local Life=require("src.lifecycle")
+local succession,lifeEvent,generation=nil,nil,1
 local families,familyScreen,familyIndex,familyEvent
 familyIndex=1
 local romanceScreen
@@ -35,7 +37,7 @@ local choices={
 local function tick(used)
     used=used or {}
     for _,npc in ipairs(npcs) do
-        if not used[npc] then
+        if not used[npc] and not npc.fatalCause then
             if not npc.awakened and love.math.random(1,100)<=15 then P.awaken(npc,love.math.random) end
             F.bestJob(npc)
             City.auto(cities,npc)
@@ -63,34 +65,48 @@ local function tick(used)
     end
     D.tick(world,love.math.random)
     City.tick(cities,world)
-    R.tick(npcs,world.month,love.math.random)
-    S.tick(npcs,world.month,love.math.random)
+    local livingNPCs={}
+    for _,npc in ipairs(npcs) do if not npc.fatalCause then livingNPCs[#livingNPCs+1]=npc end end
+    R.tick(livingNPCs,world.month,love.math.random)
+    S.tick(livingNPCs,world.month,love.math.random)
     -- Married NPCs may relocate to their spouse, without moving the player.
-    for _,npc in ipairs(npcs) do
+    for _,npc in ipairs(livingNPCs) do
         if R.status(npc)=="Casado" then
-            for _,partner in ipairs(npcs) do
+            for _,partner in ipairs(livingNPCs) do
                 if partner.socialId==npc.partnerId and npc.socialId>partner.socialId and npc.cityId~=partner.cityId then
                     City.travel(cities,npc,partner.cityId)
                 end
             end
         end
     end
-    Family.auto(families,npcs,world.month,love.math.random)
-    local grown,events=Family.tick(families,people(),world.month,love.math.random)
+    Family.auto(families,livingNPCs,world.month,love.math.random)
+    local living={}
+    for _,p in ipairs(people()) do if not p.fatalCause then living[#living+1]=p end end
+    local grown,events=Family.tick(families,living,world.month,love.math.random)
     if #events>0 then familyEvent=events[#events] end
-    for _,person in ipairs(people()) do
+    for _,person in ipairs(living) do
         City.settle(cities,person)
         F.settle(person,City.cost(cities,person)+Family.cost(families,person))
     end
     for _,adult in ipairs(grown) do F.init(adult);City.init(adult);npcs[#npcs+1]=adult end
     F.tick(market,love.math.random)
+    local deaths=Life.sweep(families,guilds,people(),world.month,love.math.random)
+    if #deaths>0 then lifeEvent=deaths[#deaths] end
+    for i=#npcs,1,-1 do if npcs[i].dead then table.remove(npcs,i) end end
+    socialTarget=math.max(1,math.min(socialTarget,#npcs))
+    romanceTarget=math.max(1,math.min(romanceTarget,#npcs))
+    if player.dead then
+        succession={previous=player.name,age=player.age,cause=player.deathCause,heir=nil}
+        local heir=Life.heir(player,npcs,{})
+        if heir then succession.heir=heir end
+    end
     selected=math.max(1,math.min(selected,#world.open))
 end
 local function combatAction(action)
     local ok,msg=C.step(battle,action,love.math.random)
     if not ok then battle.log=msg;return end
     if battle.status~="active" then
-        local _,result=D.finish(world,battle)
+        local _,result=D.finish(world,battle,love.math.random)
         message=result
         local used={}
         for _,ally in ipairs(battle.team) do P.act(ally.person,"wait");used[ally.person]=true end
@@ -100,6 +116,8 @@ local function combatAction(action)
     end
 end
 local function advance(action)
+    if succession then return end
+    if (action=="social" or action=="romance") and #npcs==0 then message="Nao ha outros adultos disponiveis.";return end
     if action=="family" then familyScreen=true;familyIndex=1;return
     elseif action=="romance" then romanceScreen=true;romanceTarget=1;romanceIndex=1;return
     elseif action=="social" then socialScreen=true;socialTarget=1;socialIndex=1;return
@@ -161,6 +179,7 @@ function love.load()
     R.init(npcs[3],"Feminino",R.preferences[love.math.random(1,4)])
     world=D.new(love.math.random)
     world.cityIds={1,2,3}
+    world.mortality=true
     D.spawn(world,love.math.random,1).cityId=1
     D.spawn(world,love.math.random,2)
     selected=1
@@ -280,8 +299,12 @@ local function drawGuild(g)
     local current=G.find(guilds,player.guildId)
     g.print("GUILDAS | "..(current and current.name or "Sem guilda").." | Creditos: "..player.money,20,20)
     g.print("Setas / Enter ou clique | Esc: voltar | Aliados precisam de rank e estar recuperados.",20,50)
-    for i,row in ipairs(guildActions()) do
-        local y=90+(i-1)*42
+    local rows=guildActions()
+    guildIndex=math.max(1,math.min(guildIndex,#rows))
+    local first=math.floor((guildIndex-1)/11)*11+1
+    for i=first,math.min(first+10,#rows) do
+        local row=rows[i]
+        local y=90+(i-first)*42
         g.setColor(guildIndex==i and 0.28 or 0.15,0.23,0.34);g.rectangle("fill",20,y,650,36,4,4)
         g.setColor(1,1,1);g.print(row.label,30,y+8)
     end
@@ -373,6 +396,7 @@ local function drawSocial(g)
         g.setColor(1,1,1);g.print(npc.name,x+10,69)
     end
     local p=npcs[socialTarget]
+    if not p then g.print("Nenhum adulto disponivel.",20,115);return end
     local r=S.relation(p,player)
     local t=S.relation(player,p)
     g.setColor(0.9,0.94,1)
@@ -446,6 +470,7 @@ local function drawRomance(g)
         g.setColor(1,1,1);g.print(npc.name,x+10,69)
     end
     local p=npcs[romanceTarget]
+    if not p then g.print("Nenhum adulto disponivel.",20,115);return end
     local a,b=S.relation(player,p),S.relation(p,player)
     g.setColor(0.9,0.94,1)
     g.print("Voce: "..R.status(player).." | Parceiro: "..partnerName(player),20,112)
@@ -482,7 +507,7 @@ local function drawFamily(g)
     for i,id in ipairs(player.childIds) do
         local child=Family.find(families,people(),id)
         if child then
-            g.print(child.name.." | "..child.age.." anos | "..(child.origin=="adoption" and "Adotado" or "Biologico").." | Educacao: "..child.education.." meses",20,270+(i-1)*32)
+            g.print(child.name.." | "..child.age.." anos"..(child.dead and " (falecido)" or "").." | "..(child.origin=="adoption" and "Adotado" or "Biologico").." | Educacao: "..child.education.." meses",20,270+(i-1)*32)
         end
     end
     local pending=0
@@ -492,11 +517,38 @@ local function drawFamily(g)
     g.print("Plano em andamento: "..(pending>0 and pending.." meses restantes" or "Nenhum"),20,390)
     g.print("Mundo: "..#npcs.." NPCs adultos | "..#families.minors.." menores",20,420)
     g.printf(familyEvent or "Nenhum evento familiar registrado.",20,460,g.getWidth()-40)
+    g.printf(lifeEvent or ("Falecimentos registrados: "..#families.archive),20,490,g.getWidth()-40)
     g.printf(message,20,530,g.getWidth()-40)
     g.print("Criancas estudam dos 6 aos 17 anos e entram na simulacao adulta aos 18.",20,620)
 end
+local function inherit()
+    if not succession or not succession.heir then return end
+    local heir=succession.heir
+    for i,p in ipairs(npcs) do if p==heir then table.remove(npcs,i);break end end
+    player=heir;generation=generation+1;succession=nil
+    battle=nil;shop=false;guildScreen=false;careerScreen=false;cityScreen=false;socialScreen=false;romanceScreen=false;familyScreen=false
+    teamMode=false;socialTarget=1;romanceTarget=1;guildIndex=1
+    message="Nova geracao: "..player.name..". Seus niveis e habilidades foram preservados."
+end
+local function drawSuccession(g)
+    g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
+    g.print("FIM DE UMA VIDA | Geracao "..generation,30,35)
+    g.print(succession.previous.." faleceu aos "..succession.age.." anos.",30,95)
+    g.print("Causa: "..succession.cause,30,128)
+    if succession.heir then
+        local heir=succession.heir
+        g.print("Sucessor: "..heir.name.." | "..heir.age.." anos | "..status(heir),30,200)
+        g.print("A heranca nao transfere poderes, nivel ou rank.",30,235)
+        g.setColor(0.17,0.23,0.34);g.rectangle("fill",30,300,440,45,6,6)
+        g.setColor(1,1,1);g.print("Continuar como descendente (Enter)",45,313)
+    else
+        g.print("Nao ha descendente adulto vivo para continuar.",30,200)
+        g.print("Fim desta linhagem jogavel.",30,235)
+    end
+end
 function love.draw()
     local g=love.graphics
+    if succession then drawSuccession(g);return end
     if battle then drawBattle(g);return end
     if shop then drawShop(g);return end
     if guildScreen then drawGuild(g);return end
@@ -506,7 +558,7 @@ function love.draw()
     if romanceScreen then drawRomance(g);return end
     if familyScreen then drawFamily(g);return end
     g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
-    g.print("DESPERTAR INFINITO | Prototipo 0.11",20,18)
+    g.print("DESPERTAR INFINITO | Prototipo 0.12 | Geracao "..generation,20,18)
     g.print(string.format("%s | %d anos | %s",player.name,player.age,status(player)),20,52)
     g.print(string.format("Creditos: %d | XP: %d/%d",player.money,player.xp,player.awakened and P.required(player.level) or 0),20,78)
     g.print(string.format("Forca: %d | Mana: %d | Resistencia: %d",player.strength,player.mana,player.endurance),20,104)
@@ -560,6 +612,7 @@ function love.draw()
     g.print("Equipe: "..(teamMode and "Guilda" or "Solo").." | Cada acao mensal atualiza os NPCs.",20,680)
 end
 function love.keypressed(key)
+    if succession then if key=="return" or key=="kpenter" then inherit() end;return end
     if familyScreen then
         if key=="escape" then familyScreen=false
         elseif key=="up" then familyIndex=math.max(1,familyIndex-1)
@@ -625,6 +678,7 @@ function love.keypressed(key)
 end
 function love.mousepressed(x,y,button)
     if button~=1 then return end
+    if succession then if x>=30 and x<=470 and y>=300 and y<=345 then inherit() end;return end
     if familyScreen then
         if x>=20 and x<=470 then for i=1,3 do local y0=95+(i-1)*42;if y>=y0 and y<y0+36 then familyIndex=i;familyAction(i);return end end end
         return
@@ -653,7 +707,7 @@ function love.mousepressed(x,y,button)
         return
     end
     if guildScreen then
-        if x>=20 and x<=670 then for i=1,#guildActions() do local y0=90+(i-1)*42;if y>=y0 and y<y0+36 then guildIndex=i;guildAction(i);return end end end
+        if x>=20 and x<=670 then local first=math.floor((guildIndex-1)/11)*11+1;for i=first,math.min(first+10,#guildActions()) do local y0=90+(i-first)*42;if y>=y0 and y<y0+36 then guildIndex=i;guildAction(i);return end end end
         return
     end
     if shop then
