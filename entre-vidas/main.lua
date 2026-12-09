@@ -43,20 +43,20 @@ function love.draw()
  end
  text("Geração "..s.legacy.generation.." | "..s.legacy.name.." | Idade: "..s.age.." | Semana: "..s.week.." | R$ "..s.money.." | Ações: "..s.energy,24,58,w-48)
  text("Reputação: "..s.reputation.." | "..s.orientation.." | Dívida: R$ "..s.finance.debt,24,83,w-48)
- if s.vitals.alive then button(724,158,130,s.social.event and "Convite (!)" or "Vida social",function() view=view=="social" and "people" or "social" end) end
+ if s.vitals.alive then button(768,120,116,s.social.event and "Convite (!)" or "Vida social",function() view=view=="social" and "people" or "social" end) end
  button(w-190,14,166,confirmNew and "Confirmar nova vida?" or "Nova vida",function()
   if confirmNew then s=nil;selected=1;page=1;view="people";confirmNew=false else confirmNew=true end
  end)
  if confirmNew then button(w-290,14,94,"Cancelar",function() confirmNew=false end) end
- button(24,120,130,"Economia",function() view=view=="economy" and "people" or "economy" end)
- button(164,120,130,"Próxima semana",function() local ok,msg=sim.advance(s);notice=msg or "";if ok then persist(s) end end)
- button(304,120,130,"Conhecer pessoa",function()
+ button(24,120,116,"Economia",function() view=view=="economy" and "people" or "economy" end)
+ button(148,120,116,"Avançar",function() local ok,msg=sim.advance(s);notice=msg or "";if ok then persist(s) end end)
+ button(272,120,116,"Conhecer",function()
   local ok,msg=sim.act(s,"meet");notice=msg or ""
   if ok then selected=#s.people;page=math.ceil(selected/5);view="people";persist(s) end
  end)
- button(444,120,130,view=="family" and "Pessoas" or "Família",function() view=view=="family" and "people" or "family" end)
- button(584,120,130,view=="city" and "Pessoas" or "Cidade",function() view=view=="city" and "people" or "city" end)
- button(724,120,130,view=="health" and "Pessoas" or "Saúde",function() view=view=="health" and "people" or "health" end)
+ button(396,120,116,view=="family" and "Pessoas" or "Família",function() view=view=="family" and "people" or "family" end)
+ button(520,120,116,view=="city" and "Pessoas" or "Cidade",function() view=view=="city" and "people" or "city" end)
+ button(644,120,116,view=="health" and "Pessoas" or "Saúde",function() view=view=="health" and "people" or "health" end)
  if not s.vitals.alive then
   text("Esta vida chegou ao fim aos "..s.age.." anos.",24,178,460)
   text("Patrimônio imobiliário: R$ "..sim.assets(s).." | Saldo: R$ "..s.money,24,210,460)
