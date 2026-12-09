@@ -1,4 +1,4 @@
-# Vidas Infinitas 0.2
+# Vidas Infinitas 0.3
 
 Simulador de vida com elementos de RPG, em Lua e LÖVE2D.
 
@@ -18,3 +18,9 @@ O jogador começa aos seis anos, com três ações por ano. A versão 0.2 adicio
 
 ## Testes
 Execute `lua tests.lua` e `lua test_family.lua` nesta pasta. Testados localmente com Lua 5.4; interface com sintaxe validada, sem teste gráfico em LÖVE.
+
+## Economia (0.3)
+A aba Finanças permite comprar e vender uma casa, um carro e uma empresa, contratar crédito em parcelas de R$ 5.000 (limite de contratação R$ 20.000), amortizar dívidas e solicitar aposentadoria a partir dos 65 anos com 10 anos trabalhados registrados. Juros anuais de 8%, manutenção anual e despesas por dependente menor de idade. A empresa pode lucrar ou dar prejuízo. Na sucessão, bens são liquidados e dívidas abatidas antes da divisão da herança; dívidas excedentes não passam aos herdeiros. São regras fictícias, não regras econômicas ou jurídicas reais. Valores e limites são provisórios. Partidas 0.1/0.2 recebem automaticamente a estrutura econômica; anos trabalhados anteriores não são recuperáveis. NPCs mantêm a economia da versão anterior.
+
+- economy.lua: extensão econômica independente.
+- test_economy.lua: regressões econômicas; execute `lua test_economy.lua`. A execução dos novos testes e a validação gráfica ainda estão pendentes.
