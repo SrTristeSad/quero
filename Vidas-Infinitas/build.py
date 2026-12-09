@@ -7,7 +7,7 @@ FILES = (
     "main.lua", "conf.lua", "sim.lua", "family.lua", "economy.lua",
     "career.lua", "wellness.lua", "social.lua", "events.lua", "places.lua",
     "world.lua", "assets_model.lua", "enterprise.lua", "presentation.lua",
-    "avatar.lua", "save_codec.lua", "save_store.lua", "parenting.lua",
+    "avatar.lua", "save_codec.lua", "save_store.lua", "parenting.lua", "npc_life.lua",
 )
 output = ROOT / "Vidas-Infinitas.love"
 for name in FILES:

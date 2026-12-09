@@ -1,4 +1,4 @@
-local sim=require('parenting')
+local sim=require('npc_life')
 local avatar=require('avatar')
 local store=require('save_store')
 local s,tab,selected,notice,offset='','Vida',1,'',0
@@ -97,8 +97,8 @@ local function career()
 end
 local function social()
  text('Relacionamentos',302,180,24)
- for i,label in ipairs({'Pessoas','Interações','Meu perfil'}) do
-  btn(302+(i-1)*145,215,140,34,label,function() socialPage=i end,true,socialPage==i)
+ for i,label in ipairs({'Pessoas','Interações','Meu perfil','Vida NPC'}) do
+  btn(302+(i-1)*108,215,104,34,label,function() socialPage=i end,true,socialPage==i)
  end
  if socialPage==3 then
   local p=s.socialProfile
@@ -136,6 +136,23 @@ local function social()
    local eligible=false; for _,idx in ipairs(sim.heirs(s)) do if idx==selected then eligible=true end end
    btn(525,525,207,36,'Continuar como filho(a)',function() local ok,msg=sim.succeed(s,selected); notice=msg; if ok then tab='Vida'; selected=1; offset=0; socialPage=1; save() end end,eligible,true)
   end
+ elseif socialPage==4 and n then
+  local a=sim.npcLife(s,selected)
+  avatar.draw(n,302,266,64); text(n.name,378,270,20,C.ink,354)
+  text(n.age..' anos | '..sim.cities[n.location.city].name,378,304,14,C.muted,354)
+  text(n.job..' | Nível '..a.rank..'/3',302,343,14,C.ink,430)
+  text('Objetivo: '..n.socialProfile.goal..' | Progresso '..n.socialProfile.progress..'%',302,369,12,C.muted,430)
+  text('Saldo R$ '..n.money..' | Dívida R$ '..a.debt,302,392,14,C.ink,430)
+  text('Receita anual R$ '..a.lastIncome..' | Despesas R$ '..a.lastCost,302,418,12,C.muted,430)
+  bar(302,445,430,'Felicidade',a.happiness,C.gold)
+  text('Acontecimentos pessoais',302,493,16)
+  local y=520
+  for i=1,math.min(3,#a.history) do
+   local e=a.history[i]; local _,lines=fonts[12]:getWrap(e.text,430); local h=#lines*15+7
+   if y+h>631 then break end
+   text(e.age..' anos: '..e.text,302,y,12,C.muted,430); y=y+h
+  end
+  if #a.history==0 then text('Nenhum acontecimento registrado.',302,525,12,C.muted) end
  elseif n then
   local r=sim.relationship(s,selected); local profile=n.socialProfile
   text(n.name..' · '..sim.status(s,selected),302,269,16,C.ink,430)
@@ -386,7 +403,7 @@ local function desktopDraw()
  if tab=='Vida' then home() elseif tab=='Carreira' then career() elseif tab=='Pessoas' then social() elseif tab=='Saúde' then health() elseif tab=='Finanças' then finance() elseif tab=='Moradia' then residence() elseif tab=='Legado' then legacy() else text('Começar outra vida?',302,190,24); text('A partida atual será substituída. Esta ação não pode ser desfeita.',302,240,16,C.muted,430); btn(302,310,208,42,'Confirmar',newlife,true,true); btn(520,310,212,42,'Cancelar',function() tab='Vida' end,true) end
  panel(762,92,314,565); text('Diário de vida',780,114,24); text('Os acontecimentos mais recentes',780,150,12,C.muted)
  local y=183; for i,e in ipairs(s.log) do local _,lines=fonts[14]:getWrap(e.text,278); local h=#lines*18+39; if y+h>642 then break end; text(e.age..' anos',780,y,12,C.accent); text(e.text,780,y+19,14,C.ink,278); rect(780,y+h-8,278,1,C.line); y=y+h end
- text(notice~='' and notice or 'Alpha 0.12 • teste • Salvamento automático',24,674,14,C.muted,1052)
+ text(notice~='' and notice or 'Alpha 0.13 • teste • Salvamento automático',24,674,14,C.muted,1052)
 end
 local function shifted(dx,dy,draw)
  local first=#buttons+1

@@ -71,7 +71,7 @@ function M.advance(s)
   if not n.alive then local mate=find(s,n.mate); if mate and mate.mate==n.uid then mate.mate=0; mate.married=false end; n.mate=0; n.married=false
   else
    if n.age>=7 and n.age<=22 and n.edu<16 and chance(n.personality=='Ambiciosa' and .9 or .65) then n.edu=n.edu+1 end
-   if n.age>=18 and n.age<=60 and n.job~='Sem emprego' and n.personality=='Ambiciosa' and chance(.2) then n.money=n.money+1500 end
+   if not s.npcLifeEnabled and n.age>=18 and n.age<=60 and n.job~='Sem emprego' and n.personality=='Ambiciosa' and chance(.2) then n.money=n.money+1500 end
    if n.mate==0 and n.age>=18 and n.age<=65 and chance(.12) then
     for j=i+1,count do local b=s.npcs[j]; if b.alive and b.mate==0 and b.age>=18 and math.abs(b.age-n.age)<=15 and not related(s,n,b) then
      n.mate=b.uid; b.mate=n.uid; n.married=true; b.married=true; log(s,n.name..' se casou com '..b.name..'.'); break end end

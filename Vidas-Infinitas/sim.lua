@@ -76,11 +76,11 @@ function M.advance(s)
  elseif chance(0.6) then s.money=s.money+100 end
  for i,n in ipairs(s.npcs) do if n.alive then
   n.age=n.age+1; n.bond=clamp(n.bond-math.random(0,3),0,100)
-  if n.age>=18 and n.age<65 then
+  if not s.npcLifeEnabled and n.age>=18 and n.age<65 then
    if n.job=='Sem emprego' and chance(0.45) then n.job=pick({'Atendente','Técnico','Professor','Comerciante'}); log(s,n.name..' começou a trabalhar como '..n.job..'.')
    elseif n.job~='Sem emprego' and chance(0.035) then n.job='Sem emprego'; log(s,n.name..' perdeu o emprego.') end
    if n.job~='Sem emprego' then n.money=n.money+math.random(600,5000) end
-  elseif n.age>=65 and n.job~='Aposentado(a)' then n.job='Aposentado(a)'; log(s,n.name..' se aposentou.') end
+  elseif not s.npcLifeEnabled and n.age>=65 and n.job~='Aposentado(a)' then n.job='Aposentado(a)'; log(s,n.name..' se aposentou.') end
   if n.age>60 then n.health=clamp(n.health-math.random(0,5),0,100) end
   if n.health<=0 or n.age>=105 or (n.age>75 and chance(math.min(0.8,(n.age-72)/150))) then n.alive=false; log(s,n.name..' faleceu aos '..n.age..' anos.'); if s.partner==i then s.partner=0 end; adjust(s,'happy',-12) end
  end end
