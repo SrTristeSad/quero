@@ -3,40 +3,115 @@ M.orientations={"Heterossexual","Homossexual","Bissexual","Pansexual","Indefinid
 local function clamp(x) return math.max(0,math.min(100,x)) end
 local function pick(t) return t[math.random(#t)] end
 local function log(s,msg) table.insert(s.log,1,"Semana "..s.week..": "..msg); if #s.log>60 then table.remove(s.log) end end
-local function npc(name,gender,age,relation,partner)
- return {name=name,gender=gender,age=age,relation=relation,partner=partner,orientation=pick(M.orientations),curiosity=math.random(0,100),trust=math.random(25,55),attraction=math.random(10,50),loyalty=math.random(25,95),jealousy=math.random(15,90),boundary=math.random(45,80),cooldown=0,romance=false}
+local function npc(name,gender,age,relation)
+ return {name=name,gender=gender,age=age,relation=relation,orientation=pick(M.orientations),curiosity=math.random(0,100),trust=math.random(25,55),attraction=math.random(10,50),loyalty=math.random(25,95),jealousy=math.random(15,90),boundary=math.random(45,80),openness=math.random(0,100),cooldown=0,interest=false}
 end
+local function actor(s,i) if i==0 then return s end return s.people[i] end
+local function name(s,i) return i==0 and "Você" or s.people[i].name end
+local function other(r,i) if r.a==i then return r.b elseif r.b==i then return r.a end end
+function M.link(s,a,b)
+ for _,r in ipairs(s.links) do if other(r,a)==b then return r end end
+end
+function M.connections(s,i)
+ local out={}; for _,r in ipairs(s.links) do if other(r,i)~=nil then out[#out+1]=r end end; return out
+end
+local function conflict(s,i,except)
+ for _,r in ipairs(M.connections(s,i)) do if r~=except and r.agreement=="exclusive" then return true end end
+ return false
+end
+local function add(s,a,b,kind,quality)
+ assert(a~=b and actor(s,a).age>=18 and actor(s,b).age>=18 and not M.link(s,a,b))
+ local r={a=a,b=b,kind=kind,quality=quality,agreement="exclusive",secret=conflict(s,a) or conflict(s,b)}
+ table.insert(s.links,r); return r
+end
+local function remove(s,r)
+ for i,v in ipairs(s.links) do if v==r then table.remove(s.links,i);break end end
+ if r.a==0 or r.b==0 then s.people[other(r,0)].interest=false end
+end
+local function compatible(a,b)
+ return a.orientation=="Bissexual" or a.orientation=="Pansexual" or a.orientation=="Indefinida" or (a.gender==b.gender and a.orientation=="Homossexual") or (a.gender~=b.gender and a.orientation=="Heterossexual")
+end
+local function bonus(a,b) return compatible(a,b) and 12 or (a.curiosity-70)*.35 end
 function M.new(gender,orientation)
- return {gender=gender,orientation=orientation,age=18,week=1,money=500,energy=3,reputation=70,partner=0,log={"Sua vida adulta começa."},people={
- npc("Rafael","Homem",26,"Vizinho",2),npc("Helena","Mulher",25,"Vizinha",1),npc("Lia","Mulher",22,"Amiga",0),npc("Dante","Homem",23,"Amigo",0)}}
+ local s={gender=gender,orientation=orientation,age=18,week=1,money=500,energy=3,reputation=70,log={"Sua vida adulta começa."},links={},people={
+ npc("Rafael","Homem",26,"Vizinho"),npc("Helena","Mulher",25,"Vizinha"),npc("Lia","Mulher",22,"Amiga"),npc("Dante","Homem",23,"Amigo")}}
+ add(s,1,2,"Casamento",75);return s
+end
+function M.status(s,i)
+ local out={};for _,r in ipairs(M.connections(s,i)) do if not r.secret or other(r,i)==0 or i==0 then out[#out+1]=r.kind.." com "..name(s,other(r,i))..(r.secret and " (secreto)" or "") end end
+ return #out>0 and table.concat(out,", ") or "Sem vínculo conhecido"
 end
 function M.act(s,id,i)
- if s.energy<=0 then return false,"Descanse avançando a semana." end
- if id=="work" then s.energy=s.energy-1;s.money=s.money+250;log(s,"Você recebeu R$ 250.");return true end
+ if id=="work" then if s.energy<=0 then return false,"Avance a semana." end;s.energy=s.energy-1;s.money=s.money+250;log(s,"Você recebeu R$ 250.");return true end
  local n=s.people[i]; if not n or n.age<18 or s.age<18 then return false,"Contato indisponível." end
- if id=="talk" then n.trust=clamp(n.trust+10);n.attraction=clamp(n.attraction+2);s.energy=s.energy-1;log(s,"Você conversou com "..n.name..".");return true end
- if id=="stop" then n.romance=false;if s.partner==i then s.partner=0 end;log(s,"Você encerrou o romance com "..n.name..".");return true end
+ local r=M.link(s,0,i)
+ if id=="stop" then if not r and not n.interest then return false,"Não há romance." end;if r then remove(s,r) end;n.interest=false;log(s,"Você encerrou o romance com "..n.name..".");return true end
+ if s.energy<=0 then return false,"Avance a semana." end
+ if id=="talk" then n.trust=clamp(n.trust+10);if n.cooldown==0 then n.attraction=clamp(n.attraction+2) end;if r then r.quality=clamp(r.quality+5) end;s.energy=s.energy-1;log(s,"Você conversou com "..n.name..".");return true end
+ if id=="open" then
+  if not r or r.agreement=="open" then return false,"É necessário um vínculo exclusivo." end
+  s.energy=s.energy-1
+  if n.openness>=65 and n.trust>=65 then r.agreement="open";log(s,"Vocês concordaram em abrir o relacionamento.") else log(s,n.name.." preferiu manter a exclusividade.") end
+  return true
+ end
  if id~="flirt" and id~="date" then return false,"Ação desconhecida." end
  if n.cooldown>0 then return false,"Respeite a recusa anterior." end
- if id=="date" and not n.romance then return false,"É necessário interesse romântico mútuo." end
+ if id=="date" and not n.interest and not r then return false,"É necessário interesse mútuo." end
  s.energy=s.energy-1
- local same=n.gender==s.gender
- local compatible=n.orientation=="Bissexual" or n.orientation=="Pansexual" or n.orientation=="Indefinida" or (same and n.orientation=="Homossexual") or (not same and n.orientation=="Heterossexual")
- local score=n.attraction*.55+n.trust*.45+(compatible and 12 or (n.curiosity-70)*.35)
- if n.partner~=0 then score=score-n.loyalty*.35 end
- if score<n.boundary then n.cooldown=3;log(s,n.name.." não tem interesse nesta proposta.");return true end
- n.romance=true;n.attraction=clamp(n.attraction+8);n.trust=clamp(n.trust+4)
+ local score=n.attraction*.55+n.trust*.45+bonus(n,s)
+ if conflict(s,i,r) then score=score-n.loyalty*.35 end
+ if score<n.boundary then n.cooldown=3;n.interest=false;log(s,n.name.." recusou a proposta.");return true end
+ n.interest=true;n.attraction=clamp(n.attraction+8);n.trust=clamp(n.trust+4)
  if id=="date" then
-  if s.partner~=0 and s.partner~=i then log(s,"Você iniciou outro romance mantendo o anterior.") end
-  if n.partner~=0 then s.reputation=clamp(s.reputation-5);log(s,"Um romance com uma pessoa comprometida pode ter consequências.") end
-  s.partner=i;log(s,n.name.." aceitou um encontro.")
+  if r then r.quality=clamp(r.quality+10)
+  else r=add(s,0,i,"Namoro",math.floor((n.trust+n.attraction)/2));end
+  log(s,n.name.." aceitou um encontro."..(r.secret and " O vínculo é secreto." or ""))
  else log(s,n.name.." correspondeu ao flerte.") end
  return true
+end
+local function discovery(s,r)
+ r.secret=false
+ local conflicts={}
+ for _,i in ipairs({r.a,r.b}) do
+  for _,v in ipairs(M.connections(s,i)) do
+   if v~=r and v.agreement=="exclusive" then conflicts[#conflicts+1]={link=v,victim=other(v,i)} end
+  end
+ end
+ if #conflicts==0 then return end
+ log(s,"O relacionamento entre "..name(s,r.a).." e "..name(s,r.b).." foi descoberto.")
+ if r.a==0 or r.b==0 then s.reputation=clamp(s.reputation-12) end
+ for _,c in ipairs(conflicts) do
+  local v=c.link;local victim=actor(s,c.victim);local jealousy=victim.jealousy or 65
+  v.quality=clamp(v.quality-20-math.floor(jealousy/3))
+  if c.victim~=0 then victim.trust=clamp(victim.trust-20) end
+  log(s,name(s,c.victim).." descobriu uma quebra de exclusividade.")
+  if v.quality<35 then remove(s,v);log(s,"Um relacionamento terminou após a descoberta.") end
+ end
 end
 function M.advance(s)
  s.week=s.week+1;s.energy=3
  if (s.week-1)%52==0 then s.age=s.age+1;for _,n in ipairs(s.people) do n.age=n.age+1 end end
  for _,n in ipairs(s.people) do n.cooldown=math.max(0,n.cooldown-1);n.trust=clamp(n.trust-math.random(0,2)) end
+ local snapshot={};for _,r in ipairs(s.links) do snapshot[#snapshot+1]=r end
+ for _,r in ipairs(snapshot) do
+  if M.link(s,r.a,r.b)==r then
+   if r.secret then
+    if not conflict(s,r.a,r) and not conflict(s,r.b,r) then r.secret=false
+    elseif math.random()<.20 then discovery(s,r) end
+   end
+   if M.link(s,r.a,r.b)==r then
+    r.quality=clamp(r.quality+math.random(-4,3))
+    if r.quality<20 then remove(s,r);log(s,"O vínculo entre "..name(s,r.a).." e "..name(s,r.b).." terminou.") end
+   end
+  end
+ end
+ -- NPCs podem formar vínculos entre si sem participação do jogador.
+ for a=1,#s.people-1 do for b=a+1,#s.people do
+  local x,y=s.people[a],s.people[b]
+  if not M.link(s,a,b) and not conflict(s,a) and not conflict(s,b) and compatible(x,y) and compatible(y,x) and math.random()<.035 then
+   add(s,a,b,"Namoro",math.random(45,75));log(s,x.name.." e "..y.name.." começaram a namorar.")
+  end
+ end end
  log(s,"Uma nova semana começou.")
 end
 return M
