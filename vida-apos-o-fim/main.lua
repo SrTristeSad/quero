@@ -70,7 +70,7 @@ local function menu()
             local s=sim.decode(love.filesystem.read('save.txt')); if s then state=s; screen='game'; notice='' else notice='Não foi possível ler o salvamento.' end
         end)
     end
-    text('PROTÓTIPO 0.16  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
+    text('PROTÓTIPO 0.17  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
     text(notice,36,690,16,palette.danger,648,'center')
 end
 local function game()
@@ -82,7 +82,8 @@ local function game()
     bar('Saúde',s.health,34,90,{.80,.38,.35}); bar('Saciedade',s.hunger,256,90,{.82,.66,.36}); bar('Hidratação',s.thirst,478,90,{.35,.63,.83})
     bar('Energia',s.energy,34,143,{.55,.75,.44}); bar('Moral',s.morale,256,143,{.65,.52,.76})
     text('Sobrevivência',478,143,14,palette.muted); text('Nível '..s.skill..' / 10',478,165,16,palette.accent)
-    if s.infected==1 then text('INFECTADO',478,185,12,palette.danger) end
+    if s.infected==1 then text('INFECTADO',478,185,12,palette.danger)
+    else text(string.format('Corpo: %.1f °C',s.climate.body/10),478,185,12,palette.muted) end
     local resources={{'Alimento',s.food},{'Água',s.water},{'Remédio',s.medicine},{'Materiais',s.materials}}
     for i,v in ipairs(resources) do local x=22+(i-1)*171; rect(palette.panel,x,221,163,58,6); text(v[1],x+10,229,12,palette.muted); text(tostring(v[2]),x+10,245,22,palette.text) end
     text('Vagas: '..sim.family.occupied(s)..' / '..sim.people.capacity(s),22,292,14,palette.muted)
@@ -136,7 +137,8 @@ local function game()
     end
     button(22,850,160,39,'Menu',nil,function() save(); screen='menu'; notice='' end)
     button(192,850,240,39,'Histórico de escolhas',nil,function() screen='storylog'; storyPage=1; notice='' end)
-    button(444,850,254,39,'Equipamentos',nil,function() screen='gear'; notice='' end)
+    button(444,850,125,39,'Equipamentos',nil,function() screen='gear'; notice='' end)
+    button(579,850,119,39,'Saúde',nil,function() screen='health'; notice='' end)
 end
 local function peopleScreen()
     local s=state
@@ -562,6 +564,35 @@ local function inheritScreen()
     end)
     button(36,400,648,60,'Cancelar',nil,function() screen='family'; notice='' end)
 end
+local function healthScreen()
+    local s=state; local C=sim.climate; local q=s.climate
+    local w=C.weather(s.day,s.hour)
+    text('SAÚDE E CLIMA',22,22,30,palette.accent)
+    rect(palette.panel,22,80,676,160,8)
+    text(w.season..' • '..w.label,36,96,22,palette.accent)
+    text('Temperatura externa: '..w.temperature..' °C',36,132,18,palette.text)
+    text(string.format('Temperatura corporal: %.1f °C • %s',q.body/10,C.status(q)),36,165,18,palette.text,648)
+    text('Proteção térmica: +'..C.insulation(s)..' • Umidade da roupa: '..q.wet..'%',36,200,14,palette.muted,648)
+    rect(palette.panel,22,265,676,150,8)
+    text('Higiene: '..q.hygiene..'%',36,282,18,palette.accent)
+    rect(palette.border,36,316,648,12,4); rect(palette.accent,36,316,648*q.hygiene/100,12,4)
+    text(q.illness>0 and ('Mal-estar: '..q.illness..' horas de recuperação em boas condições') or 'Sem mal-estar ativo.',36,350,16,palette.text,648)
+    if s.infected==1 then text('Infecção dos infectados: ativa.',36,380,14,palette.danger) end
+    local function act(id)
+        local ok,msg=sim.healthAction(s,id); notice=msg or (ok and 'Ação concluída.' or '')
+        if ok then save() end
+        if s.dead==1 then screen='game' end
+    end
+    button(22,440,676,58,'Cuidar da higiene','1 água • 1 hora',function() act('wash') end)
+    button(22,510,676,58,'Tratar mal-estar','1 medicamento • reduz 24 horas de recuperação',function() act('treat') end)
+    button(22,580,676,58,'Descansar no abrigo','8 horas • recuperação de energia e temperatura',function()
+        local ok,msg=sim.act(s,'sleep'); notice=msg or ''; if ok then save() end
+        if s.dead==1 then screen='game' end
+    end)
+    text('A chuva molha as roupas; frio e calor excessivos podem causar danos. A rotina automática cuida da higiene quando há água. O clima é fictício e sazonal.',22,672,16,palette.muted,676)
+    text(notice,22,775,14,palette.danger,676)
+    button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
+end
 local function gearScreen()
     local s=state; local G=sim.gear; local q=s.gear
     text('EQUIPAMENTOS',22,22,30,palette.accent)
@@ -619,7 +650,7 @@ function love.draw()
     local sw,sh=g.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2
     g.clear(palette.bg); buttons={}; g.push(); g.translate(ox,oy); g.scale(scale)
     if type(state)=='table' and sim.story.pending(state) and screen~='menu' and screen~='create' and screen~='storylog' then screen='game' end
-    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() elseif screen=='settlement' then settlementScreen() elseif screen=='territory' then territoryScreen() elseif screen=='politics' then politicsScreen() elseif screen=='resign' then resignScreen() elseif screen=='animals' then animalsScreen() elseif screen=='storylog' then storylogScreen() elseif screen=='gear' then gearScreen() else game() end
+    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() elseif screen=='settlement' then settlementScreen() elseif screen=='territory' then territoryScreen() elseif screen=='politics' then politicsScreen() elseif screen=='resign' then resignScreen() elseif screen=='animals' then animalsScreen() elseif screen=='storylog' then storylogScreen() elseif screen=='gear' then gearScreen() elseif screen=='health' then healthScreen() else game() end
     g.pop()
 end
 function love.mousepressed(x,y,b)
@@ -631,7 +662,7 @@ function love.keypressed(k)
     if screen=='create' and k=='backspace' then
         local b=utf8.offset(draft.name,-1); if b then draft.name=draft.name:sub(1,b-1) end
     elseif k=='escape' then
-        if screen=='storylog' or screen=='gear' then screen='game'; notice=''
+        if screen=='storylog' or screen=='gear' or screen=='health' then screen='game'; notice=''
         elseif screen=='animals' then screen='farm'; notice=''
         elseif screen=='resign' then screen='politics'; notice=''
         elseif screen=='politics' then screen='settlement'; notice=''
