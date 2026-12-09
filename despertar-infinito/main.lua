@@ -6,6 +6,9 @@ local E=require("src.equipment")
 local G=require("src.guilds")
 local F=require("src.economy")
 local City=require("src.cities")
+local S=require("src.social")
+local socialScreen
+local socialTarget,socialIndex=1,1
 local cities,cityScreen
 local cityIndex=1
 local market,careerScreen
@@ -54,6 +57,7 @@ local function tick(used)
     end
     D.tick(world,love.math.random)
     City.tick(cities,world)
+    S.tick(npcs,world.month,love.math.random)
     for _,person in ipairs(people()) do
         City.settle(cities,person)
         F.settle(person,City.cost(cities,person))
@@ -75,7 +79,8 @@ local function combatAction(action)
     end
 end
 local function advance(action)
-    if action=="city" then cityScreen=true;cityIndex=1;return
+    if action=="social" then socialScreen=true;socialTarget=1;socialIndex=1;return
+    elseif action=="city" then cityScreen=true;cityIndex=1;return
     elseif action=="career" then careerScreen=true;careerIndex=1;return
     elseif action=="guild" then guildScreen=true;guildIndex=1;return
     elseif action=="shop" then shop=true;shopIndex=1;message="Escolha um item ou material.";return
@@ -125,7 +130,7 @@ function love.load()
     guilds=G.new()
     market=F.new()
     cities=City.new()
-    for _,person in ipairs(people()) do F.init(person);City.init(person) end
+    for i,person in ipairs(people()) do F.init(person);City.init(person);S.init(person,i,love.math.random) end
     npcs[2].cityId=2;npcs[3].cityId=3
     world=D.new(love.math.random)
     world.cityIds={1,2,3}
@@ -322,6 +327,55 @@ local function drawCity(g)
     g.printf(message,20,570,g.getWidth()-40)
     g.print("Setas / Enter ou clique | Esc: voltar",20,630)
 end
+local function socialAction(index)
+    local target=npcs[socialTarget]
+    local action=S.actions[index]
+    if not target or not action then return end
+    local ok,msg=S.interact(player,target,action.id,world.month+1,love.math.random)
+    if ok then P.act(player,"wait");tick() end
+    message=msg
+end
+local function drawSocial(g)
+    g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
+    g.print("VIDA SOCIAL | Esc: voltar | Setas esquerda/direita: pessoa",20,20)
+    for i,npc in ipairs(npcs) do
+        local x=20+(i-1)*205
+        g.setColor(socialTarget==i and 0.28 or 0.15,0.23,0.34);g.rectangle("fill",x,60,190,36,4,4)
+        g.setColor(1,1,1);g.print(npc.name,x+10,69)
+    end
+    local p=npcs[socialTarget]
+    local r=S.relation(p,player)
+    local t=S.relation(player,p)
+    g.setColor(0.9,0.94,1)
+    g.print(p.name.." | "..status(p).." | "..City.find(cities,p.cityId).name,20,115)
+    g.print("Interesses: "..table.concat(p.interests,", "),20,142)
+    g.print("Sociabilidade: "..p.personality.sociability.." | Empatia: "..p.personality.empathy.." | Ambicao: "..p.personality.ambition,20,170)
+    g.print("Visao de voce: "..S.label(r).." | Afinidade "..r.affinity.." | Confianca "..r.trust.." | Rivalidade "..r.rivalry,20,198)
+    g.print("Sua visao: "..S.label(t).." | Afinidade "..t.affinity.." | Interesses comuns: "..S.common(player,p),20,225)
+    for i,action in ipairs(S.actions) do
+        local y=265+(i-1)*41
+        g.setColor(socialIndex==i and 0.28 or 0.15,0.23,0.34);g.rectangle("fill",20,y,470,35,4,4)
+        g.setColor(1,1,1);g.print(action.name,30,y+8)
+    end
+    g.setColor(0.65,0.78,1);g.print("Relacoes do NPC",510,265)
+    local n=0
+    for _,other in ipairs(npcs) do
+        if other~=p then
+            n=n+1;local link=S.relation(p,other)
+            g.print(other.name..": "..S.label(link).." ("..link.affinity..")",510,265+n*25)
+        end
+    end
+    g.print("Memorias sobre voce",510,355)
+    for j=0,math.min(4,#r.memories-1) do
+        local mem=r.memories[#r.memories-j]
+        local label=mem.kind
+        for _,a in ipairs(S.actions) do if a.id==mem.kind then label=a.name end end
+        g.printf("Mes "..mem.month.." | "..label.." ("..mem.affinity..")",510,382+j*35,g.getWidth()-530)
+    end
+    g.setColor(0.9,0.94,1);g.printf(message,20,565,g.getWidth()-40)
+    g.print("Cada interacao valida consome um mes. Interesses do jogador: "..table.concat(player.interests,", "),20,625)
+    g.print("Cima/baixo e Enter ou clique para interagir.",20,655)
+end
 function love.draw()
     local g=love.graphics
     if battle then drawBattle(g);return end
@@ -329,8 +383,9 @@ function love.draw()
     if guildScreen then drawGuild(g);return end
     if careerScreen then drawCareer(g);return end
     if cityScreen then drawCity(g);return end
+    if socialScreen then drawSocial(g);return end
     g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
-    g.print("DESPERTAR INFINITO | Prototipo 0.8",20,18)
+    g.print("DESPERTAR INFINITO | Prototipo 0.9",20,18)
     g.print(string.format("%s | %d anos | %s",player.name,player.age,status(player)),20,52)
     g.print(string.format("Creditos: %d | XP: %d/%d",player.money,player.xp,player.awakened and P.required(player.level) or 0),20,78)
     g.print(string.format("Forca: %d | Mana: %d | Resistencia: %d",player.strength,player.mana,player.endurance),20,104)
@@ -351,6 +406,8 @@ function love.draw()
     g.setColor(0.17,0.23,0.34);g.rectangle("fill",330,365,270,36,5,5)
     g.setColor(1,1,1);g.print("F2. Cidades e patrimonio",340,375)
     g.print(City.find(cities,player.cityId).name,330,420)
+    g.setColor(0.17,0.23,0.34);g.rectangle("fill",330,450,270,36,5,5)
+    g.setColor(1,1,1);g.print("F3. Vida social",340,460)
     g.setColor(0.65,0.78,1)
     g.print("Portais ativos | setas esquerda/direita",625,190)
     local d=world.open[selected]
@@ -377,6 +434,15 @@ function love.draw()
     g.print("Equipe: "..(teamMode and "Guilda" or "Solo").." | Cada acao mensal atualiza os NPCs.",20,680)
 end
 function love.keypressed(key)
+    if socialScreen then
+        if key=="escape" then socialScreen=false
+        elseif key=="left" then socialTarget=math.max(1,socialTarget-1)
+        elseif key=="right" then socialTarget=math.min(#npcs,socialTarget+1)
+        elseif key=="up" then socialIndex=math.max(1,socialIndex-1)
+        elseif key=="down" then socialIndex=math.min(#S.actions,socialIndex+1)
+        elseif key=="return" or key=="kpenter" then socialAction(socialIndex) end
+        return
+    end
     if cityScreen then
         if key=="escape" then cityScreen=false
         elseif key=="up" then cityIndex=math.max(1,cityIndex-1)
@@ -407,6 +473,7 @@ function love.keypressed(key)
     end
     if battle then local i=tonumber(key);if i and battleChoices[i] then combatAction(battleChoices[i][2]) end;return end
     if key=="f2" then advance("city");return end
+    if key=="f3" then advance("social");return end
     if key=="left" then selected=math.max(1,selected-1);return end
     if key=="right" then selected=math.max(1,math.min(#world.open,selected+1));return end
     local i=key=="0" and 10 or tonumber(key)
@@ -414,6 +481,11 @@ function love.keypressed(key)
 end
 function love.mousepressed(x,y,button)
     if button~=1 then return end
+    if socialScreen then
+        if y>=60 and y<96 then for i=1,#npcs do local left=20+(i-1)*205;if x>=left and x<left+190 then socialTarget=i;return end end end
+        if x>=20 and x<=490 then for i=1,#S.actions do local top=265+(i-1)*41;if y>=top and y<top+35 then socialIndex=i;socialAction(i);return end end end
+        return
+    end
     if cityScreen then
         if x>=20 and x<=love.graphics.getWidth()-20 then
             for i=1,#cityRows() do local top=86+(i-1)*43;if y>=top and y<top+37 then cityIndex=i;cityAction(i);return end end
@@ -446,6 +518,7 @@ function love.mousepressed(x,y,button)
         return
     end
     if x>=330 and x<=600 and y>=365 and y<401 then advance("city");return end
+    if x>=330 and x<=600 and y>=450 and y<486 then advance("social");return end
     if x>=625 and y>=190 and y<248 and #world.open>0 then
         selected=selected%#world.open+1;return
     end

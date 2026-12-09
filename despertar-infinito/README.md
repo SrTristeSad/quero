@@ -80,3 +80,11 @@ Toda alteração deste projeto deve permanecer dentro de `despertar-infinito/`. 
 - Rupturas danificam infraestrutura e reduzem salários e receitas; reconstrução gradual, despesas locais aumentam com danos.
 - NPCs podem investir em moradias e negócios, respeitando saldo, dívida e experiência.
 - Teste adicional: `lua tests/cities.lua`. Valores provisórios; mercado de materiais ainda global, sem empregados contratáveis ou mapa navegável.
+
+## Protótipo 0.9
+- Vida social (F3 ou botão): personalidade (sociabilidade, empatia, ambição), dois interesses individuais e identificador social estável.
+- Relações direcionais com afinidade, confiança e rivalidade; memória das últimas 24 interações por pessoa.
+- Conversas remotas, interesses compartilhados, ajuda presencial, presentes, desafios amistosos e críticas; restrições de localização, saldo e recuperação.
+- NPCs socializam entre si a cada mês conforme personalidade e interesses, sem depender do jogador. O painel permite inspecionar essas relações.
+- Cada interação do jogador consome um mês; os valores, limiares e interesses são provisórios.
+- Teste: `lua tests/social.lua`. Ainda sem namoro, casamento, família, morte e salvamento.
