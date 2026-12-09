@@ -61,7 +61,7 @@ local function menu()
             local s=sim.decode(love.filesystem.read('save.txt')); if s then state=s; screen='game'; notice='' else notice='Não foi possível ler o salvamento.' end
         end)
     end
-    text('PROTÓTIPO 0.3  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
+    text('PROTÓTIPO 0.4  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
     text(notice,36,690,16,palette.danger,648,'center')
 end
 local function game()
@@ -127,12 +127,24 @@ local function peopleScreen()
         rect(palette.panel,22,511,676,278,8)
         text(n.name..' • '..n.job,36,524,22,palette.accent)
         text('Personalidade: '..n.trait..'  /  Saúde: '..n.health..'%  /  Habilidade: '..n.skill,36,558,14,palette.text,648)
-        text('Relação: '..(n.bond==1 and 'Amizade' or 'Conhecido'),36,582,16,palette.muted)
+        text('Relação: '..sim.people.relation(n)..'  •  Afinidade: '..n.affinity..'%  •  '..(n.interest==1 and 'Aberto a romance' or 'Só amizade'),36,582,14,palette.muted,648)
         if n.status=='camp' and s.dead==0 and s.pending==0 then
             local function interact(a) local ok,msg=sim.interact(s,n.id,a); notice=msg or ''; if ok then save() end end
             button(36,620,314,55,'Conversar','2 horas',function() interact('talk') end)
             button(368,620,316,55,'Cuidar','1 medicamento',function() interact('help') end)
-            button(36,685,648,55,'Construir amizade','Requer 65% de confiança',function() interact('friend') end)
+            if n.bond~=1 then
+                button(36,680,648,52,'Construir amizade','Requer 65% de confiança',function() interact('friend') end)
+            else
+                button(36,680,314,52,'Tempo juntos','Aumenta afinidade',function() interact('affection') end)
+                if n.romance==1 then
+                    button(368,680,316,52,'Pedir casamento','7 dias de namoro / afinidade 80',function() interact('marry') end)
+                elseif n.romance~=2 then
+                    button(368,680,316,52,'Pedir namoro','Confiança 75 / afinidade 50',function() interact('date') end)
+                end
+                if n.romance==1 or n.romance==2 then
+                    button(36,738,648,48,'Encerrar relacionamento',nil,function() screen='breakup'; notice='' end)
+                end
+            end
         end
     else text('Explore para encontrar outros sobreviventes.',22,540,16,palette.muted,676,'center') end
     text(notice,22,803,14,palette.danger,676)
@@ -183,10 +195,19 @@ end
 function love.textinput(t)
     if screen=='create' and #draft.name+#t<=48 and not t:find('[%c|]') then draft.name=draft.name..t end
 end
+local function breakupScreen()
+    local n=sim.people.get(state,selected)
+    text('ENCERRAR RELACIONAMENTO?',22,100,30,palette.danger,676,'center')
+    text('Você deseja terminar seu relacionamento com '..n.name..'? A confiança e a afinidade serão afetadas.',36,180,18,palette.text,648,'center')
+    button(36,300,648,60,'Confirmar separação',nil,function()
+        local ok,msg=sim.interact(state,n.id,'breakup'); notice=msg or ''; if ok then save() end; screen='people'
+    end)
+    button(36,380,648,60,'Cancelar',nil,function() screen='people'; notice='' end)
+end
 function love.draw()
     local sw,sh=g.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2
     g.clear(palette.bg); buttons={}; g.push(); g.translate(ox,oy); g.scale(scale)
-    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() else game() end
+    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() else game() end
     g.pop()
 end
 function love.mousepressed(x,y,b)
@@ -198,7 +219,8 @@ function love.keypressed(k)
     if screen=='create' and k=='backspace' then
         local b=utf8.offset(draft.name,-1); if b then draft.name=draft.name:sub(1,b-1) end
     elseif k=='escape' then
-        if screen=='people' or screen=='profile' then screen='game'; notice=''
+        if screen=='breakup' then screen='people'; notice=''
+        elseif screen=='people' or screen=='profile' then screen='game'; notice=''
         elseif screen=='create' then screen='menu'; notice=''
         elseif screen=='game' then save(); screen='menu'; notice='' end
     end
