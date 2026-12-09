@@ -329,6 +329,28 @@ local clean=quietNew(1); clean.food=50; clean.water=50; clean.climate.hygiene=45
 local washed=assert(sim.fastForward(clean,1)); assert(washed.washes==1 and clean.climate.hygiene>=90)
 assert(not CL.decode('999|100|0|0'))
 assert(old.climate.body==370)
+-- Tecnologia: requisitos, pesquisa, energia, combustível e persistência.
+local workshop=quietNew(1); local T=sim.tech; local q=workshop.tech
+workshop.materials=100; workshop.shelter=5
+assert(not sim.techAction(workshop,'research'))
+assert(sim.techAction(workshop,'build') and q.level==1)
+assert(not sim.techAction(workshop,'build'))
+while q.research<3 do assert(T.action(workshop,'research',silent)) end
+assert(T.action(workshop,'build',silent) and q.level==2)
+q.fuel=2; T.daily(workshop,silent)
+assert(q.energy==4 and q.fuel==1)
+while q.research<4 do assert(T.action(workshop,'research',silent)) end
+assert(T.action(workshop,'build',silent) and q.level==3)
+local beforeWater=workshop.water
+T.daily(workshop,silent)
+assert(q.fuel==0 and q.energy==6 and workshop.water==beforeWater+3)
+workshop.gear.condition[4]=20
+assert(T.action(workshop,'coat',silent) and workshop.gear.condition[4]==80)
+assert(T.action(workshop,'vest',silent) and q.energy==4 and q.crafted==2)
+assert(sim.decode(sim.encode(workshop)).tech.level==3)
+q.energy=0; T.daily(workshop,silent); assert(q.outages==1)
+assert(not T.decode('6|0|0|0|1|0|0|0',workshop))
+assert(old.tech.level==0)
 for seed=1,100 do
     math.randomseed(seed); local x=sim.new(seed%3+1)
     for i=1,100 do
