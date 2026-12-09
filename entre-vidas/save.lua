@@ -2,6 +2,7 @@
 local S={}
 local city=require("city")
 local life=require("npc_life")
+local health=require("health")
 local MAX=1024*1024
 local function encode(v,depth)
  assert(depth<20,"depth")
@@ -90,6 +91,21 @@ function S.unpack(raw)
  for _,person in ipairs(state.people) do
   local f=person.life
   if type(f)~="table" or not integer(f.job,0,5) or not integer(f.xp,0,1e11) or not integer(f.money,0,1e11) or not integer(f.debt,0,1e11) or not integer(f.home,1,#city.homes) or type(f.owned)~="boolean" or not integer(f.routine,1,#city.places) or not integer(f.encounters,0,1e11) then return nil end
+ end
+ health.ensure(state)
+ local function validVitals(a)
+  local h=a.vitals
+  if type(h)~="table" or type(h.alive)~="boolean" or not integer(h.deathWeek,0,state.week) or not integer(h.illness,0,2) then return false end
+  for _,k in ipairs({"health","fitness","mood","intellect","charisma"}) do if not integer(h[k],0,100) then return false end end
+  if h.alive then return h.deathWeek==0 and h.health>0 end
+  return h.deathWeek>0 and h.health==0
+ end
+ if not validVitals(state) or (not state.vitals.alive and state.energy~=0) then return nil end
+ for _,person in ipairs(state.people) do if not validVitals(person) then return nil end end
+ for _,r in ipairs(state.links) do
+  local a=r.a==0 and state or state.people[r.a]
+  local b=r.b==0 and state or state.people[r.b]
+  if not a.vitals.alive or not b.vitals.alive then return nil end
  end
  return state,v.seq
 end
