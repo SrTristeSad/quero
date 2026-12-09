@@ -1,4 +1,4 @@
-# Vidas Infinitas 0.4
+# Vidas Infinitas 0.5
 
 Simulador de vida com elementos de RPG, em Lua e LÖVE2D.
 
@@ -30,3 +30,9 @@ A aba Carreira contém três painéis: Educação, Habilidades e Empregos. Escol
 - career.lua: extensão de carreira.
 - test_career.lua: regressões. Execute `lua test_career.lua` além dos testes anteriores.
 - A execução dos novos testes e a validação gráfica permanecem pendentes.
+
+## Rotina e saúde (0.5)
+A aba Saúde agora tem Cuidados, Rotina e Hábitos. Quatro rotinas persistentes (alimentação, sono, higiene e lazer) afetam indicadores anuais; alterar uma rotina consome uma ação, não exige simular cada dia. Necessidades regulares são a opção inicial. Rotinas aprimoradas podem gerar despesas adicionais na idade adulta; saldo insuficiente vira dívida. Descanso, lazer e trabalho interagem com energia e estresse. Infecções, lesões e condições crônicas têm estados e tratamentos; hábitos de tabaco e álcool são restritos a personagens adultos e podem ser abandonados por ações de apoio. Os efeitos influenciam saúde, felicidade e desempenho profissional. Na sucessão, os novos indicadores são inicializados para o herdeiro. Valores, doenças e probabilidades são simplificações de jogo e não representam orientação médica. Não há simulação de necessidades individuais dos NPCs nesta versão.
+- wellness.lua: extensão de rotina e saúde.
+- test_wellness.lua: regressões; execute `lua test_wellness.lua` e as suítes anteriores.
+- Testes de execução e validação gráfica ainda pendentes.

@@ -1,7 +1,8 @@
-local sim=require('career')
+local sim=require('wellness')
 local s,tab,selected,notice,offset='','Vida',1,'',0
 local buttons,fonts={},{}
 local careerPage,jobPage=1,1
+local healthPage=1
 local W,H=1100,720
 local scale,ox,oy=1,0,0
 local C={bg={.94,.95,.97},white={1,1,1},ink={.12,.17,.23},muted={.38,.44,.51},line={.86,.89,.92},accent={.13,.38,.72},pale={.89,.93,.99},green={.13,.57,.39},red={.78,.25,.29},gold={.84,.57,.18}}
@@ -111,9 +112,49 @@ local function finance()
  text('Resultado empresa: R$ '..e.lastBusiness..' | juros: R$ '..e.lastInterest,302,610,12,C.muted,430)
 end
 local function health()
- text('Saúde e bem-estar',302,180,24); text('Cuide de você ao longo dos anos.',302,216,14,C.muted)
- bar(302,260,430,'Saúde',s.health,C.green); bar(302,322,430,'Felicidade',s.happy,C.gold); bar(302,384,430,'Força',s.strength,C.red)
- action(302,449,430,'Consulta médica — R$ 150','doctor'); action(302,496,430,'Praticar exercícios','exercise'); action(302,543,430,'Descansar','rest')
+ local w=s.wellness
+ text('Saúde e bem-estar',302,180,24)
+ for i,label in ipairs({'Cuidados','Rotina','Hábitos'}) do
+  btn(302+(i-1)*145,218,140,34,label,function() healthPage=i end,true,healthPage==i)
+ end
+ if healthPage==1 then
+  bar(302,270,430,'Saúde',s.health,C.green)
+  bar(302,315,430,'Energia',w.energy,C.accent)
+  bar(302,360,430,'Estresse (menor é melhor)',w.stress,C.red)
+  action(302,407,208,'Consulta — R$ 150','doctor')
+  action(520,407,212,'Descansar','rest')
+  local y=459
+  for _,key in ipairs({'cold','injury','chronic'}) do
+   local d=sim.conditions[key]; local c=w.conditions[key]
+   text(d.label,302,y,14)
+   text(not c and 'Ausente' or c.controlled and 'Controlada' or 'Ativa',302,y+19,12,C.muted)
+   action(554,y,178,'Tratar — R$ '..d.cost,'treat',key)
+   y=y+52
+  end
+ elseif healthPage==2 then
+  local scores={nutrition=w.food,sleep=w.energy,hygiene=w.clean,leisure=w.mood}
+  for i,r in ipairs(sim.routines) do
+   local y=270+(i-1)*75
+   text(r.label..' | '..scores[r.key]..'/100',302,y,14)
+   for level,label in ipairs(r.options) do
+    local arg={key=r.key,level=level}
+    local ok=sim.available(s,'routine',arg)
+    btn(302+(level-1)*145,y+25,140,34,label,function() act('routine',arg) end,ok,w[r.key]==level)
+   end
+  end
+  text('Custo adicional anual: R$ '..sim.annualCost(s),302,579,14,C.muted,430)
+  text('Rotinas persistem; trocar uma consome uma ação.',302,605,12,C.muted,430)
+ else
+  text('Hábitos e bem-estar',302,270,20)
+  bar(302,309,430,'Dependência de tabaco',w.smoking,C.red)
+  bar(302,359,430,'Dependência de álcool',w.drinking,C.red)
+  action(302,411,208,'Buscar apoio: tabaco','support','smoking')
+  action(520,411,212,'Buscar apoio: álcool','support','drinking')
+  action(302,457,430,'Reservar tempo para lazer','relax')
+  action(302,503,208,'Adotar hábito de fumar','habit','smoking')
+  action(520,503,212,'Adotar hábito de beber','habit','drinking')
+  text('Hábitos prejudiciais disponíveis apenas para adultos. Eles aumentam o desgaste anual; buscar apoio reduz a dependência.',302,555,14,C.muted,430)
+ end
 end
 function love.draw()
  local sw,sh=love.graphics.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2; love.graphics.clear(C.bg); love.graphics.push(); love.graphics.translate(ox,oy); love.graphics.scale(scale); buttons={}
@@ -131,7 +172,7 @@ function love.draw()
  if tab=='Vida' then home() elseif tab=='Carreira' then career() elseif tab=='Pessoas' then social() elseif tab=='Saúde' then health() elseif tab=='Finanças' then finance() else text('Começar outra vida?',302,190,24); text('A partida atual será substituída. Esta ação não pode ser desfeita.',302,240,16,C.muted,430); btn(302,310,208,42,'Confirmar',newlife,true,true); btn(520,310,212,42,'Cancelar',function() tab='Vida' end,true) end
  panel(762,92,314,565); text('Diário de vida',780,114,24); text('Os acontecimentos mais recentes',780,150,12,C.muted)
  local y=183; for i,e in ipairs(s.log) do local _,lines=fonts[14]:getWrap(e.text,278); local h=#lines*18+39; if y+h>642 then break end; text(e.age..' anos',780,y,12,C.accent); text(e.text,780,y+19,14,C.ink,278); rect(780,y+h-8,278,1,C.line); y=y+h end
- text(notice~='' and notice or 'Protótipo 0.4 • Salvamento automático',24,674,14,C.muted,1052)
+ text(notice~='' and notice or 'Protótipo 0.5 • Salvamento automático',24,674,14,C.muted,1052)
  love.graphics.pop()
 end
 function love.mousepressed(x,y,b) if b~=1 then return end; x,y=(x-ox)/scale,(y-oy)/scale; for i=#buttons,1,-1 do local r=buttons[i]; if x>=r.x and x<=r.x+r.w and y>=r.y and y<=r.y+r.h then r.fn(); return end end end
