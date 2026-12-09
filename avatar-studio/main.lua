@@ -2,6 +2,8 @@ local C=require("src.catalog")
 local Avatar=require("src.avatar")
 local Rig=require("src.rig")
 local Pose=require("src.pose")
+local Timeline=require("src.timeline")
+local joint=1
 local avatar,rig
 local rigMode=false
 local focus=1
@@ -45,7 +47,7 @@ function love.draw()
     local w,h=love.graphics.getDimensions()
     buttons={}
     love.graphics.setColor(0.12,0.17,0.25)
-    love.graphics.print("AVATAR STUDIO  |  ALPHA 0.3",24,20)
+    love.graphics.print("AVATAR STUDIO  |  ALPHA 0.4",24,20)
     love.graphics.print(status,24,h-28)
     local panelW=310;local right=w-panelW-20
     love.graphics.setColor(0.88,0.90,0.94)
@@ -62,13 +64,44 @@ function love.draw()
     end
     button(20,485,180,38,rigMode and "Modo: animacao" or "Modo: avatar",function() rigMode=not rigMode;status=rigMode and "Rig masculino de teste; roupas nao integradas." or "Modo avatar estatico." end,rigMode)
     if rigMode then
-        button(20,530,180,38,Pose.names[rig.mode],function() rig:step() end)
+        button(20,530,180,38,rig.custom and "Pose manual" or Pose.names[rig.mode],function() if rig.custom then rig:setCustom(false) else rig:step() end end)
         button(20,575,86,38,rig.playing and "Pausar" or "Tocar",function() rig.playing=not rig.playing end)
         button(114,575,86,38,"Ossos",function() rig.debug=not rig.debug end,rig.debug)
-        button(20,620,180,32,"Reiniciar pose",function() rig.time=0 end)
+        button(20,620,180,32,rig.custom and "Voltar a pecas" or "Editor de poses",function() rig:setCustom(not rig.custom) end,rig.custom)
     end
     for i,k in ipairs(C.order) do
         button(20,65+(i-1)*45,180,38,C.labels[k],function() focus=i end,focus==i)
+    end
+    if rigMode and rig.custom then
+        local tl=rig.timeline
+        love.graphics.setColor(.15,.20,.30)
+        love.graphics.print("Linha do tempo | 30 FPS | 2 s",right,70)
+        local tx,ty,tw=right+10,112,288
+        love.graphics.setColor(.80,.83,.88);love.graphics.rectangle("fill",tx,ty,tw,28,4,4)
+        for f in pairs(tl.keys) do
+            love.graphics.setColor(.18,.40,.66);love.graphics.rectangle("fill",tx+tw*f/Timeline.last-2,ty,4,28)
+        end
+        love.graphics.setColor(.9,.35,.22);love.graphics.rectangle("fill",tx+tw*tl.frame/Timeline.last-2,ty-4,4,36)
+        buttons[#buttons+1]={x=tx,y=ty-5,w=tw,h=38,fn=function(x) rig:seek((x-tx)/tw*Timeline.last) end}
+        love.graphics.setColor(.15,.20,.30);love.graphics.print(string.format("Quadro %02d / %02d",tl.frame,Timeline.last),right,155)
+        button(right,182,150,32,"-1 quadro",function() rig:seek(tl.frame-1) end)
+        button(right+158,182,150,32,"+1 quadro",function() rig:seek(tl.frame+1) end)
+        button(right,222,150,32,"Criar chave",function() rig:seek(tl.frame);tl:add() end)
+        button(right+158,222,150,32,"Excluir chave",function() rig:seek(tl.frame);if not tl:remove() then status="Quadro zero protegido." end end)
+        for i,label in ipairs(Timeline.labels) do
+            local yy=266+(i-1)*27
+            button(right,yy,192,24,label,function() joint=i end,joint==i)
+            love.graphics.setColor(.15,.20,.30)
+            love.graphics.printf(string.format("%.0f graus",math.deg(tl:sample(tl.frame)[i])),right+194,yy+5,114,"right")
+        end
+        button(right,489,150,34,"-5 graus",function() rig:seek(tl.frame);tl:change(joint,-math.rad(5)) end)
+        button(right+158,489,150,34,"+5 graus",function() rig:seek(tl.frame);tl:change(joint,math.rad(5)) end)
+        button(right,531,150,32,"Salvar animacao",function() local ok,err=love.filesystem.write("animation.avt",tl:encode());setStatus(ok,ok and "Animacao salva." or err) end)
+        button(right+158,531,150,32,"Carregar animacao",function() local data=love.filesystem.read("animation.avt");local t,err=Timeline.decode(data);if t then rig.timeline=t;rig:seek(0) end;setStatus(t~=nil,t and "Animacao carregada." or err) end)
+        button(right,571,150,32,rig.blink and "Piscar: sim" or "Piscar: nao",function() rig.blink=not rig.blink end,rig.blink)
+        button(right+158,571,150,32,rig.talk and "Fala: sim" or "Fala: nao",function() rig.talk=not rig.talk end,rig.talk)
+        button(right,610,308,38,"Exportar quadro PNG",export)
+        return
     end
     local k=C.order[focus];local p=avatar:part(k);local a=avatar:offset(k)
     love.graphics.setColor(0.15,0.20,0.30)
@@ -98,9 +131,16 @@ function love.draw()
 end
 function love.mousepressed(x,y,b)
     if b~=1 then return end
-    for _,v in ipairs(buttons) do if x>=v.x and x<=v.x+v.w and y>=v.y and y<=v.y+v.h then v.fn();return end end
+    for _,v in ipairs(buttons) do if x>=v.x and x<=v.x+v.w and y>=v.y and y<=v.y+v.h then v.fn(x,y);return end end
 end
 function love.keypressed(key)
+    if rigMode and rig.custom then
+        if key=="space" then rig.playing=not rig.playing
+        elseif key=="left" then rig:seek(rig.timeline.frame-1)
+        elseif key=="right" then rig:seek(rig.timeline.frame+1)
+        elseif key=="up" or key=="down" then rig:seek(rig.timeline.frame);rig.timeline:change(joint,math.rad(key=="up" and 5 or -5)) end
+        return
+    end
     local k=C.order[focus];local a=avatar:offset(k)
     if key=="left" then a.x=a.x-2 elseif key=="right" then a.x=a.x+2
     elseif key=="up" then a.y=a.y-2 elseif key=="down" then a.y=a.y+2

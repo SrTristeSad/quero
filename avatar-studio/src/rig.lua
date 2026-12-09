@@ -1,16 +1,33 @@
 local D=require("src.rig_data")
 local Pose=require("src.pose")
 local Tint=require("src.tint")
+local Timeline=require("src.timeline")
 local R={}
 R.__index=R
-function R.new(avatar) return setmetatable({avatar=avatar,mode=1,time=0,playing=true,debug=false},R) end
-function R:update(dt) if self.playing then self.time=(self.time+math.min(dt,.1))%3600 end end
+function R.new(avatar) return setmetatable({avatar=avatar,mode=1,time=0,playing=true,debug=false,custom=false,timeline=Timeline.new(),cursor=0,blink=false,talk=false},R) end
+function R:update(dt)
+ if not self.playing then return end
+ self.time=(self.time+math.min(dt,.1))%3600
+ if self.custom then
+  self.cursor=(self.cursor+dt*Timeline.fps)%(Timeline.last+1)
+  self.timeline:seek(self.cursor)
+ end
+end
+function R:seek(frame)
+ self.timeline:seek(frame);self.cursor=self.timeline.frame;self.playing=false
+end
+function R:setCustom(value)
+ self.custom=value
+ self.playing=false
+ self.time=0
+ self:seek(self.timeline.frame)
+end
 function R:step() self.mode=self.mode%#Pose.names+1;self.time=0 end
 local function angle(x,y) return math.atan2 and math.atan2(y,x) or math.atan(y,x) end
 function R:draw(cx,foot,height)
  local a=self.avatar
  if not a:sprite(D.torso) then return false end
- local p=Pose.solve(self.mode,self.time)
+ local p=Pose.solve(self.custom and 1 or self.mode,self.time,self.custom and self.timeline:sample(self.playing and math.min(self.cursor,Timeline.last) or self.timeline.frame) or nil)
  local function render(id,root,tip,scale,rotation,category)
   local d=D[id];local s=a:sprite(d)
   if not s then return end
@@ -26,11 +43,11 @@ function R:draw(cx,foot,height)
   love.graphics.setColor(1,1,1,1)
   love.graphics.draw(s.image,s.quad,root.x,root.y,rot,scale,scale,ox,oy)
  end
- local function feature(k,x,y,width,originY)
+ local function feature(k,x,y,width,originY,vertical)
   local s=a:sprite(a:part(k));if not s then return end
   local o=a:offset(k);local scale=width/s.w*o.scale
   Tint.apply(a.shader,k,a.colors);love.graphics.setColor(1,1,1,1)
-  love.graphics.draw(s.image,s.quad,x+o.x,y+o.y,0,scale,scale,s.w/2,s.h*(originY or .5))
+  love.graphics.draw(s.image,s.quad,x+o.x,y+o.y,0,scale,scale*(vertical or 1),s.w/2,s.h*(originY or .5))
  end
  love.graphics.push("all")
  local scale=height/620
@@ -50,9 +67,11 @@ function R:draw(cx,foot,height)
  render("head",p.head,nil,.36,0)
  -- The head includes a neck; the separate neck is catalogued but not stacked.
  local hx,hy=p.head.x,p.head.y
- feature("eyes",hx+8,hy-74,52)
+ local blinkPhase=self.time%4.2
+ local eyeScale=self.blink and blinkPhase<.18 and (.12+.88*math.abs(blinkPhase-.09)/.09) or 1
+ feature("eyes",hx+8,hy-74,52,.5,eyeScale)
  feature("nose",hx+19,hy-59,15)
- feature("mouth",hx+14,hy-42,31)
+ feature("mouth",hx+14,hy-42,31,.5,self.talk and (.65+.65*math.abs(math.sin(self.time*13))) or 1)
  feature("hair",hx,hy-106,105,.28)
  render("upperNear",p.nearS,p.nearE)
  render("lowerNear",p.nearE,p.nearW)

@@ -1,0 +1,20 @@
+local T=require("src.timeline")
+local P=require("src.pose")
+local t=T.new()
+t:seek(30);t:change(1,1)
+assert(math.abs(t:sample(15)[1]-.35)<1e-8)
+assert(math.abs(t:sample(60)[1]-.85)<1e-8)
+local restored=assert(T.decode(t:encode()))
+assert(math.abs(restored:sample(15)[1]-.35)<1e-6)
+assert(not T.decode("AVATAR_TIMELINE 1 30 60\n0 1 2"))
+assert(not T.decode("AVATAR_TIMELINE 1 30 60\n0 0 0 0 0 0 0 0 9"))
+local function dist(a,b) return math.sqrt((a.x-b.x)^2+(a.y-b.y)^2) end
+for f=0,60 do
+ local p=P.solve(1,0,restored:sample(f))
+ assert(math.abs(dist(p.farS,p.farE)-75)<1e-8)
+ assert(math.abs(dist(p.nearK,p.nearF)-91)<1e-8)
+end
+restored:seek(30);assert(restored:remove())
+assert(math.abs(restored:sample(60)[1]+.15)<1e-6)
+restored:seek(0);assert(not restored:remove())
+print("timeline tests passed")
