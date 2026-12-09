@@ -1,4 +1,6 @@
 local sim=require('sim')
+local utf8=require('utf8')
+local draft,originIndex
 local g=love.graphics
 local W,H=720,900
 local state,screen,notice='','menu',''
@@ -24,7 +26,11 @@ end
 local function save()
     if type(state)=='table' then return love.filesystem.write('save.txt',sim.encode(state)) end
 end
-local function start(i) state=sim.new(i); screen='game'; notice=''; save() end
+local function start(i)
+    local nextState=sim.new(i,draft)
+    if not nextState then notice='Nome ou atributos inválidos.'; return end
+    state=nextState; selected=1; page=1; screen='game'; notice=''; save()
+end
 local function action(id,choice)
     local ok,msg
     if choice then ok,msg=sim.choose(state,id) else ok,msg=sim.act(state,id) end
@@ -48,21 +54,21 @@ local function menu()
     local subs={'Mais materiais e experiência técnica','Mais medicamentos para os primeiros dias','Mais alimentos e água para começar'}
     for i,o in ipairs(sim.origins) do
         local index=i
-        button(120,330+(i-1)*78,480,64,o.name,subs[i],function() start(index) end)
+        button(120,330+(i-1)*78,480,64,o.name,subs[i],function() originIndex=index; draft=sim.character.draft(sim.origins[index].name); draft.name=''; screen='create'; notice='' end)
     end
     if love.filesystem.getInfo('save.txt') then
         button(120,584,480,62,'Continuar partida','Carregar o último salvamento',function()
             local s=sim.decode(love.filesystem.read('save.txt')); if s then state=s; screen='game'; notice='' else notice='Não foi possível ler o salvamento.' end
         end)
     end
-    text('PROTÓTIPO 0.2  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
+    text('PROTÓTIPO 0.3  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
     text(notice,36,690,16,palette.danger,648,'center')
 end
 local function game()
     local s=state
     text('VIDA APÓS O FIM',22,14,22,palette.accent)
     text(string.format('DIA %d  /  %02d:00',s.day,s.hour),380,18,18,palette.text,318,'right')
-    text(s.origin..'  •  '..s.age..' anos  •  Abrigo nível '..s.shelter,22,46,14,palette.muted)
+    text(s.character.name..'  •  '..s.age..' anos  •  Nível '..s.character.level..'  •  '..s.origin,22,46,14,palette.muted,676)
     rect(palette.panel,22,77,676,132,8)
     bar('Saúde',s.health,34,90,{.80,.38,.35}); bar('Saciedade',s.hunger,256,90,{.82,.66,.36}); bar('Hidratação',s.thirst,478,90,{.35,.63,.83})
     bar('Energia',s.energy,34,143,{.55,.75,.44}); bar('Moral',s.morale,256,143,{.65,.52,.76})
@@ -71,6 +77,7 @@ local function game()
     local resources={{'Alimento',s.food},{'Água',s.water},{'Remédio',s.medicine},{'Materiais',s.materials}}
     for i,v in ipairs(resources) do local x=22+(i-1)*171; rect(palette.panel,x,221,163,58,6); text(v[1],x+10,229,12,palette.muted); text(tostring(v[2]),x+10,245,22,palette.text) end
     text('Moradores: '..sim.people.count(s)..' / '..sim.people.capacity(s),22,292,14,palette.muted)
+    button(280,284,140,35,'Personagem',nil,function() screen='profile'; notice='' end)
     button(430,284,268,35,'Sobreviventes ('..#s.people..')',nil,function() screen='people'; page=1; notice='' end)
     if s.dead==1 then
         rect(palette.panel,22,326,676,300,8); text('FIM DA SUA HISTÓRIA',38,363,30,palette.danger,644,'center')
@@ -131,10 +138,55 @@ local function peopleScreen()
     text(notice,22,803,14,palette.danger,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
 end
+local function createScreen()
+    text('CRIAÇÃO DE PERSONAGEM',22,20,30,palette.accent)
+    text('Profissão: '..sim.origins[originIndex].name,22,65,18,palette.muted)
+    text('Nome (digite abaixo)',22,106,14,palette.muted)
+    rect(palette.panel,22,130,676,55,7)
+    text(draft.name..'_',36,146,22,palette.text,648)
+    button(22,200,328,48,'Idade: '..draft.age..' anos',nil,function() draft.age=draft.age>=65 and 18 or draft.age+1 end)
+    button(370,200,328,48,sim.character.identities[draft.identity],nil,function() draft.identity=draft.identity%#sim.character.identities+1 end)
+    button(22,254,160,35,'- idade',nil,function() draft.age=math.max(18,draft.age-1) end)
+    text('Pontos disponíveis: '..draft.points,22,308,18,palette.accent)
+    for i,a in ipairs(sim.character.attributes) do
+        local y=345+(i-1)*76; local id=a.id
+        local bonus=sim.character.roles[sim.origins[originIndex].name][id] or 0
+        text(a.label..'  '..draft.attrs[id]..' (+'..bonus..' profissão)',22,y,18,palette.text)
+        text(a.description,22,y+25,14,palette.muted,490)
+        button(510,y,80,46,'-',nil,function() sim.character.allocate(draft,id,-1) end)
+        button(608,y,90,46,'+',nil,function() sim.character.allocate(draft,id,1) end)
+    end
+    text(notice,22,745,14,palette.danger,676)
+    button(22,785,190,60,'Voltar',nil,function() screen='menu'; notice='' end)
+    button(230,785,468,60,'Começar a sobreviver','Pontos não gastos serão descartados',function() start(originIndex) end)
+end
+local function profileScreen()
+    local s=state; local q=s.character
+    text('FICHA DO PERSONAGEM',22,20,30,palette.accent)
+    text(q.name,22,72,30,palette.text,676)
+    text(s.age..' anos • '..sim.character.identities[q.identity]..' • '..s.origin,22,118,16,palette.muted,676)
+    text('Nível '..q.level..'   •   XP '..q.xp..' / '..q.level*40,22,170,22,palette.accent)
+    rect(palette.panel,22,210,676,12,4); rect(palette.accent,22,210,676*q.xp/(q.level*40),12,4)
+    text('Pontos de atributo: '..q.points,22,250,18,palette.text)
+    for i,a in ipairs(sim.character.attributes) do
+        local y=295+(i-1)*85; local id=a.id
+        rect(palette.panel,22,y,676,73,7)
+        text(a.label..'  '..q.attrs[id]..' / 10',36,y+10,18,palette.text)
+        text(a.description,36,y+37,14,palette.muted,530)
+        if q.points>0 and q.attrs[id]<10 and s.dead==0 and s.pending==0 then
+            button(595,y+12,90,46,'+',nil,function() local ok,msg=sim.upgrade(s,id); notice=msg or ''; if ok then save() end end)
+        end
+    end
+    text(notice,22,765,14,palette.danger,676)
+    button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
+end
+function love.textinput(t)
+    if screen=='create' and #draft.name+#t<=48 and not t:find('[%c|]') then draft.name=draft.name..t end
+end
 function love.draw()
     local sw,sh=g.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2
     g.clear(palette.bg); buttons={}; g.push(); g.translate(ox,oy); g.scale(scale)
-    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() else game() end
+    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() else game() end
     g.pop()
 end
 function love.mousepressed(x,y,b)
@@ -142,4 +194,12 @@ function love.mousepressed(x,y,b)
     x=(x-ox)/scale; y=(y-oy)/scale
     for _,v in ipairs(buttons) do if x>=v.x and x<=v.x+v.w and y>=v.y and y<=v.y+v.h then v.fn(); return end end
 end
-function love.keypressed(k) if k=='escape' then if screen=='people' then screen='game'; notice='' elseif screen=='game' then save(); screen='menu'; notice='' end end end
+function love.keypressed(k)
+    if screen=='create' and k=='backspace' then
+        local b=utf8.offset(draft.name,-1); if b then draft.name=draft.name:sub(1,b-1) end
+    elseif k=='escape' then
+        if screen=='people' or screen=='profile' then screen='game'; notice=''
+        elseif screen=='create' then screen='menu'; notice=''
+        elseif screen=='game' then save(); screen='menu'; notice='' end
+    end
+end
