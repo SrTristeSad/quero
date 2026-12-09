@@ -65,3 +65,10 @@ Toda alteração deste projeto deve permanecer dentro de `despertar-infinito/`. 
 - Créditos, materiais e XP base são divididos entre participantes; talentos continuam modificando XP individual. A soma dos créditos e materiais é preservada.
 - NPCs podem ingressar em guildas iniciais e participar de equipes próprias. Cada personagem realiza no máximo uma atividade mensal.
 - Teste: `lua tests/guilds.lua`. Nomes, limite e valores provisórios; ainda sem administração financeira de guilda, contratos ou salvamento.
+
+## Protótipo 0.7
+- Vida profissional (tecla 0): seis profissões, requisitos de experiência e especialização, salários, mudança de emprego; trabalho e despesas mensais compartilhados pelos NPCs.
+- Despesas de 45 créditos por mês; falta de dinheiro gera dívida sem juros, amortizada automaticamente quando há saldo.
+- Mercado com estoque, compra e venda de materiais, preços ajustados pela oferta e demanda simulada, margem de compra e transações dos NPCs.
+- O calendário e as despesas avançam uma vez por ação mensal; compras e mudança de emprego não consomem tempo.
+- Teste adicional: `lua tests/economy.lua`. Valores provisórios. Empresas próprias, propriedades, contratos e salvamento ainda não implementados.

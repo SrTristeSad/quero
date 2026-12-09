@@ -4,6 +4,9 @@ local D=require("src.portals")
 local C=require("src.combat")
 local E=require("src.equipment")
 local G=require("src.guilds")
+local F=require("src.economy")
+local market,careerScreen
+local careerIndex=1
 local player,npcs,message,world,selected,battle,shop,guilds,guildScreen
 local guildIndex=1
 local teamMode=false
@@ -15,14 +18,16 @@ local battleChoices={{"Atacar","attack"},{"Usar habilidade","skill"},{"Defender 
 local choices={
     {"Tentar despertar","awaken"},{"Treinar","train"},{"Trabalhar","work"},
     {"Entrar no portal","raid"},{"Reavaliar rank","evaluate"},
-    {"Aprender habilidade","learn"},{"Avancar um mes","wait"},{"Loja e oficina","shop"},{"Guildas e equipes","guild"}
+    {"Aprender habilidade","learn"},{"Avancar um mes","wait"},{"Loja e oficina","shop"},{"Guildas e equipes","guild"},{"Vida profissional","career"}
 }
 local function tick(used)
     used=used or {}
     for _,npc in ipairs(npcs) do
         if not used[npc] then
             if not npc.awakened and love.math.random(1,100)<=15 then P.awaken(npc,love.math.random) end
+            F.bestJob(npc)
             if npc.awakened then E.auto(npc) end
+            F.tradeNPC(market,npc)
             if npc.awakened and npc.rank and not npc.guildId and love.math.random(1,100)<=25 then
                 G.join(guilds,npc,love.math.random(1,2),people())
             end
@@ -36,12 +41,15 @@ local function tick(used)
                 P.act(npc,"wait")
             else
                 local acts=npc.awakened and {"train","work"} or {"work","wait"}
-                P.act(npc,acts[love.math.random(1,#acts)])
+                local action=acts[love.math.random(1,#acts)]
+                if action=="work" then F.work(npc) else P.act(npc,action) end
             end
             used[npc]=true
         end
         if npc.awakened and npc.months%6==0 then P.evaluate(npc) end
     end
+    for _,person in ipairs(people()) do F.settle(person) end
+    F.tick(market,love.math.random)
     D.tick(world,love.math.random)
     selected=math.max(1,math.min(selected,#world.open))
 end
@@ -59,7 +67,8 @@ local function combatAction(action)
     end
 end
 local function advance(action)
-    if action=="guild" then guildScreen=true;guildIndex=1;return
+    if action=="career" then careerScreen=true;careerIndex=1;return
+    elseif action=="guild" then guildScreen=true;guildIndex=1;return
     elseif action=="shop" then shop=true;shopIndex=1;message="Escolha um item ou material.";return
     elseif action=="evaluate" then
         local rank=P.evaluate(player)
@@ -89,6 +98,9 @@ local function advance(action)
         player.money=player.money-100
         P.act(player,"wait")
         message="Aprendeu: "..name
+    elseif action=="work" then
+        local ok,msg=F.work(player);message=msg
+        if not ok then return end
     else
         if not P.act(player,action) then message="Atividade indisponivel antes do despertar.";return end
         message="Um mes passou. O mundo tambem evoluiu."
@@ -102,6 +114,8 @@ function love.load()
     npcs={P.new("Lia",{civilian=true}),P.new("Caio",{civilian=true}),P.new("Nina",{civilian=true})}
     P.awaken(npcs[2],love.math.random)
     guilds=G.new()
+    market=F.new()
+    for _,person in ipairs(people()) do F.init(person) end
     world=D.new(love.math.random)
     D.spawn(world,love.math.random,1)
     D.spawn(world,love.math.random,2)
@@ -149,14 +163,18 @@ local function shopAction()
         else ok,msg=E.buy(player,item.id) end
     else
         local material=E.materials[shopIndex-#E.catalog]
-        if material then ok,msg=E.sell(player,material.name,1) end
+        if material then ok,msg=F.sell(market,player,material.name,1)
+        else
+            material=E.materials[shopIndex-#E.catalog-#E.materials]
+            if material then ok,msg=F.buy(market,player,material.name,1) end
+        end
     end
     message=msg or "Acao indisponivel."
 end
 local function drawShop(g)
     g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
     g.print("LOJA E OFICINA | Creditos: "..player.money,20,20)
-    g.print("Setas: selecionar | Enter: comprar, fabricar, equipar ou vender | Esc: voltar",20,50)
+    g.print("Setas / Enter ou clique | Esc: voltar",20,50)
     for i,item in ipairs(E.catalog) do
         local owned=player.gear and player.gear[item.id]
         local equipped=(player.equipment or {})[item.slot]==item.id
@@ -165,7 +183,7 @@ local function drawShop(g)
         table.sort(parts)
         local cost=item.price and (item.price.." cr") or (item.fee.." cr + "..table.concat(parts,", "))
         local state=equipped and "Equipado" or (owned and "Equipar" or cost)
-        local y=90+(i-1)*43
+        local y=80+(i-1)*43
         g.setColor(shopIndex==i and 0.28 or 0.15,0.23,0.34)
         g.rectangle("fill",20,y,g.getWidth()-40,38,4,4)
         g.setColor(1,1,1)
@@ -173,12 +191,18 @@ local function drawShop(g)
         g.print(string.format("ATQ +%d  DEF +%d  HP +%d  MP +%d",item.attack or 0,item.defense or 0,item.hp or 0,item.mana or 0),30,y+20)
     end
     for i,mat in ipairs(E.materials) do
-        local n=#E.catalog+i
-        local y=365+(i-1)*39
-        g.setColor(shopIndex==n and 0.28 or 0.15,0.23,0.34)
-        g.rectangle("fill",20,y,g.getWidth()-40,34,4,4)
+        local y=350+(i-1)*39
+        local sell=#E.catalog+i
+        local buy=sell+#E.materials
+        local w=(g.getWidth()-60)/2
+        g.setColor(shopIndex==sell and 0.28 or 0.15,0.23,0.34)
+        g.rectangle("fill",20,y,w,34,4,4)
         g.setColor(1,1,1)
-        g.print(mat.name.." | Estoque: "..((player.inventory or {})[mat.name] or 0).." | Vender 1: "..mat.price.." cr",30,y+8)
+        g.print(mat.name.." | Vender "..F.quote(market,mat.name,false).." cr | Seu: "..((player.inventory or {})[mat.name] or 0),30,y+8)
+        g.setColor(shopIndex==buy and 0.28 or 0.15,0.23,0.34)
+        g.rectangle("fill",40+w,y,w,34,4,4)
+        g.setColor(1,1,1)
+        g.print(mat.name.." | Comprar "..F.quote(market,mat.name,true).." cr | Loja: "..market.goods[mat.name].stock,50+w,y+8)
     end
     local b=E.bonuses(player)
     g.setColor(0.9,0.94,1)
@@ -223,13 +247,34 @@ local function drawGuild(g)
     end
     g.setColor(0.9,0.94,1);g.printf(message,20,620,g.getWidth()-40)
 end
+local function careerAction(i)
+    local j=F.jobs[i]
+    if j then local _,msg=F.apply(player,j.id);message=msg end
+end
+local function drawCareer(g)
+    g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
+    g.print("VIDA PROFISSIONAL | Esc: voltar",20,20)
+    g.print("Emprego: "..F.job(player.job).name.." | Experiencia profissional: "..player.careerXP,20,55)
+    g.print("Creditos: "..player.money.." | Divida: "..player.debt.." | Despesa mensal: "..F.livingCost,20,82)
+    for i,j in ipairs(F.jobs) do
+        local y=130+(i-1)*54
+        g.setColor(careerIndex==i and 0.28 or 0.15,0.23,0.34);g.rectangle("fill",20,y,g.getWidth()-40,46,5,5)
+        g.setColor(1,1,1);g.print(j.name.." | Salario: "..j.salary.." | "..(F.eligible(player,j) and "Disponivel" or "Bloqueado"),30,y+5)
+        g.print("Experiencia: "..j.experience..(j.class and (" | Classe: "..j.class) or (j.awakened and " | Despertado" or "")),30,y+23)
+    end
+    g.setColor(0.9,0.94,1);g.printf(message,20,500,g.getWidth()-40)
+    g.print("Enter ou clique para trocar de emprego. Trabalhar consome um mes.",20,550)
+    g.setColor(0.17,0.23,0.34);g.rectangle("fill",20,600,160,38,5,5)
+    g.setColor(1,1,1);g.print("Voltar",30,610)
+end
 function love.draw()
     local g=love.graphics
     if battle then drawBattle(g);return end
     if shop then drawShop(g);return end
     if guildScreen then drawGuild(g);return end
+    if careerScreen then drawCareer(g);return end
     g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
-    g.print("DESPERTAR INFINITO | Prototipo 0.6",20,18)
+    g.print("DESPERTAR INFINITO | Prototipo 0.7",20,18)
     g.print(string.format("%s | %d anos | %s",player.name,player.age,status(player)),20,52)
     g.print(string.format("Creditos: %d | XP: %d/%d",player.money,player.xp,player.awakened and P.required(player.level) or 0),20,78)
     g.print(string.format("Forca: %d | Mana: %d | Resistencia: %d",player.strength,player.mana,player.endurance),20,104)
@@ -238,9 +283,9 @@ function love.draw()
     g.print(skill and string.format("Habilidade ativa: %s (Nv. %d)",player.activeAbility,skill.level) or "Habilidade ativa: nenhuma",20,156)
     local w=280
     for i,c in ipairs(choices) do
-        local y=190+(i-1)*37
-        g.setColor(0.17,0.23,0.34);g.rectangle("fill",20,y,w,34,5,5)
-        g.setColor(1,1,1);g.print(i..". "..c[1],30,y+7)
+        local y=190+(i-1)*34
+        g.setColor(0.17,0.23,0.34);g.rectangle("fill",20,y,w,30,5,5)
+        g.setColor(1,1,1);g.print((i==10 and "0" or tostring(i))..". "..c[1],30,y+7)
     end
     g.setColor(0.65,0.78,1);g.print("Outros habitantes:",330,190)
     for i,npc in ipairs(npcs) do
@@ -263,7 +308,7 @@ function love.draw()
     else g.print("Nenhum portal aberto.",625,220) end
     g.setColor(0.9,0.94,1)
     g.print(string.format("Mes %d | Fechados: %d | Rupturas: %d",world.month,world.cleared,world.ruptures),20,536)
-    g.print("Recuperacao: "..(player.recovery or 0).." meses",20,562)
+    g.print("Recuperacao: "..(player.recovery or 0).." meses | Emprego: "..F.job(player.job).name.." | Divida: "..player.debt,20,562)
     local items={}
     for name,count in pairs(player.inventory or {}) do items[#items+1]=name..": "..count end
     table.sort(items)
@@ -272,6 +317,13 @@ function love.draw()
     g.print("Equipe: "..(teamMode and "Guilda" or "Solo").." | Cada acao mensal atualiza os NPCs.",20,680)
 end
 function love.keypressed(key)
+    if careerScreen then
+        if key=="escape" then careerScreen=false
+        elseif key=="up" then careerIndex=math.max(1,careerIndex-1)
+        elseif key=="down" then careerIndex=math.min(#F.jobs,careerIndex+1)
+        elseif key=="return" or key=="kpenter" then careerAction(careerIndex) end
+        return
+    end
     if guildScreen then
         if key=="escape" then guildScreen=false
         elseif key=="up" then guildIndex=math.max(1,guildIndex-1)
@@ -282,18 +334,25 @@ function love.keypressed(key)
     if shop then
         if key=="escape" then shop=false
         elseif key=="up" then shopIndex=math.max(1,shopIndex-1)
-        elseif key=="down" then shopIndex=math.min(#E.catalog+#E.materials,shopIndex+1)
+        elseif key=="down" then shopIndex=math.min(#E.catalog+2*#E.materials,shopIndex+1)
         elseif key=="return" or key=="kpenter" then shopAction() end
         return
     end
     if battle then local i=tonumber(key);if i and battleChoices[i] then combatAction(battleChoices[i][2]) end;return end
     if key=="left" then selected=math.max(1,selected-1);return end
     if key=="right" then selected=math.max(1,math.min(#world.open,selected+1));return end
-    local i=tonumber(key)
+    local i=key=="0" and 10 or tonumber(key)
     if i and choices[i] then advance(choices[i][2]) end
 end
 function love.mousepressed(x,y,button)
     if button~=1 then return end
+    if careerScreen then
+        if x>=20 and x<=love.graphics.getWidth()-20 then
+            if x<=180 and y>=600 and y<638 then careerScreen=false;return end
+            for i=1,#F.jobs do local top=130+(i-1)*54;if y>=top and y<top+46 then careerIndex=i;careerAction(i);return end end
+        end
+        return
+    end
     if guildScreen then
         if x>=20 and x<=670 then for i=1,#guildActions() do local y0=90+(i-1)*42;if y>=y0 and y<y0+36 then guildIndex=i;guildAction(i);return end end end
         return
@@ -301,8 +360,8 @@ function love.mousepressed(x,y,button)
     if shop then
         if x>=20 and x<=love.graphics.getWidth()-20 then
             if y>=620 and y<655 and x<=180 then shop=false;return end
-            for i=1,#E.catalog do local top=90+(i-1)*43;if y>=top and y<top+38 then shopIndex=i;shopAction();return end end
-            for i=1,#E.materials do local top=365+(i-1)*39;if y>=top and y<top+34 then shopIndex=#E.catalog+i;shopAction();return end end
+            for i=1,#E.catalog do local top=80+(i-1)*43;if y>=top and y<top+38 then shopIndex=i;shopAction();return end end
+            for i=1,#E.materials do local top=350+(i-1)*39;if y>=top and y<top+34 then shopIndex=#E.catalog+i+(x>love.graphics.getWidth()/2 and #E.materials or 0);shopAction();return end end
         end
         return
     end
@@ -317,7 +376,7 @@ function love.mousepressed(x,y,button)
     end
     if x<20 or x>300 then return end
     for i,c in ipairs(choices) do
-        local top=190+(i-1)*37
-        if y>=top and y<top+34 then advance(c[2]);return end
+        local top=190+(i-1)*34
+        if y>=top and y<top+30 then advance(c[2]);return end
     end
 end
