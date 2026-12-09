@@ -1,4 +1,4 @@
-local sim=require('circles')
+local sim=require('ambitions')
 local avatar=require('avatar')
 local store=require('save_store')
 local s,tab,selected,notice,offset='','Vida',1,'',0
@@ -18,6 +18,7 @@ local W,H=1100,720
 local mobile=false
 local mobileScreen='Conteúdo'
 local legacyPage,childPage,historyPage=1,1,1
+local ambitionChoice=1
 local careChoice,adoptChoice=1,1
 local scale,ox,oy=1,0,0
 local hoverDx,hoverDy=0,0
@@ -391,8 +392,8 @@ local function health()
 end
 local function legacy()
  text('Legado e identidade',302,180,24)
- for i,label in ipairs({'Aparência','Família','Conquistas','Histórico','Criação'}) do
-  btn(302+(i-1)*86,216,83,36,label,function() legacyPage=i end,true,legacyPage==i)
+ for i,label in ipairs({'Visual','Família','Prêmios','História','Criação','Metas'}) do
+  btn(302+(i-1)*72,216,69,36,label,function() legacyPage=i end,true,legacyPage==i)
  end
  if legacyPage==1 then
   avatar.draw(s,302,280,140)
@@ -427,6 +428,23 @@ local function legacy()
    text((unlocked and 'OK  ' or '—  ')..a.name,311,y+3,14,unlocked and C.green or C.muted,412)
    text(unlocked and ('Geração '..unlocked.generation..' · '..unlocked.age..' anos') or a.description,311,y+21,12,C.muted,412)
   end
+ elseif legacyPage==6 then
+  local a=s.ambition; local d=sim.ambitionStatus(s,ambitionChoice)
+  local total=a.points; for _,v in ipairs(a.archive) do total=total+v.points end
+  text('Pontos de vida: '..a.points..' | Legado: '..total,302,270,14)
+  btn(302,305,42,32,'<',function() ambitionChoice=(ambitionChoice-2)%#sim.ambitions+1 end,true)
+  text(d.name,350,312,16,C.ink,334,'center')
+  btn(690,305,42,32,'>',function() ambitionChoice=ambitionChoice%#sim.ambitions+1 end,true)
+  action(302,350,208,a.active==ambitionChoice and 'Ambição ativa' or 'Escolher ambição','ambition_select',ambitionChoice)
+  action(520,350,212,'Modo livre','ambition_select',0)
+  for i,v in ipairs(d.stages) do
+   local y=400+(i-1)*52
+   text((v.done and 'OK | ' or '')..v.label,302,y,14,v.done and C.green or C.ink,430)
+   text(math.min(v.best,v.target)..' / '..v.target..' | +'..(i*100)..' pontos',302,y+18,12,C.muted,430)
+   rect(302,y+36,430,6,C.line,3); rect(302,y+36,430*math.min(1,v.best/v.target),6,C.accent,3)
+  end
+  text(a.active==0 and 'Sem objetivo ativo.' or 'Ambição atual: '..sim.ambitions[a.active].name,302,576,14,C.muted,430)
+  text('As metas são opcionais e não consomem ações.',302,601,12,C.muted,430)
  elseif legacyPage==5 then
   local _,children=sim.family(s)
   text('Criação dos filhos',302,270,16)
@@ -493,7 +511,7 @@ local function desktopDraw()
  if tab=='Vida' then home() elseif tab=='Carreira' then career() elseif tab=='Pessoas' then social() elseif tab=='Saúde' then health() elseif tab=='Finanças' then finance() elseif tab=='Moradia' then residence() elseif tab=='Legado' then legacy() else text('Começar outra vida?',302,190,24); text('A partida atual será substituída. Esta ação não pode ser desfeita.',302,240,16,C.muted,430); btn(302,310,208,42,'Confirmar',newlife,true,true); btn(520,310,212,42,'Cancelar',function() tab='Vida' end,true) end
  panel(762,92,314,565); text('Diário de vida',780,114,24); text('Os acontecimentos mais recentes',780,150,12,C.muted)
  local y=183; for i,e in ipairs(s.log) do local _,lines=fonts[14]:getWrap(e.text,278); local h=#lines*18+39; if y+h>642 then break end; text(e.age..' anos',780,y,12,C.accent); text(e.text,780,y+19,14,C.ink,278); rect(780,y+h-8,278,1,C.line); y=y+h end
- text(notice~='' and notice or 'Alpha 0.18 • teste • Salvamento automático',24,674,14,C.muted,1052)
+ text(notice~='' and notice or 'Alpha 0.19 • teste • Salvamento automático',24,674,14,C.muted,1052)
 end
 local function shifted(dx,dy,draw)
  local first=#buttons+1

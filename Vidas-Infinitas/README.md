@@ -1,4 +1,4 @@
-# Vidas Infinitas 0.18 — Alpha de teste
+# Vidas Infinitas 0.19 — Alpha de teste
 
 Simulador de vida com elementos de RPG, em Lua e LÖVE2D.
 
@@ -100,3 +100,6 @@ Pessoas > Romance permite configurar identidade e preferências de gênero (incl
 
 ## Clubes e círculos sociais (0.18)
 Pessoas > Grupos contém cinco clubes locais (leitura, esporte, arte, tecnologia e culinária), inscrição em até três, reunião por clube a cada ano, desenvolvimento de habilidades e convívio com contatos que compartilham interesses. O círculo pessoal aceita até seis amizades locais com afinidade e confiança suficientes; encontros anuais exigem dois amigos na cidade. Dois novos acontecimentos interativos oferecem convites de amigos e atividades especiais em clubes. Vínculos utilizam IDs persistentes, contatos falecidos saem do círculo e mudanças de cidade encerram inscrições locais; amizades distantes permanecem no círculo. As atividades não alteram preferências nem iniciam romance automaticamente. Clubes ainda não geram NPCs novos por conta própria, e os grupos não são herdados. Valores e limites são provisórios. Teste de integração escrito; execução completa e validação gráfica pendentes.
+
+## Ambições de vida (0.19)
+Legado > Metas oferece sete ambições opcionais, cada uma com três marcos (21 metas). O jogador pode trocar de ambição ou voltar ao modo livre sem gastar ações. A ambição ativa registra o melhor progresso observado e concede 100, 200 ou 300 pontos por marco, uma vez por personagem, sem alterar o dinheiro. Marcos podem ser conquistados fora de ordem e não são perdidos. Na sucessão, a pontuação e o número de marcos do antecessor são arquivados (até 100 gerações), e o novo personagem escolhe suas metas livremente. Os objetivos sociais anteriores permanecem independentes. Os pontos são somente indicadores de legado, sem loja ou vantagens. O módulo de ambições foi testado isoladamente com dependências simuladas; o teste de integração foi escrito, mas a suíte completa e a validação gráfica permanecem pendentes.
