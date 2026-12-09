@@ -108,6 +108,27 @@ dry.day=100; dry.farm.collector=1
 sim.farm.daily(dry,function() end); assert(dry.water==2 and dry.farm.growth==1)
 assert(not sim.farm.decode('2|1|0|0',1))
 assert(old.farm.garden==0)
+-- Sucessão, preservação do mundo, parentesco e segunda geração.
+local dynasty=sim.new(1); local parent2=P.meet(dynasty); parent2.trait='Corajoso'; assert(sim.choose(dynasty,'invite'))
+dynasty.day=7000; dynasty.food=500; dynasty.water=500; dynasty.farm.garden=1
+local heir={id=1,name='Eva',born=1,health=80,bond=60,education=72,parent=parent2.id,mode='birth',generation=1,promoted=0,attrs={strength=4,agility=6,intellect=7,charisma=5,endurance=6}}
+dynasty.family.children[1]=heir
+parent2.romance=2; parent2.since=1; parent2.bond=1
+assert(not sim.succeed(dynasty,1))
+dynasty.dead=1; dynasty.health=0
+assert(#sim.legacy.candidates(dynasty)==1)
+local deadSave=assert(sim.decode(sim.encode(dynasty))); assert(deadSave.dead==1)
+assert(sim.succeed(dynasty,1))
+assert(dynasty.character.name=='Eva' and dynasty.age==19 and dynasty.skill==7)
+assert(dynasty.day==7000 and dynasty.food==500 and dynasty.farm.garden==1)
+assert(parent2.kin==1 and parent2.romance==0 and not P.activePartner(dynasty))
+assert(not sim.interact(dynasty,parent2.id,'date'))
+assert(sim.family.count(dynasty)==0 and #dynasty.legacy.history==1)
+assert(sim.decode(sim.encode(dynasty)).legacy.current==1)
+dynasty.age=94; dynasty.day=heir.born+95*365-1; dynasty.hour=23
+assert(sim.act(dynasty,'sleep') and dynasty.dead==1 and heir.health==0)
+assert(not sim.succeed(dynasty,1))
+assert(old.legacy.current==0)
 for seed=1,100 do
     math.randomseed(seed); local x=sim.new(seed%3+1)
     for i=1,100 do
