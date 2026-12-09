@@ -1,4 +1,4 @@
-# Vidas Infinitas 0.11 — Alpha de teste
+# Vidas Infinitas 0.12 — Alpha de teste
 
 Simulador de vida com elementos de RPG, em Lua e LÖVE2D.
 
@@ -79,3 +79,6 @@ Abra **Vidas-Infinitas.love** com LÖVE 11.5 para testar sem montar o pacote man
 
 ## Histórias de vida (0.11)
 O catálogo passa de 8 para 20 acontecimentos: 8 novos eventos comuns, condicionados à fase da vida e às relações ou patrimônio, e 4 continuações narrativas exclusivas. Escolhas na feira escolar, em projetos independentes, ações comunitárias e contratos empresariais podem gerar novos diálogos interativos um ou dois anos depois. As continuações são gravadas no save, têm prioridade sobre os eventos aleatórios e são canceladas ao trocar de geração. A chance anual de evento comum, quando há candidatos elegíveis, sobe de 55% para 65%. Conteúdo e valores são fictícios e provisórios. O novo teste test_stories.lua foi adicionado ao executor; não foi executado neste ambiente. Validação gráfica e execução integral da Alpha continuam pendentes.
+
+## Família e criação (0.12)
+A aba Legado > Criação permite adoção por personagens solteiros ou casados de 25 a 65 anos (faixas 0–4, 5–9 e 10–15, reserva familiar fictícia R$ 2.000, uma adoção por ano, até cinco dependentes para novas adoções). Não é uma representação do processo legal. Filhos adotivos têm os mesmos vínculos familiares e direitos de sucessão. Apoio, aprendizado, bem-estar e conflitos influenciam o desenvolvimento; há ações de tempo juntos, estudo, saúde e diálogo. Irmãos existentes ou nascidos pela simulação são identificados por pais compartilhados. A experiência de criação influencia a felicidade e inteligência ao assumir o herdeiro; não altera seus genes. Ainda não há guarda compartilhada, processo judicial, adoção por NPCs ou nascimento garantido de irmãos. O teste test_parenting.lua foi escrito, mas não executado nesta etapa. A validação gráfica continua pendente.

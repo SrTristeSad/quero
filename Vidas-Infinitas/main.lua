@@ -1,4 +1,4 @@
-local sim=require('presentation')
+local sim=require('parenting')
 local avatar=require('avatar')
 local store=require('save_store')
 local s,tab,selected,notice,offset='','Vida',1,'',0
@@ -13,6 +13,7 @@ local W,H=1100,720
 local mobile=false
 local mobileScreen='Conteúdo'
 local legacyPage,childPage,historyPage=1,1,1
+local careChoice,adoptChoice=1,1
 local scale,ox,oy=1,0,0
 local hoverDx,hoverDy=0,0
 local C={bg={.94,.95,.97},white={1,1,1},ink={.12,.17,.23},muted={.38,.44,.51},line={.86,.89,.92},accent={.13,.38,.72},pale={.89,.93,.99},green={.13,.57,.39},red={.78,.25,.29},gold={.84,.57,.18}}
@@ -283,8 +284,8 @@ local function health()
 end
 local function legacy()
  text('Legado e identidade',302,180,24)
- for i,label in ipairs({'Aparência','Família','Conquistas','Histórico'}) do
-  btn(302+(i-1)*108,216,104,36,label,function() legacyPage=i end,true,legacyPage==i)
+ for i,label in ipairs({'Aparência','Família','Conquistas','Histórico','Criação'}) do
+  btn(302+(i-1)*86,216,83,36,label,function() legacyPage=i end,true,legacyPage==i)
  end
  if legacyPage==1 then
   avatar.draw(s,302,280,140)
@@ -310,6 +311,7 @@ local function legacy()
   if #children==0 then text('Sem filhos registrados.',302,487,14,C.muted,430,'center') end
   btn(302,565,120,34,'Anterior',function() childPage=childPage-1 end,childPage>1)
   text('Filhos '..#children..' | '..childPage..'/'..pages,428,574,12,C.muted,178,'center')
+  text('Irmãos: '..#sim.siblings(s),302,615,12,C.muted,430)
   btn(612,565,120,34,'Próximo',function() childPage=childPage+1 end,childPage<pages)
  elseif legacyPage==3 then
   for i,a in ipairs(sim.achievements) do
@@ -318,6 +320,25 @@ local function legacy()
    text((unlocked and 'OK  ' or '—  ')..a.name,311,y+3,14,unlocked and C.green or C.muted,412)
    text(unlocked and ('Geração '..unlocked.generation..' · '..unlocked.age..' anos') or a.description,311,y+21,12,C.muted,412)
   end
+ elseif legacyPage==5 then
+  local _,children=sim.family(s)
+  text('Criação dos filhos',302,270,16)
+  if #children>0 then
+   careChoice=math.max(1,math.min(careChoice,#children))
+   local n=children[careChoice].person; local idx=children[careChoice].index; local c=sim.childCare(s,idx)
+   btn(302,299,42,32,'<',function() careChoice=(careChoice-2)%#children+1 end,true)
+   text(n.name..' | '..n.age..' anos',350,306,14,C.ink,334,'center')
+   btn(690,299,42,32,'>',function() careChoice=careChoice%#children+1 end,true)
+   text('Apoio '..c.support..' | Estudos '..c.learning..' | Bem-estar '..c.wellbeing,302,344,12,C.muted,430)
+   bar(302,365,430,'Conflito',c.conflict,C.red)
+   action(302,407,208,'Tempo juntos','care_time',idx); action(520,407,212,'Estudos R$ 300','care_study',idx)
+   action(302,450,208,'Saúde R$ 250','care_health',idx); action(520,450,212,'Ouvir e dialogar','care_listen',idx)
+  else text('Nenhum filho registrado.',302,321,14,C.muted,430) end
+  text('Adoção | Reserva familiar: R$ '..sim.adoptionCost,302,508,14)
+  for i,label in ipairs({'0–4 anos','5–9 anos','10–15 anos'}) do
+   btn(302+(i-1)*145,535,140,32,label,function() adoptChoice=i end,true,adoptChoice==i)
+  end
+  action(302,577,430,'Acolher uma criança','adopt',adoptChoice)
  else
   text('Geração atual: '..s.generation,302,270,16)
   local history=s.legacy or {}; local pages=math.max(1,math.ceil(#history/5)); historyPage=math.min(historyPage,pages)
@@ -365,7 +386,7 @@ local function desktopDraw()
  if tab=='Vida' then home() elseif tab=='Carreira' then career() elseif tab=='Pessoas' then social() elseif tab=='Saúde' then health() elseif tab=='Finanças' then finance() elseif tab=='Moradia' then residence() elseif tab=='Legado' then legacy() else text('Começar outra vida?',302,190,24); text('A partida atual será substituída. Esta ação não pode ser desfeita.',302,240,16,C.muted,430); btn(302,310,208,42,'Confirmar',newlife,true,true); btn(520,310,212,42,'Cancelar',function() tab='Vida' end,true) end
  panel(762,92,314,565); text('Diário de vida',780,114,24); text('Os acontecimentos mais recentes',780,150,12,C.muted)
  local y=183; for i,e in ipairs(s.log) do local _,lines=fonts[14]:getWrap(e.text,278); local h=#lines*18+39; if y+h>642 then break end; text(e.age..' anos',780,y,12,C.accent); text(e.text,780,y+19,14,C.ink,278); rect(780,y+h-8,278,1,C.line); y=y+h end
- text(notice~='' and notice or 'Alpha 0.11 • teste • Salvamento automático',24,674,14,C.muted,1052)
+ text(notice~='' and notice or 'Alpha 0.12 • teste • Salvamento automático',24,674,14,C.muted,1052)
 end
 local function shifted(dx,dy,draw)
  local first=#buttons+1

@@ -1,0 +1,17 @@
+local M=require('parenting')
+math.randomseed(1203)
+local s=M.new()
+assert(not M.available(s,'adopt',2))
+s.age=30; s.money=10000; s.health=100
+assert(M.act(s,'adopt',2)); local n=s.npcs[#s.npcs]; local idx=#s.npcs
+assert(n.adopted and n.age>=5 and n.age<=9 and n.parents[1]==s.uid and n.appearance and n.socialProfile)
+assert(s.money==8000 and not M.available(s,'adopt',1))
+assert(M.act(s,'care_time',idx)); assert(n.care.support==67)
+assert(M.act(s,'care_study',idx)); assert(n.care.learning==65 and s.money==7700)
+assert(M.decode(M.encode(s)).npcs[idx].adopted)
+s.alive=false; s.actions=0; assert(M.succeed(s,idx)); assert(s.adopted and s.generation==2 and s.care.learning==65)
+local old=require('presentation').new(); assert(M.decode(M.encode(old)).familyCare)
+local x=M.new(); x.age=30; x.money=10000; assert(M.act(x,'adopt',3))
+local a=x.npcs[4]; x.actions=3; assert(M.act(x,'care_listen',4)); assert(M.act(x,'care_health',4))
+assert(M.advance(x)); assert(a.care.years==1)
+print('PASS: adoption, family care, migration and inheritance')
