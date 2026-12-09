@@ -233,6 +233,7 @@ pol.politics.approval=0
 sim.politics.elect(pol,function() end)
 assert(not sim.politics.isLeader(pol) and pol.politics.votes==0)
 assert(not sim.settlementAction(pol,'housing'))
+assert(not sim.farmAction(pol,'collector'))
 assert(not sim.politicsAction(pol,'law',2))
 local polCopy=assert(sim.decode(sim.encode(pol)))
 assert(polCopy.politics.leader==pol.politics.leader and polCopy.politics.elections==1)
@@ -351,6 +352,19 @@ assert(sim.decode(sim.encode(workshop)).tech.level==3)
 q.energy=0; T.daily(workshop,silent); assert(q.outages==1)
 assert(not T.decode('6|0|0|0|1|0|0|0',workshop))
 assert(old.tech.level==0)
+-- Mercado: saque mínimo de comida e água para todas as profissões.
+for origin=1,3 do
+    local survivor=quietNew(origin)
+    local food,water=survivor.food,survivor.water
+    local rng=math.random
+    math.random=function(a,b) return b and a or 1 end
+    local ok,result=pcall(sim.act,survivor,'market')
+    math.random=rng
+    assert(ok and result)
+    assert(survivor.food>=food+1 and survivor.water>=water+1)
+    assert(survivor.hour==12 and survivor.dead==0)
+    assert(sim.decode(sim.encode(survivor)))
+end
 for seed=1,100 do
     math.randomseed(seed); local x=sim.new(seed%3+1)
     for i=1,100 do
