@@ -4,6 +4,7 @@ local city=require("city")
 local life=require("npc_life")
 local health=require("health")
 local legacy=require("legacy")
+local social=require("social")
 local MAX=1024*1024
 local function encode(v,depth)
  assert(depth<20,"depth")
@@ -127,6 +128,27 @@ function S.unpack(raw)
  end
  for _,r in ipairs(state.links) do
   if (r.a==0 and l.kin[r.b]) or (r.b==0 and l.kin[r.a]) then return nil end
+ end
+ social.ensure(state)
+ local a=state.social
+ if type(a)~="table" or not array(a.rumors,12) or not integer(a.nextId,1,1e11) then return nil end
+ local ids={}
+ for _,r in ipairs(a.rumors) do
+  if type(r)~="table" or not integer(r.id,1,a.nextId-1) or ids[r.id] or not integer(r.week,1,state.week) or not integer(r.source,1,#state.people) or type(r.heard)~="table" then return nil end
+  ids[r.id]=true
+  for k,v in pairs(r.heard) do if not integer(k,1,#state.people) or v~=true then return nil end end
+  if not r.heard[r.source] then return nil end
+ end
+ if a.event~=false then
+  local e=a.event
+  if type(e)~="table" or not integer(e.host,1,#state.people) or e.cost~=30 or not integer(e.expires,state.week-1,state.week+2) then return nil end
+ end
+ for _,n in ipairs(state.people) do
+  local m=n.social
+  if type(m)~="table" or not integer(m.impression,-100,100) or not integer(m.apologyWeek,0,state.week) or not array(m.memories,16) then return nil end
+  for _,e in ipairs(m.memories) do
+   if type(e)~="table" or not integer(e.week,1,state.week) or type(e.kind)~="string" or not social.kinds[e.kind] then return nil end
+  end
  end
  return state,v.seq
 end
