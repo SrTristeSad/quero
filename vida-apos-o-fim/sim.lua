@@ -108,12 +108,12 @@ end
 function M.interact(s,id,action)
     people.init(s)
     if s.dead==1 or s.pending~=0 then return false,'Interação indisponível.' end
-    local ok,msg=people.interact(s,id,action,log)
+    local ok,msg,mood=people.interact(s,id,action,log)
     if ok then
         local n=people.get(s,id)
         if action=='talk' and n then n.trust=clamp(n.trust+math.max(0,attr(s,'charisma')-3),0,100); people.sync(s) end
-        stat(s,'morale',5); advance(s,2)
-        if s.dead==0 then award(s,5) end
+        stat(s,'morale',mood or 5); advance(s,2)
+        if s.dead==0 and (not mood or mood>0) then award(s,5) end
     end
     return ok,msg
 end
@@ -130,7 +130,7 @@ end
 local keys={'day','hour','age','health','hunger','thirst','energy','morale','food','water','medicine','materials','skill','shelter','trust','companion','infected','dead','pending'}
 function M.encode(s)
     people.init(s)
-    local out={'V3',s.origin}
+    local out={'V4',s.origin}
     for _,k in ipairs(keys) do out[#out+1]=tostring(s[k]) end
     out[#out+1]=tostring(#s.people); out[#out+1]=tostring(s.encounter)
     for _,n in ipairs(s.people) do out[#out+1]=people.encode(n) end
@@ -141,13 +141,13 @@ end
 function M.decode(str)
     if type(str)~='string' then return nil end
     local lines={}; for v in str:gmatch('[^\n]+') do lines[#lines+1]=v end
-    if lines[1]~='V1' and lines[1]~='V2' and lines[1]~='V3' then return nil end
+    if lines[1]~='V1' and lines[1]~='V2' and lines[1]~='V3' and lines[1]~='V4' then return nil end
     local s={origin=lines[2],log={}}
     local valid=false; for _,o in ipairs(M.origins) do if s.origin==o.name then valid=true end end
     if not valid then return nil end
     for i,k in ipairs(keys) do local n=tonumber(lines[i+2]); if not n or n~=n or n<0 or n==math.huge then return nil end; s[k]=n end
     local pos=#keys+3
-    if lines[1]=='V2' or lines[1]=='V3' then
+    if lines[1]=='V2' or lines[1]=='V3' or lines[1]=='V4' then
         local count,enc=tonumber(lines[pos]),tonumber(lines[pos+1]); pos=pos+2
         if not count or count<0 or count>40 or count%1~=0 or not enc or enc<0 or enc%1~=0 then return nil end
         s.people={}; s.encounter=enc
@@ -155,9 +155,15 @@ function M.decode(str)
         local n=people.get(s,enc)
         if s.pending==1 and (not n or n.status~='away') then return nil end
         if s.pending==0 then s.encounter=0 end
+        local partners=0
+        for _,person in ipairs(s.people) do
+            if person.since>s.day or person.lastProposal>s.day then return nil end
+            if person.status=='camp' and (person.romance==1 or person.romance==2) then partners=partners+1 end
+        end
+        if partners>1 then return nil end
         people.sync(s)
     else people.init(s) end
-    if lines[1]=='V3' then
+    if lines[1]=='V3' or lines[1]=='V4' then
         s.character=character.decode(lines[pos]); pos=pos+1
         if not s.character then return nil end
     else s.character=character.make(s.origin) end
