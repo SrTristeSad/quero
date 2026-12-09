@@ -1,4 +1,4 @@
-# Vidas Infinitas 0.16 — Alpha de teste
+# Vidas Infinitas 0.17 — Alpha de teste
 
 Simulador de vida com elementos de RPG, em Lua e LÖVE2D.
 
@@ -94,3 +94,6 @@ Saúde > Lazer oferece seis hobbies com progressão de 0 a 100: esporte, arte, m
 
 ## Carreiras públicas (0.16)
 Carreira > Fama oferece cinco trajetórias paralelas ao emprego convencional: artista, escritor, músico, atleta e influenciador. Produzir uma obra exige dinheiro, energia e uma ação; qualidade depende de atributos, hobby e variação aleatória. Catálogo de até 60 trabalhos, divulgação, seguidores, fama e reputação pública. Rendimentos anuais diminuem com a idade da obra, e temporadas esportivas remuneram apenas o primeiro ano. Parcerias comerciais a partir de 18 anos e mil seguidores, uma por ano. A inatividade reduz a audiência. O catálogo permanece ao trocar de carreira, mas não é herdado; a sucessão reinicia os indicadores públicos. Valores e nomes de obras são fictícios, sem publicação online, criação de conteúdo real ou campeonatos jogáveis. Testes de execução e validação gráfica pendentes.
+
+## Romance (0.17)
+Pessoas > Romance permite configurar identidade e preferências de gênero (incluindo não buscar romance), escolher encontros gratuitos ou pagos, convidar adultos não aparentados e construir interesse recíproco. A recusa impede novas tentativas naquele ano; os convites recusados não cobram dinheiro. Namoro exige interesse 60 e encontro aceito, além das condições anteriores; casamento exige confiança 70 e tensão até 25. Ex-parceiros podem reconstruir amizade antes de um novo namoro; conflitos intensos podem levar o parceiro a terminar espontaneamente. Perfis antigos recebem preferências abertas e identidades iniciais procedurais, editáveis pelo jogador. A compatibilidade de NPCs entre si continua usando as regras antigas; adoção e demais mecânicas de família foram mantidas. Testes integrais e validação gráfica ainda pendentes.

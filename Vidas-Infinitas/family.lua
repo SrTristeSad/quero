@@ -32,6 +32,7 @@ local function related(s,a,b)
  local aa,bb={},{}; ancestors(s,a,1,aa); ancestors(s,b,1,bb)
  for id in pairs(aa) do if bb[id] then return true end end; return false
 end
+M.areRelated=related
 local function inheritGenes(a,b)
  local g={}; for _,k in ipairs(traits) do g[k]=clamp(math.floor((a.genes[k]+b.genes[k])/2)+math.random(-10,10)) end; return g
 end

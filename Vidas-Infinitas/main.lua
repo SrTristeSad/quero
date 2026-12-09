@@ -1,4 +1,4 @@
-local sim=require('fame')
+local sim=require('romance')
 local avatar=require('avatar')
 local store=require('save_store')
 local s,tab,selected,notice,offset='','Vida',1,'',0
@@ -11,6 +11,7 @@ local financePage,propertyChoice,propertyPage,sectorChoice=1,1,1,1
 local cityChoice,districtChoice=1,2
 local residencePage=1
 local socialPage=1
+local romanceStyle=1
 local goalChoice,interestChoice=1,1
 local W,H=1100,720
 local mobile=false
@@ -119,8 +120,8 @@ local function career()
 end
 local function social()
  text('Relacionamentos',302,180,24)
- for i,label in ipairs({'Pessoas','Interações','Meu perfil','Vida NPC'}) do
-  btn(302+(i-1)*108,215,104,34,label,function() socialPage=i end,true,socialPage==i)
+ for i,label in ipairs({'Pessoas','Interações','Meu perfil','Vida NPC','Romance'}) do
+  btn(302+(i-1)*86,215,83,34,label,function() socialPage=i end,true,socialPage==i)
  end
  if socialPage==3 then
   local p=s.socialProfile
@@ -158,6 +159,22 @@ local function social()
    local eligible=false; for _,idx in ipairs(sim.heirs(s)) do if idx==selected then eligible=true end end
    btn(525,525,207,36,'Continuar como filho(a)',function() local ok,msg=sim.succeed(s,selected); notice=msg; if ok then tab='Vida'; selected=1; offset=0; socialPage=1; save() end end,eligible,true)
   end
+ elseif socialPage==5 and n then
+  local p=s.romanceProfile; local r=sim.romanceInfo(s,selected)
+  text('Preferências e encontros (18+)',302,264,18)
+  btn(302,294,208,34,sim.identities[p.gender],function() act('romance_gender',p.gender%#sim.identities+1) end,s.alive and s.age>=18)
+  btn(520,294,212,34,sim.preferences[p.preference],function() act('romance_preference',p.preference%#sim.preferences+1) end,s.alive and s.age>=18)
+  text('Contato: '..n.name..' | '..sim.identities[n.romanceProfile.gender],302,341,14,C.ink,430)
+  text('Preferência do contato: '..sim.preferences[n.romanceProfile.preference],302,365,12,C.muted,430)
+  text('Interesse: '..r.interest..'/100 | Encontros: '..r.dates,302,389,14,C.ink,430)
+  btn(302,421,42,32,'<',function() romanceStyle=(romanceStyle-2)%#sim.dateStyles+1 end,true)
+  text(sim.dateStyles[romanceStyle],350,429,14,C.ink,334,'center')
+  btn(690,421,42,32,'>',function() romanceStyle=romanceStyle%#sim.dateStyles+1 end,true)
+  action(302,462,430,'Convidar para encontro — R$ '..sim.dateCost(s,romanceStyle),'romance_outing',{index=selected,style=romanceStyle})
+  action(302,505,208,'Pedir namoro','date',selected)
+  action(520,505,212,'Retomar amizade','restore_friendship',selected)
+  text('O interesse é independente da amizade. Recusas bloqueiam novas tentativas naquele ano.',302,557,12,C.muted,430)
+  text('Casamento exige confiança e baixa tensão.',302,595,12,C.muted,430)
  elseif socialPage==4 and n then
   local a=sim.npcLife(s,selected)
   avatar.draw(n,302,266,64); text(n.name,378,270,20,C.ink,354)
@@ -454,7 +471,7 @@ local function desktopDraw()
  if tab=='Vida' then home() elseif tab=='Carreira' then career() elseif tab=='Pessoas' then social() elseif tab=='Saúde' then health() elseif tab=='Finanças' then finance() elseif tab=='Moradia' then residence() elseif tab=='Legado' then legacy() else text('Começar outra vida?',302,190,24); text('A partida atual será substituída. Esta ação não pode ser desfeita.',302,240,16,C.muted,430); btn(302,310,208,42,'Confirmar',newlife,true,true); btn(520,310,212,42,'Cancelar',function() tab='Vida' end,true) end
  panel(762,92,314,565); text('Diário de vida',780,114,24); text('Os acontecimentos mais recentes',780,150,12,C.muted)
  local y=183; for i,e in ipairs(s.log) do local _,lines=fonts[14]:getWrap(e.text,278); local h=#lines*18+39; if y+h>642 then break end; text(e.age..' anos',780,y,12,C.accent); text(e.text,780,y+19,14,C.ink,278); rect(780,y+h-8,278,1,C.line); y=y+h end
- text(notice~='' and notice or 'Alpha 0.16 • teste • Salvamento automático',24,674,14,C.muted,1052)
+ text(notice~='' and notice or 'Alpha 0.17 • teste • Salvamento automático',24,674,14,C.muted,1052)
 end
 local function shifted(dx,dy,draw)
  local first=#buttons+1
