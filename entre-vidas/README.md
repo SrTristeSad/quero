@@ -42,6 +42,6 @@ Limitações: rotinas são abstrações semanais, não movimentação física; p
 
 Regras fictícias, não simulação de direito sucessório. Os perfis dos filhos combinam atributos dos cuidadores e cuidados recebidos, sem pressupor parentesco biológico. Filhos menores recebem sua parte registrada no histórico, mas não podem assumir o papel jogável. Não há ainda testamento para terceiros, herança de NPCs, guarda compartilhada, árvore visual ou simulação independente de irmãos arquivados.
 
-Testes: execute `lua tests.lua` (ou `texlua tests.lua`) dentro de `entre-vidas/`. A suíte contém casos anteriores e novos cenários de saúde, sucessão, parentesco, divisão patrimonial e migração. A execução integral do código remoto não foi realizada nesta sessão; o ambiente local não resolve github.com. A interface gráfica ainda não foi validada em LÖVE.
+Testes: execute `lua tests.lua` (ou `texlua tests.lua`) dentro de `entre-vidas/`. A suíte contém casos anteriores e novos cenários de saúde, sucessão, parentesco, divisão patrimonial e migração. O módulo legacy.lua foi testado isoladamente em texlua, com dependências simuladas e hash de blob idêntico ao publicado: 13.244 combinações de distribuição e um cenário de sucessão passaram. A execução integral do código remoto não foi realizada nesta sessão; o ambiente local não resolve github.com. A interface gráfica ainda não foi validada em LÖVE.
 
 Próximas etapas: eventos sociais, memória dos personagens e melhoria da interface.
