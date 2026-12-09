@@ -19,7 +19,7 @@ function F.relation(s,c)
     return 'Familiar'
 end
 function F.occupied(s)
-    return P.count(s)+F.count(s)+(s.family.pending and 1 or 0)
+    return P.count(s)+F.count(s)+(s.family.pending and 1 or 0)+(s.households and require('households').reserved(s) or 0)
 end
 function F.plan(s,mode,log)
     if mode~='birth' and mode~='adopt' then return false,'Opção inválida.' end
