@@ -1,4 +1,4 @@
-# Vidas Infinitas 0.19 — Alpha de teste
+# Vidas Infinitas 0.20 — Alpha visual
 
 Simulador de vida com elementos de RPG, em Lua e LÖVE2D.
 
@@ -103,3 +103,9 @@ Pessoas > Grupos contém cinco clubes locais (leitura, esporte, arte, tecnologia
 
 ## Ambições de vida (0.19)
 Legado > Metas oferece sete ambições opcionais, cada uma com três marcos (21 metas). O jogador pode trocar de ambição ou voltar ao modo livre sem gastar ações. A ambição ativa registra o melhor progresso observado e concede 100, 200 ou 300 pontos por marco, uma vez por personagem, sem alterar o dinheiro. Marcos podem ser conquistados fora de ordem e não são perdidos. Na sucessão, a pontuação e o número de marcos do antecessor são arquivados (até 100 gerações), e o novo personagem escolhe suas metas livremente. Os objetivos sociais anteriores permanecem independentes. Os pontos são somente indicadores de legado, sem loja ou vantagens. O módulo de ambições foi testado isoladamente com dependências simuladas; o teste de integração foi escrito, mas a suíte completa e a validação gráfica permanecem pendentes.
+
+## Primeira camada visual (0.20)
+Vida agora abre um cenário interativo (quarto, sala ou cozinha) com objetos clicáveis, personagem temporário, movimento até a posição do objeto e poses visuais breves. Cama = descanso; mesa do quarto = estudo; sofá/mesa da cozinha = lazer e relaxamento; tapete = exercício. A ação é validada e registrada pela simulação no clique, antes da animação, evitando perda ou duplicação ao trocar de tela. As três ações anuais permanecem; Atributos mantém o painel antigo. Os cenários são vetores provisórios, não a arte aprovada. O controlador scene_state.lua foi testado isoladamente com texlua; a execução gráfica e a integração integral continuam pendentes.
+
+### Integração do gerador externo de avatar
+O jogo não implementa nem altera o gerador. Opcionalmente, adicione nesta pasta um módulo avatar_provider.lua retornando uma tabela com a função draw(person,x,y,height,pose,phase,facing). Coordenadas de pé/âncora no cenário lógico de 430x260; altura em pixels lógicos, pose idle/walk/rest/study/exercise, phase em radianos, facing -1/+1. O objeto person contém uid, age, appearance, romanceProfile e demais campos existentes. O provedor controla apenas desenho, sem mutar a simulação, e deve restaurar o estado gráfico. Sem provedor, usa-se um marcador corporal temporário. Recursos opcionais podem ficar em avatar_assets/; build.py inclui o módulo e essa pasta se presentes. Outros módulos Lua exigidos pelo provedor precisam ser incorporados ao build quando a integração for definida. A API é uma proposta de integração, não um requisito definitivo do gerador externo.

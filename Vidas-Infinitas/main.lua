@@ -1,6 +1,10 @@
 local sim=require('ambitions')
 local avatar=require('avatar')
 local store=require('save_store')
+local Scene=require('scene_state')
+local SceneRender=require('scene_render')
+local scene=Scene.new()
+local sceneOwner,homePage=nil,1
 local s,tab,selected,notice,offset='','Vida',1,'',0
 local buttons,fonts={},{}
 local careerPage,jobPage=1,1
@@ -27,7 +31,7 @@ local function color(c) love.graphics.setColor(c) end
 local function rect(x,y,w,h,c,r) color(c); love.graphics.rectangle('fill',x,y,w,h,r or 0,r or 0) end
 local function text(t,x,y,size,c,w,align) love.graphics.setFont(fonts[size] or fonts[14]); color(c or C.ink); if w then love.graphics.printf(tostring(t),x,y,w,align or 'left') else love.graphics.print(tostring(t),x,y) end end
 local function save() local ok,msg=store.save(love.filesystem,sim,s); if not ok then notice=msg end; return ok end
-local function act(id,arg) local ok,msg=sim.act(s,id,arg); notice=msg; if ok then save() end end
+local function act(id,arg) local ok,msg=sim.act(s,id,arg); notice=msg; if ok then save() end; return ok end
 local function btn(x,y,w,h,title,fn,enabled,primary)
  if enabled==nil then enabled=true end
  local mx,my=love.mouse.getPosition(); mx,my=(mx-ox)/scale-hoverDx,(my-oy)/scale-hoverDy
@@ -39,7 +43,7 @@ end
 local function action(x,y,w,title,id,arg) local ok,why=sim.available(s,id,arg); btn(x,y,w,36,title,function() act(id,arg) end,ok); return why end
 local function panel(x,y,w,h) rect(x,y,w,h,C.white,12) end
 local function bar(x,y,w,label,v,c) text(label,x,y,14); text(v..'/100',x,y,12,C.muted,w,'right'); rect(x,y+23,w,8,C.line,4); rect(x,y+23,w*v/100,8,c,4) end
-local function newlife() s=sim.new(); tab='Vida'; selected=1; offset=0; notice='Uma nova vida começou.'; save() end
+local function newlife() s=sim.new(); scene=Scene.new(); sceneOwner=s.uid; homePage=1; tab='Vida'; selected=1; offset=0; notice='Uma nova vida começou.'; save() end
 function love.load()
  math.randomseed(os.time()); for _,i in ipairs({12,14,16,20,24,32,44}) do fonts[i]=love.graphics.newFont(i) end
  local loaded,source=store.load(love.filesystem,sim)
@@ -51,12 +55,35 @@ function love.load()
  else newlife() end
 end
 local function home()
- text('Seu personagem',302,180,24); text('Cada ano traz novas possibilidades.',302,214,14,C.muted)
- local attrs={{'Saúde',s.health,C.green},{'Felicidade',s.happy,C.gold},{'Inteligência',s.intel,C.accent},{'Força',s.strength,C.red},{'Carisma',s.charisma,{.55,.35,.73}}}
- for i,a in ipairs(attrs) do bar(302,253+(i-1)*47,430,a[1],a[2],a[3]) end
- text('Atividades',302,500,20)
- action(302,536,208,'Praticar exercícios','exercise'); action(520,536,212,'Descansar','rest')
- action(302,580,208,'Estudar','study'); action(520,580,212,'Conhecer alguém','meet')
+ if sceneOwner~=s.uid then scene=Scene.new(); sceneOwner=s.uid end
+ text('Minha vida',302,180,24)
+ for i,label in ipairs({'Quarto','Sala','Cozinha','Atributos'}) do
+  btn(302+(i-1)*108,218,104,34,label,function() homePage=i; if i<4 then Scene.select(scene,i) end end,true,homePage==i)
+ end
+ if homePage==4 then
+  local attrs={{'Saúde',s.health,C.green},{'Felicidade',s.happy,C.gold},{'Inteligência',s.intel,C.accent},{'Força',s.strength,C.red},{'Carisma',s.charisma,{.55,.35,.73}}}
+  for i,a in ipairs(attrs) do bar(302,270+(i-1)*47,430,a[1],a[2],a[3]) end
+  action(302,536,208,'Praticar exercícios','exercise'); action(520,536,212,'Descansar','rest')
+  action(302,580,208,'Estudar','study'); action(520,580,212,'Conhecer alguém','meet')
+  return
+ end
+ local g=love.graphics; g.push(); g.translate(302,264)
+ SceneRender.room(scene,s.economy.assets.house); SceneRender.character(s,scene); g.pop()
+ local room=Scene.rooms[scene.room]
+ for i,o in ipairs(room.objects) do
+  local idx=i; local enabled=sim.available(s,o.action)
+  if enabled then
+   buttons[#buttons+1]={x=302+o.x,y=264+o.y,w=o.w,h=o.h,fn=function() if act(o.action) then Scene.start(scene,idx) end end}
+  end
+  text(o.label,302+o.x,264+o.y+o.h-18,12,enabled and C.ink or C.muted,o.w,'center')
+ end
+ text('Clique nos objetos para interagir.',302,534,12,C.muted,430)
+ text('Saúde '..s.health..' | Energia '..s.wellness.energy..' | Felicidade '..s.happy,302,558,14,C.ink,430)
+ action(302,586,208,'Conhecer alguém','meet')
+ btn(520,586,212,36,'Ver atributos',function() homePage=4 end,true)
+end
+function love.update(dt)
+ if s and type(s)=='table' then Scene.update(scene,dt) end
 end
 local function career()
  local c=s.career
@@ -511,7 +538,7 @@ local function desktopDraw()
  if tab=='Vida' then home() elseif tab=='Carreira' then career() elseif tab=='Pessoas' then social() elseif tab=='Saúde' then health() elseif tab=='Finanças' then finance() elseif tab=='Moradia' then residence() elseif tab=='Legado' then legacy() else text('Começar outra vida?',302,190,24); text('A partida atual será substituída. Esta ação não pode ser desfeita.',302,240,16,C.muted,430); btn(302,310,208,42,'Confirmar',newlife,true,true); btn(520,310,212,42,'Cancelar',function() tab='Vida' end,true) end
  panel(762,92,314,565); text('Diário de vida',780,114,24); text('Os acontecimentos mais recentes',780,150,12,C.muted)
  local y=183; for i,e in ipairs(s.log) do local _,lines=fonts[14]:getWrap(e.text,278); local h=#lines*18+39; if y+h>642 then break end; text(e.age..' anos',780,y,12,C.accent); text(e.text,780,y+19,14,C.ink,278); rect(780,y+h-8,278,1,C.line); y=y+h end
- text(notice~='' and notice or 'Alpha 0.19 • teste • Salvamento automático',24,674,14,C.muted,1052)
+ text(notice~='' and notice or 'Alpha 0.20 • visual • Salvamento automático',24,674,14,C.muted,1052)
 end
 local function shifted(dx,dy,draw)
  local first=#buttons+1
