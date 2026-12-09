@@ -69,7 +69,7 @@ local function menu()
             local s=sim.decode(love.filesystem.read('save.txt')); if s then state=s; screen='game'; notice='' else notice='Não foi possível ler o salvamento.' end
         end)
     end
-    text('PROTÓTIPO 0.12  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
+    text('PROTÓTIPO 0.13  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
     text(notice,36,690,16,palette.danger,648,'center')
 end
 local function game()
@@ -294,6 +294,7 @@ local function settlementScreen()
     local s=state; local c=s.settlement; local S=sim.settlement
     text('MEU ASSENTAMENTO',22,22,30,palette.accent)
     text('Vagas: '..sim.family.occupied(s)..' / '..sim.people.capacity(s)..' • Abrigo nível '..s.shelter,22,74,16,palette.muted)
+    if c.founded==1 then button(480,60,218,40,'Governo',nil,function() screen='politics'; notice='' end) end
     local function act(action,id,value)
         local ok,msg=sim.settlementAction(s,action,id,value); notice=msg or (ok and 'Ação concluída.' or '')
         if ok then save() end
@@ -322,6 +323,40 @@ local function settlementScreen()
     end
     text(notice,22,770,16,palette.accent,676)
     button(22,850,180,39,'Voltar',nil,function() screen='factions'; notice='' end)
+end
+local function politicsScreen()
+    local s=state; local G=sim.politics; local q=s.politics
+    text('GOVERNO',22,22,30,palette.accent)
+    text('Liderança: '..G.leaderName(s),22,80,22,palette.text,676)
+    text(G.isLeader(s) and 'Você ocupa o cargo.' or 'Você é um morador. O líder controla as decisões coletivas.',22,118,16,palette.muted,676)
+    rect(palette.panel,22,175,676,155,8)
+    text('Aprovação da sua candidatura: '..q.approval..'%',36,190,18,palette.accent)
+    rect(palette.border,36,225,648,12,4); rect(palette.accent,36,225,648*q.approval/100,12,4)
+    text('Próxima eleição: dia '..(q.election>0 and q.election or s.day+30),36,255,16,palette.text)
+    text('Última votação: '..q.votes..' / '..q.total..' • Eleições: '..q.elections,36,283,14,palette.muted)
+    local function act(action,value)
+        local ok,msg=sim.politicsAction(s,action,value); notice=msg or (ok and 'Ação concluída.' or '')
+        if ok then save() end
+        if s.dead==1 then screen='game' end
+    end
+    button(22,360,676,58,'Reunir moradores','Aprovação +4 • uma vez por dia • 2h',function() act('meeting') end)
+    text('Regra atual: '..G.laws[q.law],22,445,18,palette.text)
+    if G.isLeader(s) then
+        button(22,480,676,58,'Alterar regra política','Assembleia aberta ou conselho de emergência',function() act('law',q.law%#G.laws+1) end)
+        button(22,560,676,58,'Renunciar ao cargo','Convoca eleição para o dia seguinte',function() screen='resign'; notice='' end)
+    end
+    text('As eleições ocorrem a cada 30 dias. Estoques, confiança e carisma influenciam os votos. A liderança não passa automaticamente aos filhos.',22,655,16,palette.muted,676)
+    text(notice,22,780,16,palette.accent,676)
+    button(22,850,180,39,'Voltar',nil,function() screen='settlement'; notice='' end)
+end
+local function resignScreen()
+    text('RENUNCIAR À LIDERANÇA?',22,100,30,palette.danger,676,'center')
+    text('Você continuará vivendo no assentamento, mas perderá o controle das decisões administrativas até voltar ao cargo.',36,180,18,palette.text,648,'center')
+    button(36,320,648,60,'Confirmar renúncia',nil,function()
+        local ok,msg=sim.politicsAction(state,'resign'); notice=msg or ''; if ok then save() end
+        screen=state.dead==1 and 'game' or 'politics'
+    end)
+    button(36,400,648,60,'Cancelar',nil,function() screen='politics'; notice='' end)
 end
 local function factionsScreen()
     local s=state; local F=sim.factions
@@ -498,7 +533,7 @@ end
 function love.draw()
     local sw,sh=g.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2
     g.clear(palette.bg); buttons={}; g.push(); g.translate(ox,oy); g.scale(scale)
-    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() elseif screen=='settlement' then settlementScreen() elseif screen=='territory' then territoryScreen() else game() end
+    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() elseif screen=='settlement' then settlementScreen() elseif screen=='territory' then territoryScreen() elseif screen=='politics' then politicsScreen() elseif screen=='resign' then resignScreen() else game() end
     g.pop()
 end
 function love.mousepressed(x,y,b)
@@ -510,7 +545,9 @@ function love.keypressed(k)
     if screen=='create' and k=='backspace' then
         local b=utf8.offset(draft.name,-1); if b then draft.name=draft.name:sub(1,b-1) end
     elseif k=='escape' then
-        if screen=='settlement' or screen=='territory' then screen='factions'; notice=''
+        if screen=='resign' then screen='politics'; notice=''
+        elseif screen=='politics' then screen='settlement'; notice=''
+        elseif screen=='settlement' or screen=='territory' then screen='factions'; notice=''
         elseif screen=='history' or screen=='inherit' then screen='family'; notice=''
         elseif screen=='breakup' then screen='people'; notice=''
         elseif screen=='people' or screen=='profile' or screen=='family' or screen=='routine' or screen=='farm' or screen=='trade' or screen=='factions' then screen='game'; notice=''
