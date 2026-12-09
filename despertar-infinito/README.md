@@ -88,3 +88,10 @@ Toda alteração deste projeto deve permanecer dentro de `despertar-infinito/`. 
 - NPCs socializam entre si a cada mês conforme personalidade e interesses, sem depender do jogador. O painel permite inspecionar essas relações.
 - Cada interação do jogador consome um mês; os valores, limiares e interesses são provisórios.
 - Teste: `lua tests/social.lua`. Ainda sem namoro, casamento, família, morte e salvamento.
+
+## Protótipo 0.10
+- Relacionamentos (F4): identidade e preferência romântica configuráveis, atração independente por direção, flerte, encontros, namoro, casamento e separação.
+- Personagens adultos; compatibilidade e interesse recíprocos, afinidade e confiança. Recusas não criam compromisso e consomem uma ação mensal. Encontros exigem mesma cidade.
+- NPCs podem desenvolver relacionamentos entre si, inclusive casamentos e separações; nenhum compromisso automático com o jogador.
+- Modelo inicial monogâmico, casamento após seis meses de namoro, sem patrimônio conjunto ou filhos. Casamentos à distância são permitidos no protótipo.
+- Teste adicional: `lua tests/romance.lua`. Valores e preferências dos NPCs iniciais são provisórios.

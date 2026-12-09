@@ -55,6 +55,7 @@ local function remember(p,other,kind,month,affinity,trust,rivalry)
  r.memories[#r.memories+1]={month=month,kind=kind,affinity=affinity}
  if #r.memories>M.memoryLimit then table.remove(r.memories,1) end
 end
+M.record=remember
 function M.interact(a,b,action,month,rng)
  if not a or not b or a==b or a.socialId==b.socialId then return false,"Pessoa invalida." end
  rng=rng or math.random
