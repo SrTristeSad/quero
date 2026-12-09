@@ -107,3 +107,28 @@ assert(not save.unpack(save.pack({age=18},3)))
 local before=files["life-a.sav"];fs.write=function() return false end
 ok,seq=save.write(fs,career,1);assert(not ok and seq==1 and files["life-a.sav"]==before)
 print("OK: career, income, debt, save round-trip, corruption recovery and failed writes")
+
+-- Property, neighborhood and venues.
+local town=sim.new("Homem","Indefinida")
+assert(sim.livingCost(town)==200 and sim.assets(town)==0)
+assert(not sim.act(town,"buyhome",1) and town.energy==3)
+town.money=50000
+assert(sim.act(town,"buyhome",1) and town.money==38000)
+assert(sim.assets(town)==12000 and sim.livingCost(town)==135)
+assert(not sim.act(town,"sellhome",1))
+assert(sim.act(town,"move",2) and town.money==37900 and sim.livingCost(town)==320)
+assert(sim.act(town,"sellhome",1) and town.money==48700 and sim.assets(town)==0)
+assert(not sim.act(town,"visit",2))
+sim.advance(town);assert(town.money==48380 and town.energy==3)
+assert(sim.act(town,"visit",2) and town.money==48355 and #town.people==5)
+assert(town.people[5].district=="Centro" and town.people[5].place==2 and town.city.visits==1)
+assert(not sim.act(town,"visit",99))
+local restoredTown=assert(save.unpack(save.pack(town,1)))
+assert(restoredTown.city.home==2 and restoredTown.city.visits==1 and restoredTown.people[5].place==2)
+local old=sim.new("Mulher","Bissexual");old.city=nil
+for _,person in ipairs(old.people) do person.district=nil;person.place=nil end
+old.money=1234
+local migrated=assert(save.unpack(save.pack(old,1)))
+assert(migrated.money==1234 and migrated.city.home==1 and migrated.people[1].district=="Vila Nova")
+town.city.home=99;assert(not save.unpack(save.pack(town,1)))
+print("OK: property, housing, venues and 0.4 save migration")
