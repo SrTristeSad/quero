@@ -1,8 +1,9 @@
-local sim=require('events')
+local sim=require('world')
 local s,tab,selected,notice,offset='','Vida',1,'',0
 local buttons,fonts={},{}
 local careerPage,jobPage=1,1
 local healthPage=1
+local cityChoice,districtChoice=1,2
 local socialPage=1
 local goalChoice,interestChoice=1,1
 local W,H=1100,720
@@ -68,7 +69,7 @@ local function career()
    local id=(jobPage-1)*4+i; local j=sim.jobs[id]
    if j then
     local y=365+(i-1)*52
-    text(j.title,302,y,14); text('R$ '..j.pay..' | '..j.age..'+ | '..j.edu..' anos de estudo',302,y+19,12,C.muted)
+    text(j.title,302,y,14); text('R$ '..sim.localSalary(s,id)..' | '..j.age..'+ | '..j.edu..' anos de estudo',302,y+19,12,C.muted)
     local ok,reason=sim.available(s,'job',id)
     btn(595,y,137,33,s.job==id and 'Atual' or 'Entrevista '..sim.interviewChance(s,id)..'%',function() act('job',id) end,ok)
     if j.skill then text(j.skill..' '..j.level,302,y+34,12,C.muted) end
@@ -140,6 +141,23 @@ local function social()
   end
   if #r.memories==0 then text('Nenhuma memória registrada ainda.',302,532,12,C.muted) end
  end
+end
+local function residence()
+ local city=sim.city(s); local area=sim.district(s)
+ text('Moradia e localização',302,180,24)
+ text(city.name..' | '..city.country,302,223,20)
+ text('Bairro: '..area.name,302,255,14,C.muted)
+ text('Índice salarial: '..city.salary..'% | Custo: '..math.floor(city.cost*area.cost/100)..'%',302,283,14)
+ text('Mercado local: '..city.focus,302,306,12,C.muted)
+ text('Escolher destino',302,346,16)
+ local d=sim.cities[cityChoice]
+ btn(302,375,42,36,'<',function() cityChoice=(cityChoice-2)%#sim.cities+1 end,true)
+ text(d.name..' | '..d.country,350,384,14,C.ink,334,'center')
+ btn(690,375,42,36,'>',function() cityChoice=cityChoice%#sim.cities+1 end,true)
+ for i,n in ipairs(sim.districts) do btn(302+(i-1)*145,424,140,34,n.name,function() districtChoice=i end,true,districtChoice==i) end
+ text('Destino: salários '..d.salary..'% | custo '..math.floor(d.cost*sim.districts[districtChoice].cost/100)..'%',302,477,14,C.muted)
+ action(302,505,430,'Mudar — R$ '..sim.movePrice(s,cityChoice,districtChoice),'move',{city=cityChoice,district=districtChoice})
+ text('Mudar de cidade encerra seu emprego. Parceiro e filhos menores mudam juntos. Venda a casa antes de mudar.',302,558,14,C.muted,430)
 end
 local function finance()
  local e=s.economy
@@ -229,18 +247,18 @@ function love.draw()
  rect(0,0,W,H,C.bg); rect(0,0,W,74,C.white); text('Vidas Infinitas',28,19,32,C.ink); text('Uma vida. Inúmeros caminhos.',300,31,14,C.muted)
  text('R$ '..s.money,760,19,24,C.green,310,'right'); text('Saldo disponível',760,48,12,C.muted,310,'right')
  panel(24,92,248,565); rect(42,110,56,56,C.pale,12); text(s.name:sub(1,1),42,120,24,C.accent,56,'center'); text(s.name,109,115,16,C.ink,148); text(s.age..' anos',109,145,14,C.muted)
- text('Geração '..s.generation..' | '..s.background,42,185,14,C.muted,210); text('Profissão',42,223,12,C.muted); text(s.economy.retired and 'Aposentado(a)' or (s.job>0 and sim.jobs[s.job].title or (s.age<18 and 'Estudante' or 'Sem emprego')),42,242,16,C.ink,210)
+ text('Geração '..s.generation..' | '..sim.city(s).name,42,185,14,C.muted,210); text('Profissão',42,223,12,C.muted); text(s.economy.retired and 'Aposentado(a)' or (s.job>0 and sim.jobs[s.job].title or (s.age<18 and 'Estudante' or 'Sem emprego')),42,242,16,C.ink,210)
  text('AÇÕES NESTE ANO',42,295,12,C.muted); for i=1,3 do rect(42+(i-1)*68,316,60,9,i<=s.actions and C.accent or C.line,4) end
  text(s.actions..' de 3 disponíveis',42,335,14,C.muted); btn(42,370,212,47,s.alive and 'Avançar um ano' or 'Vida encerrada',function() local ok,msg=sim.advance(s); notice=msg or ''; if ok then save() end end,s.alive,true)
  text(s.alive and 'Use suas ações antes de avançar a idade.' or 'Abra Pessoas e escolha um filho vivo para continuar sua família.',42,435,14,C.muted,212)
  if not s.alive then btn(42,493,212,36,'Escolher herdeiro',function() tab='Pessoas'; local h=sim.heirs(s); selected=h[1] or 1; offset=math.floor((selected-1)/5)*5; socialPage=1 end,#sim.heirs(s)>0,true) end
  btn(42,548,212,36,'Salvar partida',function() if save() then notice='Partida salva.' end end,true); btn(42,593,212,36,'Nova vida',function() tab='Confirmar' end,true)
  panel(284,92,466,565)
- for i,t in ipairs({'Vida','Carreira','Pessoas','Saúde','Finanças'}) do local x=300+(i-1)*88; btn(x,108,84,42,t,function() tab=t end,true,tab==t) end
- if tab=='Vida' then home() elseif tab=='Carreira' then career() elseif tab=='Pessoas' then social() elseif tab=='Saúde' then health() elseif tab=='Finanças' then finance() else text('Começar outra vida?',302,190,24); text('A partida atual será substituída. Esta ação não pode ser desfeita.',302,240,16,C.muted,430); btn(302,310,208,42,'Confirmar',newlife,true,true); btn(520,310,212,42,'Cancelar',function() tab='Vida' end,true) end
+ for i,t in ipairs({'Vida','Carreira','Pessoas','Saúde','Finanças','Moradia'}) do local x=300+(i-1)*73; btn(x,108,70,42,t,function() tab=t end,true,tab==t) end
+ if tab=='Vida' then home() elseif tab=='Carreira' then career() elseif tab=='Pessoas' then social() elseif tab=='Saúde' then health() elseif tab=='Finanças' then finance() elseif tab=='Moradia' then residence() else text('Começar outra vida?',302,190,24); text('A partida atual será substituída. Esta ação não pode ser desfeita.',302,240,16,C.muted,430); btn(302,310,208,42,'Confirmar',newlife,true,true); btn(520,310,212,42,'Cancelar',function() tab='Vida' end,true) end
  panel(762,92,314,565); text('Diário de vida',780,114,24); text('Os acontecimentos mais recentes',780,150,12,C.muted)
  local y=183; for i,e in ipairs(s.log) do local _,lines=fonts[14]:getWrap(e.text,278); local h=#lines*18+39; if y+h>642 then break end; text(e.age..' anos',780,y,12,C.accent); text(e.text,780,y+19,14,C.ink,278); rect(780,y+h-8,278,1,C.line); y=y+h end
- text(notice~='' and notice or 'Protótipo 0.7 • Salvamento automático',24,674,14,C.muted,1052)
+ text(notice~='' and notice or 'Protótipo 0.8 • Salvamento automático',24,674,14,C.muted,1052)
  local event=sim.pending(s); if event then eventDialog(event) end
  love.graphics.pop()
 end

@@ -1,6 +1,7 @@
 -- Education and employment extension. No global state is modified.
 local base=require('economy')
 local core=require('sim')
+local places=require('places')
 local M=setmetatable({},{__index=base})
 M.skills={
  {key='technology',label='Tecnologia',cost=350},
@@ -41,7 +42,7 @@ function M.tuition(s) return tuition(s) end
 function M.interviewChance(s,id)
  local j=M.jobs[id]; if not j then return 0 end
  local skill=j.skill and s.career.skills[j.skill] or s.intel
- return math.min(95,math.max(15,math.floor(20+s.charisma*.35+skill*.45+math.min(s.edu,16))))
+ return math.min(95,math.max(15,math.floor(20+s.charisma*.35+skill*.45+math.min(s.edu,16)+places.jobBonus(s,j))))
 end
 local function fail(msg) return false,msg end
 function M.available(s,id,arg)

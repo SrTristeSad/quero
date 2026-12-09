@@ -1,4 +1,5 @@
 local M = {}
+local places=require('places')
 local first = {'Alexandre','Luan','Dante','Miguel','Theo','Caio','Lia','Helena','Mara','Sofia','Clara','Alice','Nina','Rafael','Ana','Joana'}
 local last = {'Silva','Santos','Oliveira','Souza','Lima','Costa','Almeida','Rocha'}
 local function pick(t) return t[math.random(#t)] end
@@ -21,7 +22,7 @@ M.jobs=jobs
 function M.monthlyPay(s)
  local j=jobs[s.job]; if not j then return 0 end
  local rank=s.career and s.career.rank or 1
- return math.floor(j.pay*(100+25*(rank-1))/100)
+ return places.salary(s,math.floor(j.pay*(100+25*(rank-1))/100))
 end
 local function log(s,txt) table.insert(s.log,1,{age=s.age,text=txt}); if #s.log>70 then table.remove(s.log) end end
 local function npc(relation,age,bond)
@@ -70,8 +71,8 @@ end
 function M.advance(s)
  if not s.alive then return false,'Esta vida terminou.' end
  s.age=s.age+1; s.actions=3; s.studied=false
- if s.job>0 then local j=jobs[s.job]; local income=M.monthlyPay(s)*12; local expenses=math.floor(income*0.65); s.money=s.money+income-expenses; log(s,'Trabalho: renda anual de R$ '..income..'; despesas de R$ '..expenses..'.')
- elseif s.age>=18 then local cost=math.min(s.money,1200); s.money=s.money-cost; if cost<1200 then adjust(s,'happy',-5) end
+ if s.job>0 then local j=jobs[s.job]; local income=M.monthlyPay(s)*12; local expenses=places.expense(s,math.floor(j.pay*12*(100+25*((s.career and s.career.rank or 1)-1))*65/10000)); local funds=s.money+income; s.money=math.max(0,funds-expenses); if s.economy and funds<expenses then s.economy.debt=s.economy.debt+expenses-funds end; log(s,'Trabalho: renda anual de R$ '..income..'; despesas de R$ '..expenses..'.')
+ elseif s.age>=18 then local required=places.expense(s,1200); local cost=math.min(s.money,required); s.money=s.money-cost; if cost<required then adjust(s,'happy',-5) end
  elseif chance(0.6) then s.money=s.money+100 end
  for i,n in ipairs(s.npcs) do if n.alive then
   n.age=n.age+1; n.bond=clamp(n.bond-math.random(0,3),0,100)

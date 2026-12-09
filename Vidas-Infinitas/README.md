@@ -1,4 +1,4 @@
-# Vidas Infinitas 0.7
+# Vidas Infinitas 0.8
 
 Simulador de vida com elementos de RPG, em Lua e LÖVE2D.
 
@@ -48,3 +48,10 @@ Oito modelos de eventos condicionais: projeto escolar, bolsa, missão profission
 - events.lua: motor e catálogo de acontecimentos.
 - test_events.lua: testes de regressão; execute `lua test_events.lua` e os testes anteriores.
 - Testes de execução e validação gráfica desta versão ainda pendentes.
+
+## Localização e moradia (0.8)
+Seis cidades fictícias em Brasil, Portugal e Uruguai; três tipos de bairro. A aba Moradia mostra índices de renda, despesas básicas e oportunidades de entrevista. A mudança exige idade adulta, uma ação e saldo; se possuir casa, venda-a primeiro. Mudança de cidade encerra o emprego atual, mas preserva escolaridade e habilidades. Parceiro e filhos menores acompanham o jogador; outros contatos mantêm sua localização. A sucessão conserva a residência do herdeiro. Salvamentos antigos começam na cidade padrão Vila Aurora, bairro Residencial (índices 100%). Os valores são fictícios, em reais para todos os países; não há vistos, câmbio, mapa explorável, aluguel por imóvel ou economia regional dos NPCs. Preços de bens continuam globais.
+- places.lua: catálogo regional.
+- world.lua: residência e mudança.
+- test_world.lua: regressões. Execute `lua test_world.lua`.
+- Testes de execução e validação gráfica ainda pendentes.

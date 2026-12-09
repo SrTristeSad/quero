@@ -1,5 +1,6 @@
 -- Financial simulation; all amounts are integer fictional reais.
 local base=require('family')
+local places=require('places')
 local M={jobs=base.jobs,encode=base.encode,heirs=base.heirs}
 local catalog={
  house={label='Casa',price=90000,resale=81000,yearly=1800},
@@ -93,7 +94,7 @@ function M.advance(s)
  end
  local maintenance=0
  for key,a in pairs(catalog) do if e.assets[key] then maintenance=maintenance+a.yearly end end
- local family=M.dependents(s)*1200
+ local family=places.expense(s,M.dependents(s)*1200)
  local interest=math.floor(e.debt*8/100)
  e.debt=e.debt+interest
  charge(s,maintenance+family)
