@@ -10,6 +10,7 @@ local W,H=720,900
 local state,screen,notice='','menu',''
 local buttons,fonts={},{}
 local selected,page=1,1
+local peopleFilter='living'
 local childSelected,childPage=1,1
 local historyPage=1
 local tradeGive,tradeTake,tradeQty=1,3,1
@@ -105,7 +106,7 @@ local function menu()
         sound.set((sound.mode+1)%3); love.filesystem.write('audio.txt',tostring(sound.mode))
     end)
     text(saveWarning~='' and saveWarning or notice,22,760,16,palette.danger,676)
-    text('VERSÃO 0.22  •  LÖVE 2D',22,850,12,palette.muted,676,'center')
+    text('VERSÃO 0.23  •  LÖVE 2D',22,850,12,palette.muted,676,'center')
 end
 local function newconfirmScreen()
     text('NOVA HISTÓRIA',22,100,30,palette.accent,676,'center')
@@ -115,7 +116,7 @@ local function newconfirmScreen()
 end
 local function navigate(id)
     if id=='politics' and state.settlement.founded==0 then notice='Funde seu assentamento para acessar o governo.'; return end
-    if id=='people' then page=1 elseif id=='family' then childPage=1 elseif id=='storylog' then storyPage=1 elseif id=='settlement' then campPage=1 end
+    if id=='people' then page=1; peopleFilter='living' elseif id=='family' then childPage=1 elseif id=='storylog' then storyPage=1 elseif id=='settlement' then campPage=1 end
     screen=id; notice=''
 end
 local function game()
@@ -203,11 +204,16 @@ end
 local function peopleScreen()
     local s=state
     text('SOBREVIVENTES',22,20,30,palette.accent)
-    text('Moradores: '..sim.people.count(s)..' / '..sim.people.capacity(s)..'   •   Conhecidos: '..#s.people,22,65,16,palette.muted)
-    local count=#s.people
+    local P=sim.people
+    text('Moradores: '..P.count(s)..'/'..P.capacity(s)..' • Vivos: '..P.living(s.people),22,65,16,palette.muted,450)
+    button(480,54,218,39,peopleFilter=='living' and 'Ver falecidos' or 'Ver vivos',nil,function()
+        peopleFilter=peopleFilter=='living' and 'dead' or 'living'; page=1; selected=0; notice=''
+    end)
+    local roster=P.list(s.people,peopleFilter)
+    local count=#roster
     local maxpage=math.max(1,math.ceil(count/6)); page=math.min(page,maxpage)
     for i=(page-1)*6+1,math.min(page*6,count) do
-        local n=s.people[i]; local id=n.id
+        local n=roster[i]; local id=n.id
         local status=({camp='Abrigo',away='Fora do abrigo',dead='Falecido'})[n.status]
         local y=105+((i-1)%6)*58
         button(22,y,676,53,n.name..' • '..n.age..' anos',n.job..' / '..status..' / Confiança '..n.trust..'%',function() selected=id; notice='' end)
@@ -217,6 +223,9 @@ local function peopleScreen()
     button(538,460,160,36,'Próxima',nil,function() page=math.min(maxpage,page+1) end)
     text(page..' / '..maxpage,200,469,14,palette.muted,320,'center')
     local n=sim.people.get(s,selected)
+    if not n or (peopleFilter=='dead')~=(n.status=='dead') then
+        n=roster[(page-1)*6+1]; selected=n and n.id or 0
+    end
     if n then
         rect(palette.panel,22,511,676,278,8)
         text(n.name..' • '..n.job,36,524,22,palette.accent)
@@ -242,7 +251,7 @@ local function peopleScreen()
                 end
             end
         end
-    else text('Explore para encontrar outros sobreviventes.',22,540,16,palette.muted,676,'center') end
+    else text(peopleFilter=='dead' and 'Nenhum falecido registrado.' or 'Explore para encontrar outros sobreviventes.',22,540,16,palette.muted,676,'center') end
     text(saveWarning~='' and saveWarning or notice,22,803,14,palette.danger,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
 end
