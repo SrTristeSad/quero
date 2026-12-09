@@ -173,6 +173,27 @@ for day=2,365 do independent.day=day; sim.factions.daily(independent,function() 
 assert(independent.factions[1].population>pop)
 assert(independent.factions[2].leader>1 and independent.factions[2].known==0)
 assert(old.factions[1].known==0)
+-- Assentamento próprio: fundação, funções, expansão, ataque e salvamento.
+local camp2=sim.new(1); camp2.food=500; camp2.water=500; camp2.materials=100
+assert(not sim.settlementAction(camp2,'found'))
+camp2.shelter=3
+for i=1,2 do
+    local n=P.meet(camp2); n.trait='Corajoso'; assert(sim.choose(camp2,'invite'))
+end
+assert(sim.settlementAction(camp2,'found') and camp2.settlement.founded==1)
+assert(sim.settlementAction(camp2,'housing') and P.capacity(camp2)==6)
+assert(sim.settlementAction(camp2,'assign',1,2))
+assert(sim.settlementAction(camp2,'assign',2,6))
+assert(sim.settlement.guard(camp2)==1)
+local stock=camp2.food
+assert(sim.settlement.work(camp2,camp2.people[1],function() end) and camp2.food>stock)
+assert(sim.settlementAction(camp2,'policy',nil,2))
+assert(sim.settlementAction(camp2,'defense'))
+local savedCamp=assert(sim.decode(sim.encode(camp2)))
+assert(savedCamp.settlement.housing==1 and sim.settlement.role(savedCamp,2)==6)
+camp2.day=14; sim.settlement.daily(camp2,function() end)
+assert(camp2.settlement.raids==1)
+assert(old.settlement.founded==0)
 for seed=1,100 do
     math.randomseed(seed); local x=sim.new(seed%3+1)
     for i=1,100 do
