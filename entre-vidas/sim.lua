@@ -3,6 +3,8 @@ local economy=require("economy")
 local city=require("city")
 local life=require("npc_life")
 local health=require("health")
+local legacy=require("legacy")
+M.estate=legacy.estate
 M.npcJob=life.job;M.npcProperty=life.property;M.present=life.present
 M.homes=city.homes;M.places=city.places;M.assets=city.assets;M.housingCost=city.housingCost;M.livingCost=city.cost
 M.jobs=economy.jobs
@@ -45,7 +47,7 @@ local function bonus(a,b) return compatible(a,b) and 12 or (a.curiosity-70)*.35 
 function M.new(gender,orientation)
  local s={gender=gender,orientation=orientation,age=18,week=1,money=500,energy=3,reputation=70,log={"Sua vida adulta começa."},links={},children={},plans={},people={
  npc("Rafael","Homem",26,"Vizinho"),npc("Helena","Mulher",25,"Vizinha"),npc("Lia","Mulher",22,"Amiga"),npc("Dante","Homem",23,"Amigo")}}
- economy.init(s);city.init(s);life.ensure(s);health.ensure(s);add(s,1,2,"Casamento",75);return s
+ economy.init(s);city.init(s);life.ensure(s);health.ensure(s);legacy.ensure(s);add(s,1,2,"Casamento",75);return s
 end
 function M.status(s,i)
  if not actor(s,i).vitals.alive then return "Falecido(a)" end
@@ -96,6 +98,8 @@ local function meet(s,place)
  return true,n.name.." foi adicionado aos contatos.",#s.people
 end
 function M.act(s,id,i)
+ if id=="inherit" then return legacy.successor(s,i,log) end
+ if id=="will" then return legacy.setWill(s,i) end
  if not s.vitals.alive then return false,"Esta vida chegou ao fim." end
  local h,msg=health.act(s,id,log)
  if h~=nil then return h,msg end
@@ -109,6 +113,7 @@ function M.act(s,id,i)
  local handled,msg=economy.act(s,id,i,log)
  if handled~=nil then return handled,msg end
  local n=s.people[i]; if not n or not n.vitals.alive or n.age<18 or s.age<18 then return false,"Contato indisponível." end
+ if s.legacy.kin[i] and id~="talk" then return false,"Este contato pertence à sua família." end
  local r=M.link(s,0,i)
  if id=="stop" then if not r and not n.interest then return false,"Não há romance." end;if r then remove(s,r) end;n.interest=false;log(s,"Você encerrou o romance com "..n.name..".");return true end
  if s.energy<=0 then return false,"Avance a semana." end
@@ -182,7 +187,8 @@ function M.advance(s)
  if not s.vitals.alive then return false,"Esta vida chegou ao fim." end
  s.week=s.week+1;s.energy=3
  economy.week(s,log,city.cost(s))
- if (s.week-1)%52==0 then s.age=s.age+1;for _,n in ipairs(s.people) do if n.vitals.alive then n.age=n.age+1 end end end
+ s.age=18+math.floor((s.week-s.legacy.birthWeek)/52)
+ if (s.week-1)%52==0 then for _,n in ipairs(s.people) do if n.vitals.alive then n.age=n.age+1 end end end
  local function bereavement(i)
   for _,r in ipairs(M.connections(s,i)) do
    local survivor=actor(s,other(r,i))
@@ -223,7 +229,7 @@ function M.advance(s)
   elseif s.week>=p.due then
    local gender=pick({"Homem","Mulher"})
    local child={id=#s.children+1,name=pick(names[gender]),gender=gender,born=s.week,parents={0,p.partner},care=100}
-   s.children[#s.children+1]=child;table.remove(s.plans,i);log(s,"A família cresceu: "..child.name.." chegou.")
+   legacy.childProfile(s,child);s.children[#s.children+1]=child;table.remove(s.plans,i);log(s,"A família cresceu: "..child.name.." chegou.")
   end
  end
  local cost=0
