@@ -129,6 +129,26 @@ dynasty.age=94; dynasty.day=heir.born+95*365-1; dynasty.hour=23
 assert(sim.act(dynasty,'sleep') and dynasty.dead==1 and heir.health==0)
 assert(not sim.succeed(dynasty,1))
 assert(old.legacy.current==0)
+-- Escambo: agenda, preços marginais, conservação de recursos e migração.
+local merchant=sim.new(1)
+merchant.food=200; merchant.water=200; merchant.materials=200
+assert(not sim.trade.active(merchant))
+local waiting=assert(sim.fastForward(merchant,7,true))
+assert(waiting.hours==40 and merchant.day==3 and sim.trade.active(merchant))
+assert(merchant.trade.visits==1 and merchant.trade.untilDay==5)
+local cost=assert(sim.trade.quote(merchant,'materials','medicine',1))
+local beforeM,beforeMed=merchant.materials,merchant.medicine
+local stockM,stockMed=merchant.trade.stock.materials,merchant.trade.stock.medicine
+assert(sim.tradeAction(merchant,'materials','medicine',1))
+assert(merchant.materials==beforeM-cost and merchant.medicine==beforeMed+1)
+assert(merchant.trade.stock.materials==stockM+cost and merchant.trade.stock.medicine==stockMed-1)
+assert(not sim.tradeAction(merchant,'food','food',1))
+assert(not sim.tradeAction(merchant,'food','water',0))
+local merchantCopy=assert(sim.decode(sim.encode(merchant)))
+assert(merchantCopy.trade.deals==1 and merchantCopy.trade.stock.medicine==stockMed-1)
+merchant.day=5; sim.trade.daily(merchant,function() end)
+assert(not sim.trade.active(merchant) and merchant.trade.nextDay==11)
+assert(old.trade.visits==0)
 for seed=1,100 do
     math.randomseed(seed); local x=sim.new(seed%3+1)
     for i=1,100 do
