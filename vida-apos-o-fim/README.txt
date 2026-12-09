@@ -1,4 +1,4 @@
-VIDA APÓS O FIM — Protótipo 0.22
+VIDA APÓS O FIM — Protótipo 0.23
 
 Como jogar no Windows:
 1. Instale LÖVE 11.5: https://love2d.org/
@@ -14,6 +14,7 @@ save_store.lua: gravação verificada e recuperação de salvamentos.
 run_tests.lua: executa todas as suítes de teste.
 build.py: empacota exclusivamente os arquivos do jogo em um .love.
 build_windows.py: cria um ZIP portátil Windows a partir do runtime oficial.
+population.lua: renovação de NPCs, arquivo histórico e migração de liderança.
 clock.lua: avanço horário, desgaste de necessidades, mudança de dia e interrupção por morte.
 test_packaging.py: testes estruturais dos empacotadores, usando runtime simulado.
 main.lua: interface e integração com LÖVE.
@@ -92,3 +93,5 @@ Windows portátil (geração local):
 3. Extraia Vida-Apos-o-Fim-Windows.zip e execute Vida-Apos-o-Fim.exe; mantenha as DLLs junto ao executável. O runtime deve ser da arquitetura desejada. Não é necessário instalar LÖVE separadamente no computador que receber o pacote gerado.
 4. Teste do empacotador: py test_packaging.py. Testes Lua: lua run_tests.lua ou texlua run_tests.lua.
 O script valida a estrutura do ZIP e o arquivo de jogo incorporado; não confirma a execução do binário Windows. Não inclui o runtime no repositório.
+
+Novidades 0.23: limite de 40 sobreviventes vivos conhecidos separado do arquivo de até 4.096 identidades permanentes. NPCs falecidos não impedem novos encontros e seus identificadores nunca são reutilizados, preservando referências de parentesco, eventos e eleições. A tela Sobreviventes permite alternar entre vivos e falecidos. Mortes de desconhecidos fora do abrigo não interrompem a rotina automática, a menos que alterem vínculos ou outra condição que exija atenção. Formato V18 lê V1–V17 e migra o antigo identificador 41 do conselho provisório para 4097, permitindo NPCs com ID 41 ou superior. O arquivo continua limitado a 4.096 registros; a população não é infinita. Testes de renovação e integração adicionados.
