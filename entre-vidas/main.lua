@@ -32,7 +32,7 @@ end
 function love.draw()
  love.graphics.clear(.96,.96,.98);buttons={}
  local w,h=love.graphics.getDimensions()
- text("ENTRE VIDAS | Protótipo 0.5",24,20,500)
+ text("ENTRE VIDAS | Protótipo 0.6",24,20,500)
  if not s then
   text("Crie seu personagem adulto",24,70)
   button(24,110,240,"Gênero: "..gender,function() gender=gender=="Homem" and "Mulher" or "Homem" end)
@@ -78,9 +78,9 @@ function love.draw()
   for i,place in ipairs(sim.places) do
    local idx=i
    local col=(i-1)%2;local row=math.floor((i-1)/2)
-   button(24+col*230,502+row*39,220,place.name.." | R$ "..place.cost,function()
-    local ok,msg=sim.act(s,"visit",idx);notice=msg or ""
-    if ok then selected=#s.people;page=math.ceil(selected/5);view="people";persist(s) end
+   button(24+col*230,502+row*39,220,place.name.." R$ "..place.cost.." ("..#sim.present(s,idx).."),function()
+    local ok,msg,contact=sim.act(s,"visit",idx);notice=msg or ""
+    if ok then selected=contact;page=math.ceil(selected/5);view="people";persist(s) end
    end)
   end
  elseif view=="economy" then
@@ -119,7 +119,9 @@ function love.draw()
  local n=s.people[selected]
  text(n.name.." | "..n.age.." anos",246,178,242)
  text(n.relation.." | "..n.personality,246,198,242)
- text(n.district,24,516,210)
+ text(n.district,24,514,210)
+ text(sim.npcJob(n),24,534,210)
+ text("Local: "..sim.places[n.life.routine].name,24,554,210)
  text("Confiança: "..n.trust.." | Atração: "..n.attraction,246,220,242)
  local status=sim.status(s,selected)
  if #status>75 then status="Vários vínculos; consulte os contatos." end
@@ -135,8 +137,17 @@ function love.draw()
  if view~="city" then text("Vínculos: "..#sim.connections(s,0),24,577,210) end
  text(notice,24,view=="city" and 625 or 602,450)
  text(saveError~="" and saveError or "Salvamento automático ativo.",24,h-30,w-48)
- local x=500; text(view=="economy" and "Extrato financeiro" or "Diário",x,178,w-x-20)
- local y=208
+ local x=500; local y=208
+ if view=="people" then
+  local n=s.people[selected]
+  text("Vida de "..n.name,x,178,w-x-20)
+  text("Profissão: "..sim.npcJob(n),x,208,w-x-20)
+  text("Saldo: R$ "..n.life.money.." | Dívida: R$ "..n.life.debt,x,232,w-x-20)
+  text("Moradia: "..sim.homes[n.life.home].name..(n.life.owned and " (própria)" or " (alugada)"),x,256,w-x-20)
+  text("Local habitual: "..sim.places[n.life.routine].name,x,280,w-x-20)
+  text("Reencontros: "..n.life.encounters,x,304,w-x-20)
+  text("Diário",x,342,w-x-20);y=372
+ else text(view=="economy" and "Extrato financeiro" or "Diário",x,178,w-x-20) end
  local entries=s.log
  if view=="economy" then entries={};for _,e in ipairs(s.finance.history) do entries[#entries+1]="Semana "..e.week..": "..e.label.." | "..(e.amount>0 and "+" or "").."R$ "..e.amount end end
  for _,entry in ipairs(entries) do
