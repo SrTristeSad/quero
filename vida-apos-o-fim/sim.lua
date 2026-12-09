@@ -3,6 +3,8 @@ local people=require('people')
 M.people=people
 local character=require('character')
 M.character=character
+local family=require('family')
+M.family=family
 local clamp = function(v,a,b) return math.max(a,math.min(b,v)) end
 local function log(s,t)
     table.insert(s.log,1,t)
@@ -20,7 +22,7 @@ function M.new(origin,draft)
     if not o then return nil end
     local q=character.make(o.name,draft)
     if not q then return nil end
-    return {character=q,people={},encounter=0,origin=o.name, day=1,hour=8,age=draft and draft.age or 28,health=100, hunger=85, thirst=85, energy=100, morale=75, food=o.food,water=o.water,medicine=o.medicine,materials=o.materials,skill=o.skill, shelter=1, trust=0,companion=0, infected=0,dead=0, pending=0, log={'Você encontrou um abrigo improvisado. O mundo não é mais o mesmo.'}}
+    return {family=family.new(),character=q,people={},encounter=0,origin=o.name, day=1,hour=8,age=draft and draft.age or 28,health=100, hunger=85, thirst=85, energy=100, morale=75, food=o.food,water=o.water,medicine=o.medicine,materials=o.materials,skill=o.skill, shelter=1, trust=0,companion=0, infected=0,dead=0, pending=0, log={'Você encontrou um abrigo improvisado. O mundo não é mais o mesmo.'}}
 end
 local function attr(s,id) return s.character.attrs[id] end
 local function award(s,n)
@@ -38,6 +40,7 @@ local function advance(s,h)
         s.hour=s.hour-24; s.day=s.day+1
         if (s.day-1)%365==0 then s.age=s.age+1 end
         people.daily(s,log)
+        family.daily(s,log)
         if roll(25) then stat(s,'morale',-5); log(s,'Gritos distantes interromperam o silêncio da noite.') end
     end
     if s.hunger==0 then stat(s,'health',-h*2) end
@@ -117,6 +120,14 @@ function M.interact(s,id,action)
     end
     return ok,msg
 end
+function M.familyAction(s,action,id)
+    if s.dead==1 or s.pending~=0 then return false,'Ação indisponível.' end
+    local ok,msg
+    if action=='birth' or action=='adopt' then ok,msg=family.plan(s,action,log)
+    else ok,msg=family.care(s,id,action,log) end
+    if ok then advance(s,2) end
+    return ok,msg
+end
 function M.choose(s,id)
     people.init(s)
     if s.dead==1 or s.pending~=1 then return false,'Nenhum encontro ativo.' end
@@ -130,24 +141,25 @@ end
 local keys={'day','hour','age','health','hunger','thirst','energy','morale','food','water','medicine','materials','skill','shelter','trust','companion','infected','dead','pending'}
 function M.encode(s)
     people.init(s)
-    local out={'V4',s.origin}
+    local out={'V5',s.origin}
     for _,k in ipairs(keys) do out[#out+1]=tostring(s[k]) end
     out[#out+1]=tostring(#s.people); out[#out+1]=tostring(s.encounter)
     for _,n in ipairs(s.people) do out[#out+1]=people.encode(n) end
     out[#out+1]=character.encode(s.character)
+    for _,v in ipairs(family.encode(s)) do out[#out+1]=v end
     for _,v in ipairs(s.log) do out[#out+1]=v end
     return table.concat(out,'\n')
 end
 function M.decode(str)
     if type(str)~='string' then return nil end
     local lines={}; for v in str:gmatch('[^\n]+') do lines[#lines+1]=v end
-    if lines[1]~='V1' and lines[1]~='V2' and lines[1]~='V3' and lines[1]~='V4' then return nil end
+    if lines[1]~='V1' and lines[1]~='V2' and lines[1]~='V3' and lines[1]~='V4' and lines[1]~='V5' then return nil end
     local s={origin=lines[2],log={}}
     local valid=false; for _,o in ipairs(M.origins) do if s.origin==o.name then valid=true end end
     if not valid then return nil end
     for i,k in ipairs(keys) do local n=tonumber(lines[i+2]); if not n or n~=n or n<0 or n==math.huge then return nil end; s[k]=n end
     local pos=#keys+3
-    if lines[1]=='V2' or lines[1]=='V3' or lines[1]=='V4' then
+    if lines[1]=='V2' or lines[1]=='V3' or lines[1]=='V4' or lines[1]=='V5' then
         local count,enc=tonumber(lines[pos]),tonumber(lines[pos+1]); pos=pos+2
         if not count or count<0 or count>40 or count%1~=0 or not enc or enc<0 or enc%1~=0 then return nil end
         s.people={}; s.encounter=enc
@@ -163,10 +175,14 @@ function M.decode(str)
         if partners>1 then return nil end
         people.sync(s)
     else people.init(s) end
-    if lines[1]=='V3' or lines[1]=='V4' then
+    if lines[1]=='V3' or lines[1]=='V4' or lines[1]=='V5' then
         s.character=character.decode(lines[pos]); pos=pos+1
         if not s.character then return nil end
     else s.character=character.make(s.origin) end
+    if lines[1]=='V5' then
+        s.family,pos=family.decode(s,lines,pos)
+        if not s.family or family.occupied(s)>people.capacity(s) then return nil end
+    else s.family=family.new() end
     for i=pos,math.min(#lines,pos+11) do s.log[#s.log+1]=lines[i] end
     return s
 end
