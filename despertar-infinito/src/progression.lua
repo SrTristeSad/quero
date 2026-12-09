@@ -1,15 +1,26 @@
 local M = {}
+local A = require("src.awakening")
+M.awaken = A.awaken
 local ranks = {"E", "D", "C", "B", "A", "S"}
 local thresholds = {0, 10, 25, 45, 75, 120}
-function M.new(name)
-    return {name=name, age=18, months=0, level=1, xp=0, rank="E",
-        strength=5, mana=5, endurance=5, skill=1, money=0}
+function M.new(name, options)
+    local p={name=name, age=18, months=0, level=1, xp=0, rank="E",
+        strength=5, mana=5, endurance=5, skill=1, money=0,
+        awakened=true, class="Indefinida", affinity="Neutra",
+        talent="Comum", talentFactor=1, abilities={}}
+    if options and options.civilian then
+        p.awakened=false
+        p.rank,p.level,p.class,p.affinity,p.talent=nil,0,nil,nil,nil
+        p.mana=0
+    end
+    return p
 end
 function M.required(level)
     return 50 + 25 * (level - 1)
 end
 function M.gain(person, xp)
     assert(type(xp)=="number" and xp>=0 and xp<math.huge, "XP invalida")
+    if not person.awakened then return 0 end
     person.xp = person.xp + xp
     local gained=0
     while person.xp >= M.required(person.level) do
@@ -23,6 +34,7 @@ function M.gain(person, xp)
     return gained
 end
 function M.evaluate(person)
+    if not person.awakened then return nil end
     local power = person.strength + person.mana + person.endurance - 15
     for i=#ranks,1,-1 do
         if power>=thresholds[i] then
@@ -32,15 +44,21 @@ function M.evaluate(person)
     end
 end
 function M.act(person, action)
+    if not person.awakened and (action=="train" or action=="raid") then return false end
+    local factor=person.talentFactor or 1
     if action=="train" then
         person.skill=person.skill+1
-        M.gain(person,35)
+        M.gain(person,math.floor(35*factor))
+        A.practice(person,person.activeAbility,20)
     elseif action=="work" then
         person.money=person.money+80
-        M.gain(person,20)
+        M.gain(person,math.floor(20*factor))
     elseif action=="raid" then
         person.money=person.money+120
-        M.gain(person,55)
+        M.gain(person,math.floor(55*factor))
+        A.practice(person,person.activeAbility,15)
+    elseif action=="wait" then
+        -- O tempo passa mesmo sem atividades.
     else
         return false
     end

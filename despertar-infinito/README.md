@@ -22,3 +22,12 @@ Ainda não inclui salvamento, combate completo, família, guildas ou geração d
 
 ## Escopo
 Toda alteração deste projeto deve permanecer dentro de `despertar-infinito/`. Não alterar os demais projetos do repositório.
+
+## Protótipo 0.2
+- Vida adulta inicial como civil, com trabalho e passagem do tempo antes do despertar.
+- Despertar probabilístico; NPCs também podem despertar.
+- Seis classes iniciais, sete afinidades e três talentos. Classes não bloqueiam o aprendizado de outras habilidades.
+- Habilidades têm nível e XP independentes; treino e expedições aumentam a prática.
+- Rank inicialmente não avaliado; avaliação oficial separada.
+- Testes: `lua tests/progression.lua` e `lua tests/awakening.lua`.
+- Probabilidades, idade inicial, custos e nomes são parâmetros de protótipo. Expedições continuam abstratas e não há salvamento.
