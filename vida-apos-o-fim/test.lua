@@ -51,6 +51,29 @@ assert(legacyNPC.bond==1 and legacyNPC.romance==0 and legacyNPC.affinity==0)
 local broken=sim.new(1); local b=P.meet(broken); b.trait='Corajoso'; assert(sim.choose(broken,'invite'))
 b.bond=1; b.romance=1; b.since=1; b.trust=5; broken.food=0; broken.water=0; broken.hour=23
 assert(sim.act(broken,'sleep') and b.romance==3 and not P.activePartner(broken))
+-- Família: chegada, vagas, cuidados e persistência.
+local F=sim.family
+local home=sim.new(1)
+local spouse=P.meet(home); spouse.trait='Corajoso'; assert(sim.choose(home,'invite'))
+spouse.bond=1; spouse.romance=2; spouse.since=1; spouse.trust=100; spouse.affinity=100
+home.day=10; home.food=1000; home.water=1000
+local random=math.random
+math.random=function(a,b) if b then return a else return 1 end end
+assert(sim.familyAction(home,'birth'))
+math.random=random
+assert(home.family.pending and home.family.pending.due==290 and F.occupied(home)==2)
+assert(not sim.familyAction(home,'adopt'))
+local other=P.meet(home); other.trait='Corajoso'; assert(not sim.choose(home,'invite')); assert(sim.choose(home,'leave'))
+local restoredFamily=assert(sim.decode(sim.encode(home)))
+assert(restoredFamily.family.pending.due==290)
+for day=11,290 do home.day=day; F.daily(home,function() end) end
+local kid=assert(home.family.children[1]); assert(kid.born==290 and kid.health==100 and not home.family.pending)
+assert(not sim.familyAction(home,'teach',1))
+home.day=290+5*365; assert(sim.familyAction(home,'teach',1)); assert(kid.education==5)
+assert(sim.familyAction(home,'bond',1)); assert(kid.bond==58)
+kid.health=50; assert(sim.familyAction(home,'heal',1)); assert(kid.health==75)
+local savedFamily=assert(sim.decode(sim.encode(home))); assert(savedFamily.family.children[1].education==5)
+assert(#old.family.children==0)
 for seed=1,100 do
     math.randomseed(seed); local x=sim.new(seed%3+1)
     for i=1,100 do
