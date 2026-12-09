@@ -69,7 +69,7 @@ local function menu()
             local s=sim.decode(love.filesystem.read('save.txt')); if s then state=s; screen='game'; notice='' else notice='Não foi possível ler o salvamento.' end
         end)
     end
-    text('PROTÓTIPO 0.13  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
+    text('PROTÓTIPO 0.14  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
     text(notice,36,690,16,palette.danger,648,'center')
 end
 local function game()
@@ -264,6 +264,7 @@ local function farmScreen()
     local s=state; local f=s.farm; local F=sim.farm
     local season,rain=F.season(s.day)
     text('PRODUÇÃO DO ABRIGO',22,22,30,palette.accent)
+    button(475,20,223,42,'Criação de animais',nil,function() screen='animals'; notice='' end)
     text(season..' • Abrigo nível '..s.shelter..' • Dia '..s.day,22,76,18,palette.muted)
     text('Alimento: '..s.food..'   Água: '..s.water..'   Materiais: '..s.materials,22,114,18,palette.text)
     local function build(id)
@@ -289,6 +290,32 @@ local function farmScreen()
     text('A captação e a irrigação acontecem antes do consumo diário dos moradores. A horta pausa se faltar água. A produção continua no avanço automático do tempo.',22,625,16,palette.muted,676)
     text(notice,22,735,16,palette.danger,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
+end
+local function animalsScreen()
+    local s=state; local A=sim.animals; local a=s.animals
+    text('CRIAÇÃO DE ANIMAIS',22,22,30,palette.accent)
+    text('Instalações: '..a.pen..' / '..s.shelter..' • Materiais: '..s.materials,22,75,16,palette.muted,676)
+    local function act(action,id)
+        local ok,msg=sim.animalAction(s,action,id); notice=msg or (ok and 'Ação concluída.' or '')
+        if ok then save() end
+        if s.dead==1 then screen='game' end
+    end
+    button(22,110,676,55,'Ampliar instalações',(4+2*a.pen)..' materiais • 4h',function() act('pen') end)
+    for i,d in ipairs(A.defs) do
+        local id=i; local h=a.herds[i]; local y=190+(i-1)*255
+        local f,w=A.needs(h,d)
+        rect(palette.panel,22,y,676,240,8)
+        text(d.name..' • '..A.count(h)..' / '..A.capacity(s,i),36,y+12,22,palette.accent,648)
+        text('Fêmeas: '..h.female..' • Machos: '..h.male..' • Filhotes: '..h.young,36,y+50,16,palette.text,648)
+        text('Saúde: '..h.health..'% • Consumo: '..math.max(0,f-s.farm.garden)..' alimentos + '..w..' águas/dia',36,y+81,14,palette.muted,648)
+        text(d.product..' produzidos: '..h.output..' • Carne: '..h.meat..' • Reprodução: '..h.cycle..'/'..d.cycle,36,y+110,14,palette.muted,648)
+        if h.young>0 then text('Maturação: '..h.age..'/'..d.mature..' dias',36,y+137,14,palette.muted) end
+        button(36,y+168,314,55,'Comprar casal',d.cost..' materiais • caravana',function() act('buy',id) end)
+        button(368,y+168,316,55,'Abater adulto','+'..d.meat..' alimentos',function() act('harvest',id) end)
+    end
+    text(notice,22,725,14,palette.accent,676)
+    text('Ovos, leite e carne entram no estoque de alimentos. A horta fornece parte da alimentação dos animais.',22,765,14,palette.muted,676)
+    button(22,850,180,39,'Voltar',nil,function() screen='farm'; notice='' end)
 end
 local function settlementScreen()
     local s=state; local c=s.settlement; local S=sim.settlement
@@ -533,7 +560,7 @@ end
 function love.draw()
     local sw,sh=g.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2
     g.clear(palette.bg); buttons={}; g.push(); g.translate(ox,oy); g.scale(scale)
-    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() elseif screen=='settlement' then settlementScreen() elseif screen=='territory' then territoryScreen() elseif screen=='politics' then politicsScreen() elseif screen=='resign' then resignScreen() else game() end
+    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() elseif screen=='settlement' then settlementScreen() elseif screen=='territory' then territoryScreen() elseif screen=='politics' then politicsScreen() elseif screen=='resign' then resignScreen() elseif screen=='animals' then animalsScreen() else game() end
     g.pop()
 end
 function love.mousepressed(x,y,b)
@@ -545,7 +572,8 @@ function love.keypressed(k)
     if screen=='create' and k=='backspace' then
         local b=utf8.offset(draft.name,-1); if b then draft.name=draft.name:sub(1,b-1) end
     elseif k=='escape' then
-        if screen=='resign' then screen='politics'; notice=''
+        if screen=='animals' then screen='farm'; notice=''
+        elseif screen=='resign' then screen='politics'; notice=''
         elseif screen=='politics' then screen='settlement'; notice=''
         elseif screen=='settlement' or screen=='territory' then screen='factions'; notice=''
         elseif screen=='history' or screen=='inherit' then screen='family'; notice=''
