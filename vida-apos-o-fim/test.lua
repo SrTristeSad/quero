@@ -74,6 +74,23 @@ assert(sim.familyAction(home,'bond',1)); assert(kid.bond==58)
 kid.health=50; assert(sim.familyAction(home,'heal',1)); assert(kid.health==75)
 local savedFamily=assert(sim.decode(sim.encode(home))); assert(savedFamily.family.children[1].education==5)
 assert(#old.family.children==0)
+-- Rotina: duração, reservas, recuperação, interrupções e persistência.
+local routine=sim.new(1)
+routine.food=500; routine.water=500
+local result=assert(sim.fastForward(routine,30))
+assert(result.hours==720 and routine.day==31 and routine.hour==8 and routine.health==100)
+assert(result.food>0 and result.water>0 and routine.food==500-result.food and routine.water==500-result.water)
+assert(sim.decode(sim.encode(routine)))
+local year=sim.new(1); year.food=1000; year.water=1000
+assert(sim.fastForward(year,365).hours==8760 and year.age==29)
+local hungry=sim.new(1); hungry.food=0; hungry.hunger=60
+local stop=assert(sim.fastForward(hungry,7)); assert(stop.hours==0 and hungry.day==1 and hungry.hour==8)
+hungry.infected=1; assert(sim.fastForward(hungry,1).hours==0)
+assert(not sim.fastForward(hungry,366))
+local newborn=sim.new(1); local parent=P.meet(newborn); parent.trait='Corajoso'; assert(sim.choose(newborn,'invite'))
+newborn.food=100; newborn.water=100; newborn.family.pending={parent=parent.id,due=2,mode='birth',health=100}
+local arrival=assert(sim.fastForward(newborn,7))
+assert(arrival.hours==15 and #newborn.family.children==1 and newborn.day==2)
 for seed=1,100 do
     math.randomseed(seed); local x=sim.new(seed%3+1)
     for i=1,100 do
