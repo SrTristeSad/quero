@@ -223,7 +223,7 @@ function love.draw()
  U.panel(16,top,198,ph)
  local yy=top+15
  for _,a in ipairs(nav) do local id=a[1];local title=a[2]..(id=="social" and s.social.event and " (!)" or "")
-  yy=btn(title,27,yy,176,function() go(id) end,view==id and "selected" or nil,s.vitals.alive or id=="family")
+  U.button(title,27,yy,176,32,function() go(id) end,view==id and "selected" or nil,s.vitals.alive or id=="family");yy=yy+38
  end
  yy=btn("Avançar semana",27,yy+5,176,nextWeek,"primary",s.vitals.alive)
  if confirmNew then
