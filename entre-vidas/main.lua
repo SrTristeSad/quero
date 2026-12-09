@@ -37,7 +37,7 @@ local function heading(t,x,y,w,sub)
 end
 local function para(t,x,y,w,tone) return y+txt(t,x,y,w,"body",tone)+12 end
 local function btn(t,x,y,w,fn,style,enabled)
- U.button(t,x,y,w,40,fn,style,enabled);return y+48
+ U.button(t,x,y,w,U.mobile and 44 or 40,fn,style,enabled);return y+48
 end
 local function action(t,id,arg,x,y,w,style,enabled)
  return btn(t,x,y,w,function() act(id,arg) end,style,enabled)
@@ -206,16 +206,51 @@ end
 function love.draw()
  U.begin();local w,h=U.w,U.h
  if not s then
-  local x=(w-420)/2;local y=math.max(30,(h-360)/2)
-  U.panel(x-24,y-24,468,350)
-  y=heading("Entre Vidas",x,y,420,"Simulador de vida adulta • 0.13")
-  y=choose("Gênero",{"Homem","Mulher"},gender=="Homem" and 1 or 2,function(i) gender=i==1 and "Homem" or "Mulher" end,x,y,420)
-  y=choose("Orientação",sim.orientations,orientation,function(i) orientation=i end,x,y,420)
-  y=btn("Começar aos 18 anos",x,y+12,420,function() s=sim.new(gender,sim.orientations[orientation]);selected=1;go("home");persist() end,"primary")
+  local width=math.min(420,w-48);local x=(w-width)/2;local y=math.max(30,(h-360)/2)
+  U.panel(x-16,y-20,width+32,350)
+  y=heading("Entre Vidas",x,y,width,"Simulador de vida adulta • 0.14")
+  y=choose("Gênero",{"Homem","Mulher"},gender=="Homem" and 1 or 2,function(i) gender=i==1 and "Homem" or "Mulher" end,x,y,width)
+  y=choose("Orientação",sim.orientations,orientation,function(i) orientation=i end,x,y,width)
+  y=btn("Começar aos 18 anos",x,y+12,width,function() s=sim.new(gender,sim.orientations[orientation]);selected=1;go("home");persist() end,"primary")
+  U.finish();return
+ end
+ if U.mobile then
+  txt("ENTRE VIDAS",14,8,w-28,"heading")
+  local cardW=(w-24)/4
+  local items={{"Semana",s.week},{"Saldo",money(s.money)},{"Dívida",money(s.finance.debt)},{"Ações",s.energy}}
+  for i,a in ipairs(items) do
+   local x=12+(i-1)*cardW
+   txt(a[1],x,39,cardW-5,"small","muted")
+   txt(a[2],x,57,cardW-5,"small")
+  end
+  local top=82;local bottom=h-196;local ph=bottom-top
+  U.panel(8,top,w-16,ph)
+  local x=20;local cw=w-44
+  local y=U.region("content",x,top+10,cw+4,ph-20)
+  if not s.vitals.alive then y=drawFamily(x,y,cw)
+  else y=render[view](x,y,cw) end
+  y=heading("Diário",x,y+16,cw);y=list(s.log,x,y,cw)
+  U.endRegion(y)
+  local labels={"Vida","Pessoas","Social","Carreira","Cidade","Família","Saúde","Perfil"}
+  local gap=5;local bw=(w-16-gap*3)/4
+  for i,a in ipairs(nav) do
+   local id=a[1];local col=(i-1)%4;local row=math.floor((i-1)/4)
+   local label=labels[i]..(id=="social" and s.social.event and " !" or "")
+   U.button(label,8+col*(bw+gap),bottom+6+row*47,bw,44,function() go(id) end,view==id and "selected" or nil,s.vitals.alive or id=="family")
+  end
+  local half=(w-21)/2
+  if confirmNew then
+   U.button("Confirmar nova vida",8,bottom+100,half,44,function() s=nil;confirmNew=false end,"danger")
+   U.button("Cancelar",13+half,bottom+100,half,44,function() confirmNew=false end)
+  else
+   U.button("Avançar semana",8,bottom+100,half,44,nextWeek,"primary",s.vitals.alive)
+   U.button("Nova vida",13+half,bottom+100,half,44,function() confirmNew=true end,"danger")
+  end
+  txt(saveError~="" and saveError or notice,10,bottom+149,w-20,"small",saveError~="" and "danger" or "muted")
   U.finish();return
  end
  txt("ENTRE VIDAS",20,15,220,"heading")
- txt("0.13 • Simulação de vida",20,43,230,"small","muted")
+ txt("0.14 • Simulação de vida",20,43,230,"small","muted")
  local sx=270;local sw=(w-sx-20)/4
  local items={{"Semana",s.week},{"Saldo",money(s.money)},{"Dívida",money(s.finance.debt)},{"Ações",s.energy}}
  for i,a in ipairs(items) do local x=sx+(i-1)*sw;txt(a[1],x,12,sw-10,"small","muted");txt(a[2],x,31,sw-10,"heading") end
@@ -248,6 +283,10 @@ function love.draw()
  txt(saveError~="" and saveError or notice,18,bottom+8,w-36,"small",saveError~="" and "danger" or "muted")
  U.finish()
 end
-function love.mousepressed(x,y,b) if b==1 then U.press(x,y) end end
+function love.mousepressed(x,y,b,istouch) if b==1 and not istouch then U.press(x,y) end end
+function love.touchpressed(id,x,y) U.touchStart(id,x,y) end
+function love.touchmoved(id,x,y) U.touchMove(id,x,y) end
+function love.touchreleased(id,x,y) U.touchEnd(id,x,y) end
+function love.focus(focused) if not focused then U.touch=nil end end
 function love.wheelmoved(_,dy) local x,y=love.mouse.getPosition();U.scroll(x,y,dy) end
 function love.keypressed(k) if k=="escape" then confirmNew=false elseif k=="space" and s and s.vitals.alive and not confirmNew then nextWeek() end end
