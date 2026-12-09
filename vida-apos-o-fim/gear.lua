@@ -58,20 +58,20 @@ function G.encounter(s,log,random)
     local weapon,armor=g.weapon,g.armor
     local w=G.items[weapon]; local p=G.items[armor]
     local usable=w and (not w.ammo or g.ammo>0)
-    local power=usable and w.power or 0
-    local guard=p and p.power or 0
+    local power=usable and math.max(1,math.floor(w.power*g.condition[weapon]/100+.5)) or 0
+    local guard=p and math.max(1,math.floor(p.power*g.condition[armor]/100+.5)) or 0
     local stance=g.stance
-    local chance=clamp(30+s.skill*4+a.agility*2+(stance==1 and 15 or a.strength*2+power*4),15,90)
+    local chance=clamp(30+s.skill*4+a.agility*2+(stance==1 and 15 or a.strength*2+power*4+(stance==3 and 8 or 0)),15,90)
     if stance~=1 and usable then
         if w.ammo then g.ammo=g.ammo-1 end
-        wear(g,weapon,random(4,9))
+        wear(g,weapon,random(4,9)+(stance==3 and 3 or 0))
     end
     if random(100)<=chance then
         if stance==1 then log(s,'Você evitou os infectados.')
         else g.wins=g.wins+1; log(s,'Você venceu o confronto contra infectados.') end
         return {damage=0,infected=false,escaped=stance==1}
     end
-    local damage=math.max(2,random(8,24)-math.floor(a.endurance/2)-guard-(stance==1 and 3 or 0))
+    local damage=math.max(2,random(8,24)-math.floor(a.endurance/2)-guard-(stance==1 and 3 or stance==2 and 2 or 0))
     if armor~=0 then wear(g,armor,random(5,12)) end
     local infected=random(100)<=math.max(2,8-guard)
     log(s,'Confronto com infectados: -'..damage..' de saúde.')
