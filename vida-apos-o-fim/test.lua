@@ -29,6 +29,28 @@ assert(not sim.upgrade(custom,'strength')); assert(sim.upgrade(custom,'agility')
 local restored=assert(sim.decode(sim.encode(custom))); assert(restored.character.name=='João' and restored.character.level==2 and restored.character.attrs.agility==5)
 assert(old.character.name=='Sobrevivente')
 d.name='bad|name'; assert(not sim.new(1,d))
+-- Relacionamentos, vontade própria e migração de NPCs.
+local loveStory=sim.new(1)
+local partner=P.meet(loveStory); partner.trait='Corajoso'; partner.interest=1
+assert(sim.choose(loveStory,'invite'))
+partner.trust=90; partner.bond=1; partner.affinity=0
+assert(not sim.interact(loveStory,partner.id,'date'))
+assert(sim.interact(loveStory,partner.id,'affection') and partner.affinity==12)
+partner.affinity=100; partner.interest=0
+assert(not sim.interact(loveStory,partner.id,'date'))
+partner.interest=1
+assert(sim.interact(loveStory,partner.id,'date') and partner.romance==1)
+assert(not sim.interact(loveStory,partner.id,'marry'))
+local snapshot=assert(sim.decode(sim.encode(loveStory)))
+assert(P.activePartner(snapshot).id==partner.id and snapshot.people[1].affinity==100)
+loveStory.day=loveStory.day+7; partner.trust=100
+assert(sim.interact(loveStory,partner.id,'marry') and partner.romance==2)
+assert(sim.interact(loveStory,partner.id,'breakup') and partner.romance==3 and not P.activePartner(loveStory))
+local legacyNPC=assert(P.decode('1|Lia|28|Mecânico|Corajoso|65|100|4|4|camp|3|1'))
+assert(legacyNPC.bond==1 and legacyNPC.romance==0 and legacyNPC.affinity==0)
+local broken=sim.new(1); local b=P.meet(broken); b.trait='Corajoso'; assert(sim.choose(broken,'invite'))
+b.bond=1; b.romance=1; b.since=1; b.trust=5; broken.food=0; broken.water=0; broken.hour=23
+assert(sim.act(broken,'sleep') and b.romance==3 and not P.activePartner(broken))
 for seed=1,100 do
     math.randomseed(seed); local x=sim.new(seed%3+1)
     for i=1,100 do
