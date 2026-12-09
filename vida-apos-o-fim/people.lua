@@ -5,10 +5,26 @@ local names={'Lia','Marcos','Helena','João','Cecília','Rafael','Marta','Davi',
 local jobs={'Agricultor','Mecânico','Enfermeiro','Professor','Comerciante','Cozinheiro'}
 local traits={'Solidário','Reservado','Pragmático','Corajoso'}
 local function new(id,name)
-    return {id=id,name=name or names[math.random(#names)],age=math.random(20,65),job=jobs[math.random(#jobs)],trait=traits[math.random(#traits)],trust=20,health=100,food=math.random(2,5),water=math.random(2,5),status='away',skill=math.random(1,5),bond=0}
+    return {id=id,name=name or names[math.random(#names)],age=math.random(20,65),job=jobs[math.random(#jobs)],trait=traits[math.random(#traits)],trust=20,health=100,food=math.random(2,5),water=math.random(2,5),status='away',skill=math.random(1,5),bond=0,romance=0,affinity=0,interest=roll(75) and 1 or 0,since=0,lastProposal=0}
 end
 function P.get(s,id)
     for _,n in ipairs(s.people) do if n.id==id then return n end end
+end
+-- Romance é independente da amizade e depende da vontade do NPC.
+function P.activePartner(s)
+    for _,n in ipairs(s.people) do
+        if n.status=='camp' and (n.romance==1 or n.romance==2) then return n end
+    end
+end
+function P.relation(n)
+    if n.romance==2 then return n.status=='dead' and 'Cônjuge falecido' or 'Casamento' end
+    if n.romance==1 then return n.status=='dead' and 'Parceiro falecido' or 'Namoro' end
+    if n.romance==3 then return 'Ex-parceiro' end
+    return n.bond==1 and 'Amizade' or 'Conhecido'
+end
+local function breakup(s,n,log)
+    n.romance=3; n.since=0; n.affinity=math.max(0,n.affinity-25)
+    log(s,'O relacionamento com '..n.name..' terminou.')
 end
 function P.count(s)
     local c=0
@@ -74,6 +90,13 @@ function P.daily(s,log)
                 if roll(8) then n.health=clamp(n.health-math.random(8,20)) end
                 if n.health==0 then n.status='dead'; if s.encounter==n.id then s.encounter=0; s.pending=0 end end
             end
+            if n.romance==1 or n.romance==2 then
+                if n.status=='away' or (n.status=='camp' and n.trust<25) then
+                    breakup(s,n,log)
+                elseif n.status=='camp' and n.trust<50 then
+                    n.affinity=clamp(n.affinity-5)
+                end
+            end
         end
     end
     P.sync(s)
@@ -107,10 +130,42 @@ function P.interact(s,id,action,log)
         if n.trust<65 then return false,'É necessário ter 65 de confiança.' end
         if n.bond==1 then return false,'Vocês já são amigos.' end
         n.bond=1; log(s,'Você e '..n.name..' se tornaram amigos.')
+    elseif action=='affection' then
+        if n.bond~=1 then return false,'Construa uma amizade primeiro.' end
+        if n.interest==0 then return false,n.name..' prefere manter apenas amizade.' end
+        if n.affinity>=100 then return false,'Afinidade já está no máximo.' end
+        if n.trust<50 or n.health<30 then return false,'A pessoa não está em condições para um encontro.' end
+        n.affinity=clamp(n.affinity+(n.trait=='Reservado' and 8 or 12))
+        n.trust=clamp(n.trust+2)
+        log(s,'Você passou um tempo especial com '..n.name..'.')
+    elseif action=='date' or action=='marry' then
+        if n.age<18 or s.age<18 then return false,'Somente personagens adultos.' end
+        if n.interest==0 then return false,n.name..' não tem interesse romântico.' end
+        if n.lastProposal==s.day then return false,'Respeite o tempo da pessoa. Já houve um pedido hoje.' end
+        if action=='date' then
+            if n.romance==1 or n.romance==2 then return false,'Vocês já estão juntos.' end
+            if P.activePartner(s) then return false,'Você já tem um relacionamento.' end
+            if n.bond~=1 or n.trust<75 or n.affinity<50 then return false,'Namoro exige amizade, 75 de confiança e 50 de afinidade.' end
+        else
+            if n.romance~=1 then return false,'Vocês precisam estar namorando.' end
+            if s.day-n.since<7 or n.trust<85 or n.affinity<80 then return false,'Casamento exige 7 dias de namoro, 85 de confiança e 80 de afinidade.' end
+        end
+        n.lastProposal=s.day
+        local chance=clamp(75+math.floor((n.affinity-50)/2)-(n.trait=='Reservado' and 15 or 0))
+        if not roll(chance) then
+            log(s,n.name..' ainda não se sente preparado para esse compromisso.')
+            return true,'O pedido foi recusado.',-4
+        end
+        n.romance=action=='date' and 1 or 2; n.since=s.day
+        log(s,action=='date' and ('Você e '..n.name..' começaram a namorar.') or ('Você e '..n.name..' celebraram uma união no abrigo.'))
+        P.sync(s); return true,nil,12
+    elseif action=='breakup' then
+        if n.romance~=1 and n.romance~=2 then return false,'Não existe relacionamento ativo.' end
+        breakup(s,n,log); n.trust=clamp(n.trust-10); P.sync(s); return true,nil,-10
     else return false,'Ação inválida.' end
     P.sync(s); return true
 end
-local fields={'id','name','age','job','trait','trust','health','food','water','status','skill','bond'}
+local fields={'id','name','age','job','trait','trust','health','food','water','status','skill','bond','romance','affinity','interest','since','lastProposal'}
 function P.encode(n)
     local t={}; for _,k in ipairs(fields) do t[#t+1]=tostring(n[k]) end
     return table.concat(t,'|')
@@ -118,12 +173,15 @@ end
 function P.decode(line)
     if not line then return nil end
     local t={}; for v in line:gmatch('[^|]+') do t[#t+1]=v end
-    if #t~=#fields then return nil end
+    if #t~=12 and #t~=#fields then return nil end
+    local legacy=#t==12
     local n={}; for i,k in ipairs(fields) do n[k]=t[i] end
-    for _,k in ipairs({'id','age','trust','health','food','water','skill','bond'}) do
+    if legacy then n.romance=0; n.affinity=0; n.interest=(tonumber(n.id) or 0)%5~=0 and 1 or 0; n.since=0; n.lastProposal=0 end
+    for _,k in ipairs({'id','age','trust','health','food','water','skill','bond','romance','affinity','interest','since','lastProposal'}) do
         local v=tonumber(n[k]); if not v or v~=v or v<0 or v==math.huge or v%1~=0 then return nil end; n[k]=v
     end
     if n.trust>100 or n.health>100 or n.id<1 or n.bond>1 or n.skill<1 or n.skill>5 or not ({camp=true,away=true,dead=true})[n.status] then return nil end
+    if n.romance>3 or n.affinity>100 or n.interest>1 or ((n.romance==1 or n.romance==2) and (n.since<1 or n.age<18 or n.status=='away')) then return nil end
     return n
 end
 return P
