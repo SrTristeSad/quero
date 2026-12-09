@@ -36,6 +36,7 @@ function M.slots(index,body,x,y,w,h)
  local shoulderY=py(d[7])
  local foot=y+h
  return {
+ portrait={px((d[1]+d[3])/2),hy+headH*.58,headW,headH},
  eyes={hx,hy+headH*.49,headW*.73},
  nose={hx+headW*.10,hy+headH*.66,headW*.23},
  mouth={hx+headW*.06,hy+headH*.82,headW*.45},

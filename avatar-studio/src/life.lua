@@ -85,6 +85,19 @@ function L.setWeight(p,weight)
  assert(valid(p) and integer(weight,-1,1),"invalid weight")
  p.style.weight=weight;return p
 end
+function L.setHair(p,index)
+ assert(valid(p) and integer(index,0,#C.parts.hair),"invalid hairstyle")
+ p.style.hair=index;return p
+end
+function L.setDye(p,index)
+ assert(valid(p) and integer(index,0,#hair),"invalid dye")
+ p.style.dye=index;return p
+end
+function L.setPregnant(p,value)
+ assert(valid(p) and type(value)=="boolean","invalid pregnancy state")
+ assert(not value or (p.model=="female" and L.stage(p.age)=="adult"),"unsupported pregnancy model")
+ p.style.pregnant=value;return p
+end
 function L.setOutfit(p,stage,outfit)
  assert(valid(p),"invalid character")
  assert(stage=="baby" or stage=="child" or stage=="teen" or stage=="adult" or stage=="senior","invalid stage")

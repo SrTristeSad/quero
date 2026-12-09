@@ -90,7 +90,7 @@ function A:randomize()
 end
 -- Coordinates are provisional, normalized to the visible body rectangle.
 -- Manual calibration is stored per slot. Clothing is opt-in until fitted.
-function A:draw(cx,foot,maxH)
+function A:layout(cx,foot,maxH)
     local bp=self:part("body")
     local body=self:sprite(bp)
     if not body then return false end
@@ -105,6 +105,17 @@ function A:draw(cx,foot,maxH)
     slots.body={x+w/2,y+h/2,w,h}
     local accessory=self:part("accessory")
     if accessory then slots.accessory=slots[accessory.anchor] or slots.hand end
+    return slots
+end
+function A:portraitFrame(cx,foot,maxH)
+    local slots=self:layout(cx,foot,maxH)
+    if not slots then return nil end
+    local p=slots.portrait
+    return {x=p[1],y=p[2],w=p[3],h=p[4]}
+end
+function A:draw(cx,foot,maxH)
+    local slots=self:layout(cx,foot,maxH)
+    if not slots then return false end
     love.graphics.push("all")
     for _,k in ipairs(order) do
         local p=self:part(k);local s=self:sprite(p)

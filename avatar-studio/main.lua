@@ -1,6 +1,10 @@
 local C=require("src.catalog")
 local Avatar=require("src.avatar")
 local Life=require("src.life")
+local Profiles=require("src.profiles")
+local Portrait=require("src.portrait")
+local styleMode=false
+local profileCursor=0
 local Expressions=require("src.expressions")
 local expressionIndex=1
 local lifeMode=false
@@ -52,11 +56,27 @@ local function export()
     local ok,err=pcall(function() local image=canvas:newImageData();image:mapPixel(function(x,y,r,g,b,a) if a>0 then return math.min(1,r/a),math.min(1,g/a),math.min(1,b/a),a end return 0,0,0,0 end);image:encode("png","avatar.png") end)
     setStatus(ok,ok and "PNG salvo em "..love.filesystem.getSaveDirectory() or err)
 end
+local function saveProfile()
+    local ok,err=Profiles.save(person)
+    setStatus(ok,ok and ("Perfil salvo: "..person.seed) or err)
+end
+local function nextProfile()
+    local ids=Profiles.list()
+    if #ids==0 then status="Nenhum perfil salvo.";return end
+    profileCursor=profileCursor%#ids+1
+    local p,err=Profiles.load(ids[profileCursor])
+    if p then expressionIndex=1;showPerson(p) end
+    setStatus(p~=nil,p and ("Perfil "..profileCursor.." de "..#ids.." carregado.") or err)
+end
+local function exportPortrait()
+    local ok,err=Portrait.export(avatar,"portrait.png",512)
+    setStatus(ok,ok and ("Retrato salvo em "..love.filesystem.getSaveDirectory()) or err)
+end
 function love.draw()
     local w,h=love.graphics.getDimensions()
     buttons={}
     love.graphics.setColor(0.12,0.17,0.25)
-    love.graphics.print("AVATAR STUDIO  |  ALPHA 0.7",24,20)
+    love.graphics.print("AVATAR STUDIO  |  ALPHA 0.8",24,20)
     love.graphics.print(status,24,h-28)
     local panelW=310;local right=w-panelW-20
     love.graphics.setColor(0.88,0.90,0.94)
@@ -74,7 +94,7 @@ function love.draw()
     button(20,485,180,38,rigMode and "Modo: animacao" or "Modo: avatar",function() rigMode=not rigMode;lifeMode=false;status=rigMode and "Rig masculino; roupas por malha experimental." or "Modo avatar estatico." end,rigMode)
     if not rigMode then
         button(20,530,180,38,lifeMode and "Voltar a pecas" or "Gerador de vida",function()
-            lifeMode=not lifeMode
+            lifeMode=not lifeMode;styleMode=false
             if lifeMode then
                 if not parents then parents={Life.new(newSeed(),{model="female",age=30}),Life.new(newSeed(),{model="male",age=30})} end
                 showPerson(person or Life.snapshot(parents[1]))
@@ -92,6 +112,51 @@ function love.draw()
         button(20,65+(i-1)*45,180,38,C.labels[k],function() focus=i;lifeMode=false end,focus==i)
     end
     if lifeMode and person then
+        button(20,575,180,38,styleMode and "Voltar a familia" or "Personalizar",function() styleMode=not styleMode end,styleMode)
+        button(20,620,180,32,"Salvar perfil",saveProfile)
+        button(20,656,180,32,"Carregar proximo",nextProfile)
+        if styleMode then
+            local stage=Life.stage(person.age)
+            love.graphics.setColor(.15,.20,.30)
+            love.graphics.print("PERSONALIZAR PERSONAGEM",right,70)
+            local function stepHair(delta)
+                showPerson(Life.setHair(person,(person.style.hair+delta)%(#C.parts.hair+1)))
+            end
+            love.graphics.print("Penteado: "..person.style.hair,right,104)
+            button(right,130,150,34,"Anterior",function() stepHair(-1) end)
+            button(right+158,130,150,34,"Seguinte",function() stepHair(1) end)
+            love.graphics.setColor(.15,.20,.30)
+            love.graphics.print("Tintura: "..(person.style.dye==0 and "Natural" or person.style.dye),right,180)
+            for i=0,5 do
+                button(right+i*51,204,47,34,tostring(i),function() showPerson(Life.setDye(person,i)) end,person.style.dye==i)
+            end
+            local wearable=stage=="teen" or stage=="adult" or stage=="senior"
+            if wearable then
+                for i,k in ipairs({"top","bottom","shoes","accessory"}) do
+                    local y=256+(i-1)*65
+                    local item=avatar:part(k)
+                    love.graphics.setColor(.15,.20,.30)
+                    love.graphics.print(C.labels[k]..": "..(item and item.label or "Nenhum"),right,y)
+                    local function stepOutfit(delta)
+                        local outfit={}
+                        for _,slot in ipairs({"top","bottom","shoes","accessory"}) do outfit[slot]=avatar.selected[slot] or 0 end
+                        outfit[k]=(outfit[k]+delta)%(#C.parts[k]+1)
+                        showPerson(Life.setOutfit(person,stage,outfit))
+                    end
+                    button(right,y+23,150,30,"Anterior",function() stepOutfit(-1) end)
+                    button(right+158,y+23,150,30,"Seguinte",function() stepOutfit(1) end)
+                end
+            else
+                love.graphics.setColor(.15,.20,.30)
+                love.graphics.printf("Roupas infantis ajustadas ainda nao disponiveis.",right,258,308)
+            end
+            if person.model=="female" and stage=="adult" then
+                button(right,525,308,34,person.style.pregnant and "Gestacao: sim" or "Gestacao: nao",function() showPerson(Life.setPregnant(person,not person.style.pregnant)) end)
+            end
+            button(right,571,308,32,"Exportar retrato 512x512",exportPortrait)
+            button(right,610,308,38,"Exportar corpo inteiro",export)
+            return
+        end
         love.graphics.setColor(.15,.20,.30)
         love.graphics.print("GERADOR DE VIDA",right,70)
         love.graphics.print("Idade: "..person.age.." | "..Life.stage(person.age),right,100)
