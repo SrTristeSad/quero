@@ -14,7 +14,7 @@ function L.childProfile(s,c)
  end
 end
 function L.ensure(s)
- if s.legacy==nil then s.legacy={generation=1,name="Personagem inicial",will=0,history={},kin={},birthWeek=s.week-(s.age-18)*52} end
+ if s.legacy==nil then s.legacy={generation=1,name="Personagem inicial",will=0,history={},kin={},birthWeek=s.week-(s.age-18)*52-((s.week-1)%52)} end
  for _,c in ipairs(s.children) do L.childProfile(s,c) end
 end
 function L.age(s,c) return math.floor((s.week-c.born)/52) end
