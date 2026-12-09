@@ -1,7 +1,9 @@
 local P=require("src.progression")
 local A=require("src.awakening")
 local D=require("src.portals")
-local player,npcs,message,world,selected
+local C=require("src.combat")
+local player,npcs,message,world,selected,battle
+local battleChoices={{"Atacar","attack"},{"Usar habilidade","skill"},{"Defender / recuperar mana","guard"},{"Fugir","flee"}}
 local choices={
     {"Tentar despertar","awaken"},{"Treinar","train"},{"Trabalhar","work"},
     {"Entrar no portal","raid"},{"Reavaliar rank","evaluate"},
@@ -23,6 +25,17 @@ local function tick()
     D.tick(world,love.math.random)
     selected=math.max(1,math.min(selected,#world.open))
 end
+local function combatAction(action)
+    local ok,msg=C.step(battle,action,love.math.random)
+    if not ok then battle.log=msg;return end
+    if battle.status~="active" then
+        local _,result=D.finish(world,battle)
+        message=result
+        battle=nil
+        P.act(player,"wait")
+        tick()
+    end
+end
 local function advance(action)
     if action=="evaluate" then
         local rank=P.evaluate(player)
@@ -36,10 +49,10 @@ local function advance(action)
         P.act(player,"wait")
     elseif action=="raid" then
         local d=world.open[selected]
-        local ok,msg=D.raid(world,player,d and d.id,love.math.random)
-        message=msg
-        if not ok then return end
-        P.act(player,"wait")
+        local session,reason=D.start(world,player,d and d.id)
+        if not session then message=reason;return end
+        battle=session
+        return
     elseif action=="learn" then
         if not player.awakened then message="Desperte primeiro.";return end
         local names=A.available(player)
@@ -73,10 +86,36 @@ end
 local function status(p)
     return p.awakened and string.format("Nivel %d | Rank %s",p.level,p.rank or "Nao avaliado") or "Civil"
 end
+local function bar(g,x,y,w,value,total,color)
+    g.setColor(0.18,0.23,0.32);g.rectangle("fill",x,y,w,12,4,4)
+    g.setColor(color[1],color[2],color[3]);g.rectangle("fill",x,y,w*math.max(0,value/total),12,4,4)
+end
+local function drawBattle(g)
+    local b=battle
+    local e=b.enemies[b.index]
+    g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
+    g.print("EXPEDICAO | Portal #"..b.portalId.." | Turno "..b.turn,20,20)
+    g.print("Jogador | HP "..b.hp.."/"..b.maxHp,20,74)
+    bar(g,20,100,350,b.hp,b.maxHp,{0.24,0.73,0.42})
+    g.setColor(0.9,0.94,1);g.print("Mana "..b.mana.."/"..b.maxMana,20,128)
+    bar(g,20,154,350,b.mana,b.maxMana,{0.30,0.56,0.92})
+    g.setColor(0.9,0.94,1);g.print("Inimigo "..b.index.."/"..#b.enemies.." | "..e.name,460,74)
+    g.print("HP "..e.hp.."/"..e.maxHp,460,104)
+    bar(g,460,130,350,e.hp,e.maxHp,{0.88,0.36,0.35})
+    g.setColor(0.9,0.94,1);g.print("Habilidade ativa: "..(player.activeAbility or "Nenhuma"),20,196)
+    for i,c in ipairs(battleChoices) do
+        local y=240+(i-1)*48
+        g.setColor(0.17,0.23,0.34);g.rectangle("fill",20,y,350,40,5,5)
+        g.setColor(1,1,1);g.print(i..". "..c[1],30,y+10)
+    end
+    g.setColor(0.9,0.94,1);g.printf(b.log,20,470,g.getWidth()-40)
+    g.print("O calendario fica pausado durante a expedicao.",20,550)
+end
 function love.draw()
     local g=love.graphics
+    if battle then drawBattle(g);return end
     g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
-    g.print("DESPERTAR INFINITO | Prototipo 0.3",20,18)
+    g.print("DESPERTAR INFINITO | Prototipo 0.4",20,18)
     g.print(string.format("%s | %d anos | %s",player.name,player.age,status(player)),20,52)
     g.print(string.format("Creditos: %d | XP: %d/%d",player.money,player.xp,player.awakened and P.required(player.level) or 0),20,78)
     g.print(string.format("Forca: %d | Mana: %d | Resistencia: %d",player.strength,player.mana,player.endurance),20,104)
@@ -106,7 +145,7 @@ function love.draw()
         g.print("Prazo: "..(d.expires-world.month).." meses",625,356)
         g.print("Recompensa: "..d.reward.." creditos",625,384)
         local ok,reason=D.allowed(player,d)
-        g.printf(ok and ("Chance: "..D.chance(player,d).."%") or reason,625,412,320)
+        g.printf(ok and ("Estimativa de poder: "..D.chance(player,d).."/100") or reason,625,412,320)
     else g.print("Nenhum portal aberto.",625,220) end
     g.setColor(0.9,0.94,1)
     g.print(string.format("Mes %d | Fechados: %d | Rupturas: %d",world.month,world.cleared,world.ruptures),20,500)
@@ -119,6 +158,7 @@ function love.draw()
     g.print("Cada acao mensal tambem atualiza os NPCs.",20,660)
 end
 function love.keypressed(key)
+    if battle then local i=tonumber(key);if i and battleChoices[i] then combatAction(battleChoices[i][2]) end;return end
     if key=="left" then selected=math.max(1,selected-1);return end
     if key=="right" then selected=math.max(1,math.min(#world.open,selected+1));return end
     local i=tonumber(key)
@@ -126,6 +166,12 @@ function love.keypressed(key)
 end
 function love.mousepressed(x,y,button)
     if button~=1 then return end
+    if battle then
+        if x>=20 and x<=370 then
+            for i,c in ipairs(battleChoices) do local top=240+(i-1)*48;if y>=top and y<top+40 then combatAction(c[2]);return end end
+        end
+        return
+    end
     if x>=625 and y>=190 and y<248 and #world.open>0 then
         selected=selected%#world.open+1;return
     end

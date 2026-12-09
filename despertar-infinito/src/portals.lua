@@ -1,6 +1,6 @@
 -- Shared portal simulation. All numerical balance is provisional.
 local P=require("src.progression")
-local A=require("src.awakening")
+local C=require("src.combat")
 local M={}
 local ranks={"E","D","C","B","A","S"}
 local power={14,25,42,65,95,140}
@@ -55,23 +55,38 @@ function M.chance(p,d)
     local strength=p.strength+p.mana+p.endurance+2*(skill and skill.level or 0)
     return math.max(5,math.min(95,math.floor(50+3*(strength-d.difficulty))))
 end
-function M.raid(w,p,id,rng)
-    rng=rng or math.random
-    local d,i=M.find(w,id)
+function M.start(w,p,id)
+    local d=M.find(w,id)
     local ok,reason=M.allowed(p,d)
-    if not ok then return false,reason end
-    local chance=M.chance(p,d)
-    if rng(1,100)<=chance then
+    if not ok then return nil,reason end
+    return C.start(p,d)
+end
+function M.finish(w,b)
+    if b.finalized or b.status=="active" then return false,"Combate ainda ativo ou ja encerrado." end
+    local d,i=M.find(w,b.portalId)
+    if not d then return false,"Portal indisponivel." end
+    b.finalized=true
+    local p=b.person
+    C.practice(b)
+    if b.status=="won" then
         p.money=p.money+d.reward
         p.inventory=p.inventory or {}
         p.inventory[d.loot]=(p.inventory[d.loot] or 0)+d.count
         P.gain(p,math.floor(d.xp*(p.talentFactor or 1)))
-        A.practice(p,p.activeAbility,20+d.tier*5)
         close(w,i,"cleared",p.name)
-        return true,string.format("Portal #%d concluido: +%d creditos, %d %s.",id,d.reward,d.count,d.loot)
+        return true,string.format("Portal #%d concluido: +%d creditos, %d %s.",d.id,d.reward,d.count,d.loot)
     end
-    p.recovery=2
-    return true,"Expedicao fracassou. Portal continua aberto; 1 mes de recuperacao apos esta acao."
+    if b.status=="lost" then
+        p.recovery=2
+        return true,"Derrota. Portal aberto; 1 mes de recuperacao apos esta acao."
+    end
+    return true,"Expedicao abandonada. Portal continua aberto."
+end
+function M.raid(w,p,id,rng)
+    local b,reason=M.start(w,p,id)
+    if not b then return false,reason end
+    C.auto(b,rng)
+    return M.finish(w,b)
 end
 function M.choose(w,p)
     local best

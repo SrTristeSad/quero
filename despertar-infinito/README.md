@@ -40,3 +40,12 @@ Toda alteração deste projeto deve permanecer dentro de `despertar-infinito/`. 
 - NPCs selecionam portais elegíveis, competem pelos recursos e também podem falhar.
 - Setas esquerda/direita ou clique no cabeçalho dos portais para escolher; ação 4 para entrar.
 - Teste adicional: `lua tests/portals.lua`. Sem salvamento ainda.
+
+## Protótipo 0.4
+- Combate por turnos compartilhado por jogador e NPCs: ataque, habilidade, defesa com recuperação de mana e fuga.
+- Cada portal contém uma sequência de monstros e um chefe final; vida e mana da expedição dependem dos atributos.
+- Habilidades ofensivas, defensivas, cura e detecção possuem efeitos provisórios. Uso gera experiência da habilidade, inclusive em expedições sem vitória.
+- O calendário fica pausado enquanto o jogador luta; uma expedição concluída ou abandonada consome um mês.
+- Vitória fecha o portal e concede recompensas uma vez; derrota causa recuperação, fuga mantém o portal aberto.
+- Testes: `lua tests/progression.lua`, `lua tests/awakening.lua`, `lua tests/portals.lua`, `lua tests/combat.lua`.
+- Combate solo textual; balanceamento, equipes, morte permanente e consequências urbanas ainda pendentes.
