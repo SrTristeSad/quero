@@ -1,7 +1,9 @@
 local sim=require('sim')
 local P=sim.people
+-- Existing focused scenarios isolate other systems from narrative interruptions.
+local function quietNew(...) local s=sim.new(...); if s then s.story.nextDay=1000000000 end; return s end
 math.randomseed(42)
-local s=sim.new(1)
+local s=quietNew(1)
 assert(sim.act(s,'eat') and s.food==3)
 assert(sim.act(s,'drink') and s.water==4)
 assert(sim.act(s,'build') and s.shelter==2)
@@ -16,21 +18,21 @@ local copy=assert(sim.decode(sim.encode(s))); assert(copy.people[1].name==n.name
 assert(not sim.decode('broken'))
 local v1='V1\nMecânico\n1\n8\n28\n100\n85\n85\n100\n75\n4\n5\n1\n3\n3\n1\n45\n1\n0\n0\n0\nTeste'
 local old=assert(sim.decode(v1)); assert(old.people[1].name=='Lia' and old.people[1].status=='camp' and old.trust==45)
-local camp=sim.new(1); local a=P.meet(camp); a.trait='Corajoso'; assert(sim.choose(camp,'invite'))
+local camp=quietNew(1); local a=P.meet(camp); a.trait='Corajoso'; assert(sim.choose(camp,'invite'))
 camp.food=0; camp.water=0; a.trust=10; camp.hour=23; assert(sim.act(camp,'sleep')); assert(a.status=='away')
 local C=sim.character
 local d=C.draft('Mecânico')
 d.name='João'; d.age=42; d.identity=2
 for i=1,5 do assert(C.allocate(d,'strength',1)) end
 assert(not C.allocate(d,'strength',1) and not C.allocate(d,'agility',1))
-local custom=assert(sim.new(1,d)); assert(custom.age==42 and custom.character.name=='João' and custom.character.attrs.strength==10)
+local custom=assert(quietNew(1,d)); assert(custom.age==42 and custom.character.name=='João' and custom.character.attrs.strength==10)
 assert(C.gain(custom.character,40) and custom.character.level==2 and custom.character.points==1)
 assert(not sim.upgrade(custom,'strength')); assert(sim.upgrade(custom,'agility'))
 local restored=assert(sim.decode(sim.encode(custom))); assert(restored.character.name=='João' and restored.character.level==2 and restored.character.attrs.agility==5)
 assert(old.character.name=='Sobrevivente')
-d.name='bad|name'; assert(not sim.new(1,d))
+d.name='bad|name'; assert(not quietNew(1,d))
 -- Relacionamentos, vontade própria e migração de NPCs.
-local loveStory=sim.new(1)
+local loveStory=quietNew(1)
 local partner=P.meet(loveStory); partner.trait='Corajoso'; partner.interest=1
 assert(sim.choose(loveStory,'invite'))
 partner.trust=90; partner.bond=1; partner.affinity=0
@@ -48,12 +50,12 @@ assert(sim.interact(loveStory,partner.id,'marry') and partner.romance==2)
 assert(sim.interact(loveStory,partner.id,'breakup') and partner.romance==3 and not P.activePartner(loveStory))
 local legacyNPC=assert(P.decode('1|Lia|28|Mecânico|Corajoso|65|100|4|4|camp|3|1'))
 assert(legacyNPC.bond==1 and legacyNPC.romance==0 and legacyNPC.affinity==0)
-local broken=sim.new(1); local b=P.meet(broken); b.trait='Corajoso'; assert(sim.choose(broken,'invite'))
+local broken=quietNew(1); local b=P.meet(broken); b.trait='Corajoso'; assert(sim.choose(broken,'invite'))
 b.bond=1; b.romance=1; b.since=1; b.trust=5; broken.food=0; broken.water=0; broken.hour=23
 assert(sim.act(broken,'sleep') and b.romance==3 and not P.activePartner(broken))
 -- Família: chegada, vagas, cuidados e persistência.
 local F=sim.family
-local home=sim.new(1)
+local home=quietNew(1)
 local spouse=P.meet(home); spouse.trait='Corajoso'; assert(sim.choose(home,'invite'))
 spouse.bond=1; spouse.romance=2; spouse.since=1; spouse.trust=100; spouse.affinity=100
 home.day=10; home.trade=sim.trade.new(home.day); home.food=1000; home.water=1000
@@ -75,24 +77,24 @@ kid.health=50; assert(sim.familyAction(home,'heal',1)); assert(kid.health==75)
 local savedFamily=assert(sim.decode(sim.encode(home))); assert(savedFamily.family.children[1].education==5)
 assert(#old.family.children==0)
 -- Rotina: duração, reservas, recuperação, interrupções e persistência.
-local routine=sim.new(1)
+local routine=quietNew(1)
 routine.food=500; routine.water=500
 local result=assert(sim.fastForward(routine,30))
 assert(result.hours==720 and routine.day==31 and routine.hour==8 and routine.health==100)
 assert(result.food>0 and result.water>0 and routine.food==500-result.food and routine.water==500-result.water)
 assert(sim.decode(sim.encode(routine)))
-local year=sim.new(1); year.food=1000; year.water=1000
+local year=quietNew(1); year.food=1000; year.water=1000
 assert(sim.fastForward(year,365).hours==8760 and year.age==29)
-local hungry=sim.new(1); hungry.food=0; hungry.hunger=60
+local hungry=quietNew(1); hungry.food=0; hungry.hunger=60
 local stop=assert(sim.fastForward(hungry,7)); assert(stop.hours==0 and hungry.day==1 and hungry.hour==8)
 hungry.infected=1; assert(sim.fastForward(hungry,1).hours==0)
 assert(not sim.fastForward(hungry,366))
-local newborn=sim.new(1); local parent=P.meet(newborn); parent.trait='Corajoso'; assert(sim.choose(newborn,'invite'))
+local newborn=quietNew(1); local parent=P.meet(newborn); parent.trait='Corajoso'; assert(sim.choose(newborn,'invite'))
 newborn.food=100; newborn.water=100; newborn.family.pending={parent=parent.id,due=2,mode='birth',health=100}
 local arrival=assert(sim.fastForward(newborn,7))
 assert(arrival.hours==15 and #newborn.family.children==1 and newborn.day==2)
 -- Produção: custos, água, crescimento, sazonalidade e salvamento.
-local base=sim.new(1)
+local base=quietNew(1)
 base.materials=20; base.food=20; base.water=20
 assert(sim.farmAction(base,'collector') and base.materials==16 and base.farm.collector==1)
 assert(sim.farmAction(base,'garden') and base.materials==13 and base.food==18 and base.water==19)
@@ -102,14 +104,14 @@ assert(production.hours==192 and base.farm.harvests==2)
 assert(base.water>19 and base.food>=18)
 local loaded=assert(sim.decode(sim.encode(base)))
 assert(loaded.farm.harvests==2 and loaded.farm.garden==1 and loaded.farm.collector==1)
-local dry=sim.new(1); dry.farm.garden=1; dry.water=0
+local dry=quietNew(1); dry.farm.garden=1; dry.water=0
 sim.farm.daily(dry,function() end); assert(dry.farm.growth==0 and dry.water==0)
 dry.day=100; dry.farm.collector=1
 sim.farm.daily(dry,function() end); assert(dry.water==2 and dry.farm.growth==1)
 assert(not sim.farm.decode('2|1|0|0',1))
 assert(old.farm.garden==0)
 -- Sucessão, preservação do mundo, parentesco e segunda geração.
-local dynasty=sim.new(1); local parent2=P.meet(dynasty); parent2.trait='Corajoso'; assert(sim.choose(dynasty,'invite'))
+local dynasty=quietNew(1); local parent2=P.meet(dynasty); parent2.trait='Corajoso'; assert(sim.choose(dynasty,'invite'))
 dynasty.day=7000; dynasty.trade=sim.trade.new(dynasty.day); dynasty.food=500; dynasty.water=500; dynasty.farm.garden=1
 local heir={id=1,name='Eva',born=1,health=80,bond=60,education=72,parent=parent2.id,mode='birth',generation=1,promoted=0,attrs={strength=4,agility=6,intellect=7,charisma=5,endurance=6}}
 dynasty.family.children[1]=heir
@@ -130,7 +132,7 @@ assert(sim.act(dynasty,'sleep') and dynasty.dead==1 and heir.health==0)
 assert(not sim.succeed(dynasty,1))
 assert(old.legacy.current==0)
 -- Escambo: agenda, preços marginais, conservação de recursos e migração.
-local merchant=sim.new(1)
+local merchant=quietNew(1)
 merchant.food=200; merchant.water=200; merchant.materials=200
 assert(not sim.trade.active(merchant))
 local waiting=assert(sim.fastForward(merchant,7,true))
@@ -150,7 +152,7 @@ merchant.day=5; sim.trade.daily(merchant,function() end)
 assert(not sim.trade.active(merchant) and merchant.trade.nextDay==11)
 assert(old.trade.visits==0)
 -- Comunidades: contato, ajuda, diplomacia e persistência.
-local world=sim.new(1); world.food=500; world.water=500; world.materials=50
+local world=quietNew(1); world.food=500; world.water=500; world.materials=50
 local fn=world.factions[1]
 assert(not sim.factionAction(world,1,'aid'))
 assert(sim.factionAction(world,1,'contact') and fn.known==1)
@@ -168,13 +170,13 @@ world.day=14; local foodBefore=world.food
 sim.factions.daily(world,function() end)
 assert(world.food==foodBefore+2)
 assert(sim.factionAction(world,1,'withdraw') and fn.pact==0 and fn.reputation==40)
-local independent=sim.new(1); local pop=independent.factions[1].population
+local independent=quietNew(1); local pop=independent.factions[1].population
 for day=2,365 do independent.day=day; sim.factions.daily(independent,function() end) end
 assert(independent.factions[1].population>pop)
 assert(independent.factions[2].leader>1 and independent.factions[2].known==0)
 assert(old.factions[1].known==0)
 -- Assentamento próprio: fundação, funções, expansão, ataque e salvamento.
-local camp2=sim.new(1); camp2.food=500; camp2.water=500; camp2.materials=100
+local camp2=quietNew(1); camp2.food=500; camp2.water=500; camp2.materials=100
 assert(not sim.settlementAction(camp2,'found'))
 camp2.shelter=3
 for i=1,2 do
@@ -195,7 +197,7 @@ camp2.day=14; sim.settlement.daily(camp2,function() end)
 assert(camp2.settlement.raids==1)
 assert(old.settlement.founded==0)
 -- Territórios: negociação, trégua, administração, rendimento e persistência.
-local region=sim.new(1); region.food=500; region.water=500; region.materials=100
+local region=quietNew(1); region.food=500; region.water=500; region.materials=100
 local R=sim.territory; local z=region.territory.regions[1]
 assert(not sim.territoryAction(region,1,'mediate'))
 region.factions[1].known=1; region.factions[2].known=1
@@ -213,13 +215,13 @@ assert(region.food==yield+3)
 assert(sim.territoryAction(region,1,'release') and z.owner==1)
 z.owner=4; region.factions[2].pact=0; region.day=7
 R.daily(region,function() end); assert(z.owner==1 and z.truce==21)
-local dispute=sim.new(1); dispute.factions[1].known=1
+local dispute=quietNew(1); dispute.factions[1].known=1
 dispute.day=6; dispute.territory.regions[1].tension=80
 R.daily(dispute,function() end)
 assert(dispute.territory.regions[1].disputes==1 and dispute.territory.events==1)
 assert(old.territory.regions[1].owner==1)
 -- Política: eleição, perda de cargo, recuperação, renúncia e persistência.
-local pol=sim.new(1); pol.food=500; pol.water=500; pol.materials=100; pol.shelter=3
+local pol=quietNew(1); pol.food=500; pol.water=500; pol.materials=100; pol.shelter=3
 for i=1,2 do
     local n=P.meet(pol); n.trait='Corajoso'; assert(sim.choose(pol,'invite'))
 end
@@ -241,7 +243,7 @@ assert(sim.politicsAction(pol,'law',2))
 assert(sim.politicsAction(pol,'resign') and pol.politics.leader==41)
 assert(old.politics.election==0)
 -- Pecuária: capacidade, compra, alimentação, reprodução e persistência.
-local ranch=sim.new(1); ranch.food=500; ranch.water=500; ranch.materials=100
+local ranch=quietNew(1); ranch.food=500; ranch.water=500; ranch.materials=100
 local A=sim.animals
 assert(sim.animalAction(ranch,'pen'))
 assert(not sim.animalAction(ranch,'buy',1))
@@ -261,11 +263,33 @@ ranch.food=0; ranch.water=0
 for i=1,5 do A.daily(ranch,function() end) end
 assert(A.count(hens)==0 and ranch.animals.events==5)
 assert(old.animals.pen==0)
+-- Eventos: bloqueio, escolha inválida, efeito tardio e salvamento.
+local storyState=sim.new(1); storyState.food=100; storyState.water=100
+local E=sim.story
+storyState.day=6; storyState.trade=sim.trade.new(6)
+storyState.story.active=1
+assert(not sim.act(storyState,'eat'))
+assert(not sim.fastForward(storyState,1))
+assert(not sim.storyAction(storyState,3))
+assert(sim.decode(sim.encode(storyState)).story.active==1)
+assert(sim.storyAction(storyState,1))
+assert(storyState.food==98 and storyState.water==98 and storyState.story.due==11)
+assert(not E.pending(storyState) and #storyState.story.history==1)
+storyState.day=11; storyState.trade=sim.trade.new(11)
+E.daily(storyState,function() end)
+assert(storyState.food==101 and storyState.water==101 and storyState.story.due==0)
+assert(#storyState.story.history==2 and storyState.story.history[2].id==6)
+assert(sim.decode(sim.encode(storyState)).story.history[2].id==6)
+local interrupted=sim.new(1); interrupted.food=100; interrupted.water=100
+local stop=assert(sim.fastForward(interrupted,10))
+assert(stop.hours==112 and E.pending(interrupted))
+assert(old.story.active==0)
 for seed=1,100 do
     math.randomseed(seed); local x=sim.new(seed%3+1)
     for i=1,100 do
         if x.dead==1 then break end
-        if x.pending==1 then
+        if sim.story.pending(x) then assert(sim.storyAction(x,2))
+        elseif x.pending==1 then
             if not sim.choose(x,'invite') then sim.choose(x,'leave') end
         else sim.act(x,sim.actions[math.random(#sim.actions)][1]) end
         assert(P.count(x)<=P.capacity(x))
