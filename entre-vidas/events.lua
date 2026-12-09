@@ -1,6 +1,7 @@
 -- Adult social situations, non-graphic and choice-based.
 local T={}
 local E=require("economy")
+local preferences=require("preferences")
 local function clamp(v) return math.max(0,math.min(100,v)) end
 T.types={
  gathering={title="Encontro entre amigos",cost=30,accept="Participar",decline="Recusar"},
@@ -25,11 +26,7 @@ local function interested(s,i)
  if not n or not n.vitals.alive or not s.vitals.alive or n.age<18 or s.age<18 or s.legacy.kin[i] or n.cooldown>0 then return false end
  local r=link(s,i)
  if r then return r.quality>=40 end
- local same=n.gender==s.gender
- local compatible=n.orientation=="Bissexual" or n.orientation=="Pansexual" or n.orientation=="Indefinida" or (same and n.orientation=="Homossexual") or (not same and n.orientation=="Heterossexual")
- if not compatible and n.curiosity<80 then return false end
- local score=n.attraction*.55+n.trust*.45+(compatible and 12 or (n.curiosity-70)*.35)+math.min(0,n.social.impression)*.15
- if exclusive(s,i) then score=score-n.loyalty*.35 end
+ local score=preferences.score(n,s,exclusive(s,i))
  return n.attraction>=55 and n.trust>=55 and score>=n.boundary
 end
 function T.available(s,i,kind)
