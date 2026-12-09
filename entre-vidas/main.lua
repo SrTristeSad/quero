@@ -1,255 +1,253 @@
 local sim=require("sim")
 local save=require("save")
-local seq=0
+local U=require("ui")
+local s,seq,notice=nil,0,""
 local saveError=""
+local gender,orientation="Homem",1
+local view,selected,property="home",1,1
+local detail="profile"
 local confirmNew=false
-local function persist(state)
- local ok,n=save.write(love.filesystem,state,seq)
- if ok then seq=n;saveError="" else saveError="Falha ao salvar; a última cópia válida foi preservada." end
+local nav={{"home","Minha vida"},{"people","Pessoas"},{"social","Vida social"},{"economy","Carreira e dinheiro"},{"city","Cidade e imóveis"},{"family","Família e legado"},{"health","Saúde"},{"profile","Meu perfil"}}
+local function money(n) return "R$ "..tostring(n) end
+local function persist()
+ local ok,n=save.write(love.filesystem,s,seq)
+ if ok then seq=n;saveError="" else saveError="Falha ao salvar. Última cópia válida preservada." end
 end
-local s,selected,gender,orientation,notice=nil,1,"Homem",1,""
-local buttons={}
-local page,view=1,"people"
-local memoryView=false
-local profileView=false
-local property=1
-local f
-local function text(v,x,y,w)
- love.graphics.setColor(.12,.16,.21);love.graphics.printf(tostring(v),x,y,w or 450)
+local function go(v)
+ view=v;U.reset("content");confirmNew=false
 end
-local function button(x,y,w,label,fn)
- love.graphics.setColor(.86,.90,.96);love.graphics.rectangle("fill",x,y,w,36,6,6)
- text(label,x+8,y+8,w-16)
- buttons[#buttons+1]={x=x,y=y,w=w,fn=fn}
+local function act(id,arg,after)
+ local ok,msg,contact=sim.act(s,id,arg)
+ notice=msg or (ok and "Escolha registrada." or "Ação indisponível.")
+ if ok then if after then after(contact) end;persist() end
 end
+local function contact(i)
+ if i then selected=i end
+ detail="profile";go("people")
+end
+local function nextWeek()
+ local ok,msg=sim.advance(s);notice=msg or "Uma nova semana começou."
+ if ok then persist();U.reset("journal");if not s.vitals.alive then go("family") end end
+end
+local function txt(t,x,y,w,kind,tone) return U.text(t,x,y,w,kind,tone) end
+local function heading(t,x,y,w,sub)
+ y=y+txt(t,x,y,w,"heading")+10
+ if sub then y=y+txt(sub,x,y,w,"small","muted")+16 end
+ return y
+end
+local function para(t,x,y,w,tone) return y+txt(t,x,y,w,"body",tone)+12 end
+local function btn(t,x,y,w,fn,style,enabled)
+ U.button(t,x,y,w,40,fn,style,enabled);return y+48
+end
+local function action(t,id,arg,x,y,w,style,enabled)
+ return btn(t,x,y,w,function() act(id,arg) end,style,enabled)
+end
+local function stats(a,x,y,w)
+ for _,v in ipairs(a) do U.bar(v[1],v[2],x,y,w);y=y+43 end
+ return y
+end
+local function list(t,x,y,w)
+ if #t==0 then return para("Nenhum registro.",x,y,w,"muted") end
+ for _,line in ipairs(t) do y=para(line,x,y,w);U.rule(x,y-5,w);y=y+7 end
+ return y
+end
+local function choose(t,items,current,fn,x,y,w)
+ local label=items[current]
+ return btn(t..": "..label,x,y,w,function() fn(current%#items+1) end)
+end
+local function drawHome(x,y,w)
+ y=heading("Sua vida",x,y,w,"Semana "..s.week.." • Geração "..s.legacy.generation)
+ y=para(s.legacy.name.."  |  "..s.age.." anos  |  "..s.orientation,x,y,w)
+ y=stats({{"Saúde",s.vitals.health},{"Humor",s.vitals.mood},{"Reputação",s.reputation}},x,y,w)
+ y=heading("Situação atual",x,y+8,w)
+ y=para("Profissão: "..(sim.jobs[s.finance.job] and sim.jobs[s.finance.job].name or "Sem emprego"),x,y,w)
+ y=para("Residência: "..sim.homes[s.city.home].name.." • "..sim.homes[s.city.home].district,x,y,w)
+ y=para("Relacionamentos: "..#sim.connections(s,0).."   Filhos: "..#s.children,x,y,w)
+ y=btn("Conhecer uma pessoa",x,y,w,function() act("meet",nil,contact) end,"primary",s.energy>0)
+ if s.social.event then y=btn("Você tem um convite • Ver detalhes",x,y,w,function() go("social") end,"selected") end
+ return y
+end
+local function drawPeople(x,y,w)
+ y=heading("Pessoas",x,y,w,"Selecione um contato para abrir seu perfil.")
+ y=btn("Conhecer alguém",x,y,w,function() act("meet",nil,contact) end,"primary",s.energy>0)
+ local half=(w-10)/2
+ local start=math.floor((selected-1)/6)*6+1
+ for i=start,math.min(start+5,#s.people) do
+  local idx=i;local n=s.people[i];local col=(i-start)%2
+  btn(n.name..(n.vitals.alive and "" or " (falecido)"),x+col*(half+10),y+math.floor((i-start)/2)*48,half,function() selected=idx;detail="profile" end,selected==i and "selected" or nil)
+ end
+ y=y+math.ceil(math.min(6,#s.people-start+1)/2)*48
+ btn("Anterior",x,y,half,function() selected=math.max(1,start-6) end,nil,start>1)
+ btn("Próxima",x+half+10,y,half,function() selected=start+6 end,nil,start+6<=#s.people)
+ y=y+57
+ local n=s.people[selected]
+ y=heading(n.name,x,y,w,n.age.." anos • "..n.relation.." • "..n.personality)
+ y=para(sim.status(s,selected),x,y,w)
+ y=stats({{"Confiança",n.trust},{"Atração",n.attraction}},x,y,w)
+ local labels={{"profile","Perfil"},{"memory","Memórias"},{"tastes","Gostos"}}
+ for i,a in ipairs(labels) do local id=a[1];btn(a[2],x+(i-1)*(w+10)/3,y,(w-20)/3,function() detail=id end,detail==id and "selected" or nil) end
+ y=y+53
+ if detail=="profile" then
+  y=para("Profissão: "..sim.npcJob(n),x,y,w)
+  y=para("Moradia: "..sim.homes[n.life.home].name.." • "..n.district,x,y,w)
+  y=para("Saldo: "..money(n.life.money).."   Dívida: "..money(n.life.debt),x,y,w)
+  y=para("Local habitual: "..sim.places[n.life.routine].name.." • Reencontros: "..n.life.encounters,x,y,w)
+  y=para(n.vitals.alive and ("Saúde: "..n.vitals.health.." • Humor: "..n.vitals.mood) or ("Falecido na semana "..n.vitals.deathWeek),x,y,w)
+ elseif detail=="memory" then
+  y=para("Impressão: "..n.social.impression.."/100",x,y,w)
+  local lines={};for _,e in ipairs(n.social.memories) do lines[#lines+1]="Semana "..e.week.." • "..sim.memoryKinds[e.kind].label end
+  y=list(lines,x,y,w)
+ else
+  local p=n.preferences
+  if p.known then
+   y=list({"Hobby: "..p.hobby,"Expectativa: "..p.goal,"Afeto: "..p.style,"Iniciativa: "..p.initiative,"Afinidade: "..sim.preferences.affinity(n,s)},x,y,w)
+  else
+   y=para("Descubra os gostos deste contato com confiança a partir de 40.",x,y,w,"muted")
+   y=action("Conhecer melhor","discover",selected,x,y,w,nil,n.vitals.alive and s.energy>0 and n.trust>=40)
+  end
+ end
+ if not n.vitals.alive then return y end
+ y=heading("Interações",x,y+6,w)
+ local family=s.legacy.kin[selected]
+ local actions={{"Conversar","talk"},{"Ajudar (até R$ 100)","help"},{"Pedir desculpas","apologize"}}
+ if not family then
+  for _,a in ipairs({{"Flertar","flirt"},{"Convidar para encontro","date"},{"Propor relação aberta","open"},{"Pedir em casamento","marry"},{"Planejar família","family"},{"Encerrar romance","stop"}}) do actions[#actions+1]=a end
+ end
+ for i,a in ipairs(actions) do
+  local col=(i-1)%2;local row=math.floor((i-1)/2)
+  action(a[1],a[2],selected,x+col*(half+10),y+row*48,half,a[2]=="stop" and "danger" or nil,s.energy>0 or a[2]=="stop")
+ end
+ return y+math.ceil(#actions/2)*48
+end
+local function drawSocial(x,y,w)
+ y=heading("Vida social",x,y,w,"Convites e acontecimentos da cidade")
+ local e=s.social.event
+ if e then
+  local spec=sim.eventSpec(e)
+  y=heading(spec.title,x,y,w,money(e.cost).." • Até semana "..e.expires)
+  y=para(sim.eventDescription(s,e),x,y,w)
+  y=action(spec.accept,"event_accept",nil,x,y,w,"primary",s.energy>0 and s.money>=e.cost)
+  y=action(spec.decline,"event_decline",nil,x,y,w)
+ else y=para("Nenhum convite no momento.",x,y,w,"muted") end
+ y=heading("Rumores",x,y+16,w)
+ local lines={};for _,r in ipairs(s.social.rumors) do local count=0;for _ in pairs(r.heard) do count=count+1 end;lines[#lines+1]="Semana "..r.week.." • "..count.." pessoa(s) ouviram." end
+ return list(lines,x,y,w)
+end
+local function drawEconomy(x,y,w)
+ local f=s.finance
+ y=heading("Carreira e dinheiro",x,y,w,"Experiência: "..f.xp.." XP")
+ y=para("Receitas: "..money(f.earned).." • Despesas: "..money(f.spent),x,y,w)
+ y=para("Custo básico semanal: "..money(sim.livingCost(s)),x,y,w)
+ for i,j in ipairs(sim.jobs) do
+  y=action(j.name.." • "..money(j.salary).."/sem • XP "..j.xp,"apply",i,x,y,w,f.job==i and "selected" or nil,s.energy>0 and f.job~=i and f.xp>=j.xp)
+ end
+ y=y+12
+ for _,a in ipairs({{"Trabalho avulso","work"},{"Treinar (R$ 100)","train"},{"Pedir demissão","resign"},{"Pagar dívida","repay"}}) do
+  y=action(a[1],a[2],nil,x,y,w,nil,s.energy>0 or a[2]=="repay")
+ end
+ y=heading("Extrato",x,y+8,w)
+ local lines={};for _,e in ipairs(f.history) do lines[#lines+1]="Semana "..e.week.." • "..e.label.." • "..money(e.amount) end
+ return list(lines,x,y,w)
+end
+local function drawCity(x,y,w)
+ y=heading("Cidade e imóveis",x,y,w,"Moradia atual: "..sim.homes[s.city.home].name.." • "..money(sim.housingCost(s)).."/sem")
+ y=para("Patrimônio imobiliário: "..money(sim.assets(s)),x,y,w)
+ for i,h in ipairs(sim.homes) do local idx=i;y=btn(h.name.." • "..h.district..(s.city.owned[i] and " • Próprio" or " • "..money(h.rent).."/sem"),x,y,w,function() property=idx end,property==i and "selected" or nil) end
+ local h=sim.homes[property]
+ y=para(h.name.." • "..h.rooms.." quarto(s) • Compra "..money(h.price),x,y,w)
+ local third=(w-20)/3
+ action("Mudar","move",property,x,y,third,nil,s.energy>0 and s.city.home~=property)
+ action("Comprar","buyhome",property,x+third+10,y,third,"primary",s.energy>0 and not s.city.owned[property] and s.money>=h.price)
+ action("Vender","sellhome",property,x+2*(third+10),y,third,"danger",s.energy>0 and s.city.owned[property] and s.city.home~=property)
+ y=heading("Locais sociais",x,y+65,w)
+ for i,p in ipairs(sim.places) do local idx=i;y=btn(p.name.." • "..money(p.cost).." • "..#sim.present(s,i).." contato(s)",x,y,w,function() act("visit",idx,contact) end,nil,s.energy>0 and s.money>=p.cost) end
+ return y
+end
+local function drawFamily(x,y,w)
+ local net,shares=sim.estate(s)
+ y=heading(s.vitals.alive and "Família e legado" or "Fim desta vida",x,y,w,"Geração "..s.legacy.generation.." • Patrimônio líquido "..money(net))
+ if not s.vitals.alive then y=para("Você viveu "..s.age.." anos. Escolha um descendente adulto para continuar.",x,y,w) end
+ if s.vitals.alive and #s.plans>0 then y=para("Chegada prevista: semana "..s.plans[1].due,x,y,w) end
+ for i,c in ipairs(s.children) do
+  local idx=i;local age=sim.childAge(s,c)
+  y=para(c.name.." • "..age.." anos • Herança "..money(shares[i]).." • Cuidados "..c.care,x,y,w)
+  if s.vitals.alive then y=action(s.legacy.will==i and "Herdeiro designado" or "Designar herdeiro","will",i,x,y,w,s.legacy.will==i and "selected" or nil)
+  else y=btn("Continuar com "..c.name,x,y,w,function() act("inherit",idx,function() selected=1;go("home") end) end,"primary",age>=18) end
+ end
+ if #s.children==0 then y=para("Nenhum descendente.",x,y,w,"muted") end
+ if s.vitals.alive then y=action("Dividir igualmente","will",0,x,y,w) end
+ y=heading("Histórico de gerações",x,y+12,w)
+ local lines={};for i=#s.legacy.history,1,-1 do local e=s.legacy.history[i];lines[#lines+1]="Geração "..i.." • "..e.name.." • "..e.age.." anos • "..money(e.net);for _,c in ipairs(e.children) do lines[#lines+1]="    "..c.name.." • "..money(c.share) end end
+ return list(lines,x,y,w)
+end
+local function drawHealth(x,y,w)
+ local v=s.vitals
+ y=heading("Saúde e bem-estar",x,y,w,v.illness>0 and "Doença ativa • "..v.illness.." semana(s)" or "Sem doença ativa")
+ y=stats({{"Saúde",v.health},{"Condicionamento",v.fitness},{"Humor",v.mood},{"Intelecto",v.intellect},{"Carisma",v.charisma}},x,y,w)
+ for _,a in ipairs({{"Descansar","rest"},{"Exercitar-se","exercise"},{"Estudar","read"},{"Consulta (R$ 120)","doctor"}}) do y=action(a[1],a[2],nil,x,y,w,nil,s.energy>0) end
+ return y
+end
+local function drawProfile(x,y,w)
+ y=heading("Meu perfil",x,y,w,s.legacy.name.." • "..s.orientation)
+ local P=sim.preferences
+ for _,a in ipairs({{"hobby","Hobby",P.hobbies},{"goal","Expectativa",P.goals},{"style","Afeto",P.styles},{"initiative","Iniciativa",P.initiatives}}) do
+  local field,label,items=a[1],a[2],a[3];local index=1
+  for i,v in ipairs(items) do if v==s.preferences[field] then index=i;break end end
+  y=choose(label,items,index,function(i) act(field,i) end,x,y,w)
+ end
+ return para("Preferências não restringem a orientação ou as escolhas do personagem.",x,y,w,"muted")
+end
+local render={home=drawHome,people=drawPeople,social=drawSocial,economy=drawEconomy,city=drawCity,family=drawFamily,health=drawHealth,profile=drawProfile}
 function love.load()
- math.randomseed(os.time());f=love.graphics.newFont(15);love.graphics.setFont(f)
+ math.randomseed(os.time());U.load()
  s,seq=save.load(love.filesystem)
- if s then notice="Partida recuperada." end
-end
-local function action(id)
- local ok,msg=sim.act(s,id,selected);notice=msg or ""
- if ok then persist(s) end
+ if s then notice="Partida recuperada.";if not s.vitals.alive then view="family" end end
 end
 function love.draw()
- love.graphics.clear(.96,.96,.98);buttons={}
- local w,h=love.graphics.getDimensions()
- text("ENTRE VIDAS | Protótipo 0.11",24,20,500)
+ U.begin();local w,h=U.w,U.h
  if not s then
-  text("Crie seu personagem adulto",24,70)
-  button(24,110,240,"Gênero: "..gender,function() gender=gender=="Homem" and "Mulher" or "Homem" end)
-  button(24,160,310,"Orientação: "..sim.orientations[orientation],function() orientation=orientation%#sim.orientations+1 end)
-  button(24,215,240,"Começar aos 18 anos",function() s=sim.new(gender,sim.orientations[orientation]);persist(s) end)
-  return
+  local x=(w-420)/2;local y=math.max(30,(h-360)/2)
+  U.panel(x-24,y-24,468,350)
+  y=heading("Entre Vidas",x,y,420,"Simulador de vida adulta • 0.12")
+  y=choose("Gênero",{"Homem","Mulher"},gender=="Homem" and 1 or 2,function(i) gender=i==1 and "Homem" or "Mulher" end,x,y,420)
+  y=choose("Orientação",sim.orientations,orientation,function(i) orientation=i end,x,y,420)
+  y=btn("Começar aos 18 anos",x,y+12,420,function() s=sim.new(gender,sim.orientations[orientation]);selected=1;go("home");persist() end,"primary")
+  U.finish();return
  end
- text("Geração "..s.legacy.generation.." | "..s.legacy.name.." | Idade: "..s.age.." | Semana: "..s.week.." | R$ "..s.money.." | Ações: "..s.energy,24,58,w-48)
- text("Reputação: "..s.reputation.." | "..s.orientation.." | Dívida: R$ "..s.finance.debt,24,83,w-48)
- if s.vitals.alive then button(500,14,110,"Meu perfil",function() view=view=="profile" and "people" or "profile" end) end
- if s.vitals.alive then button(768,120,116,s.social.event and "Convite (!)" or "Vida social",function() view=view=="social" and "people" or "social" end) end
- button(w-190,14,166,confirmNew and "Confirmar nova vida?" or "Nova vida",function()
-  if confirmNew then s=nil;selected=1;page=1;view="people";confirmNew=false else confirmNew=true end
- end)
- if confirmNew then button(w-290,14,94,"Cancelar",function() confirmNew=false end) end
- button(24,120,116,"Economia",function() view=view=="economy" and "people" or "economy" end)
- button(148,120,116,"Avançar",function() local ok,msg=sim.advance(s);notice=msg or "";if ok then persist(s) end end)
- button(272,120,116,"Conhecer",function()
-  local ok,msg=sim.act(s,"meet");notice=msg or ""
-  if ok then selected=#s.people;page=math.ceil(selected/5);view="people";persist(s) end
- end)
- button(396,120,116,view=="family" and "Pessoas" or "Família",function() view=view=="family" and "people" or "family" end)
- button(520,120,116,view=="city" and "Pessoas" or "Cidade",function() view=view=="city" and "people" or "city" end)
- button(644,120,116,view=="health" and "Pessoas" or "Saúde",function() view=view=="health" and "people" or "health" end)
- if not s.vitals.alive then
-  text("Esta vida chegou ao fim aos "..s.age.." anos.",24,178,460)
-  text("Patrimônio imobiliário: R$ "..sim.assets(s).." | Saldo: R$ "..s.money,24,210,460)
-  text("Filhos: "..#s.children.." | Dívidas: R$ "..s.finance.debt,24,244,460)
-  local net,shares=sim.estate(s)
-  text("Herança líquida: R$ "..net..". Escolha um filho adulto.",24,274,460)
-  for i,c in ipairs(s.children) do
-   local idx=i;local y=302+(i-1)*35
-   text(c.name.." | "..sim.childAge(s,c).." anos | R$ "..shares[i],24,y+6,295)
-   if sim.childAge(s,c)>=18 then
-    button(320,y,145,"Continuar",function()
-     local ok,msg=sim.act(s,"inherit",idx);notice=msg or ""
-     if ok then selected=1;page=1;view="family";confirmNew=false;persist(s) end
-    end)
-   end
-  end
-  if #s.children==0 then text("Sem descendentes; use Nova vida.",24,310,460) end
- elseif view=="profile" then
-  text("Minhas preferências",24,178,460)
-  text("Gostos pessoais não limitam sua orientação nem suas escolhas.",24,208,460)
-  local P=sim.preferences
-  local fields={{"hobby","Hobby",P.hobbies},{"goal","Expectativa",P.goals},{"style","Afeto",P.styles},{"initiative","Iniciativa",P.initiatives}}
-  for i,item in ipairs(fields) do
-   local field,label,list=item[1],item[2],item[3]
-   button(24,255+(i-1)*52,440,label..": "..s.preferences[field],function()
-    local nextIndex=1
-    for j,v in ipairs(list) do if v==s.preferences[field] then nextIndex=j%#list+1;break end end
-    local ok,msg=sim.act(s,field,nextIndex);notice=msg or "";if ok then persist(s) end
-   end)
-  end
-  text("Clique nas opções para alterar suas preferências.",24,480,460)
- elseif view=="social" then
-  text("Vida social",24,210,460)
-  local e=s.social.event
-  if e then
-   local spec=sim.eventSpec(e)
-   text(spec.title.." | R$ "..e.cost.." | Até semana "..e.expires,24,237,460)
-   text(sim.eventDescription(s,e),24,262,460)
-   button(24,325,215,spec.accept,function() action("event_accept") end)
-   button(249,325,215,spec.decline,function() action("event_decline") end)
-  else text("Nenhum convite no momento.",24,247,460) end
-  text("Rumores ativos: "..#s.social.rumors,24,378,460)
-  for i,r in ipairs(s.social.rumors) do
-   if i>7 then break end
-   local count=0;for _ in pairs(r.heard) do count=count+1 end
-   text("Semana "..r.week.." | "..count.." pessoa(s) ouviram",24,404+(i-1)*24,460)
-  end
- elseif view=="health" then
-  local v=s.vitals
-  text("Atributos e bem-estar",24,178,460)
-  local attrs={{"Saúde",v.health},{"Condicionamento",v.fitness},{"Humor",v.mood},{"Intelecto",v.intellect},{"Carisma",v.charisma}}
-  for i,a in ipairs(attrs) do
-   local y=220+(i-1)*42
-   text(a[1].." | "..a[2].."/100",24,y,460)
-   love.graphics.setColor(.85,.88,.92);love.graphics.rectangle("fill",24,y+22,440,8,3,3)
-   love.graphics.setColor(.23,.52,.67);love.graphics.rectangle("fill",24,y+22,440*a[2]/100,8,3,3)
-  end
-  text(v.illness>0 and "Doença: "..v.illness.." semana(s) de recuperação" or "Sem doença ativa",24,438,460)
-  button(24,474,215,"Descansar",function() action("rest") end)
-  button(249,474,215,"Exercitar-se",function() action("exercise") end)
-  button(24,516,215,"Estudar",function() action("read") end)
-  button(249,516,215,"Consulta (R$ 120)",function() action("doctor") end)
- elseif view=="city" then
-  local home=sim.homes[s.city.home]
-  text("Moradia: "..home.name.." | "..home.district,24,178,460)
-  text("Custo semanal: R$ "..sim.housingCost(s).." | Imóveis: R$ "..sim.assets(s),24,200,460)
-  for i,h in ipairs(sim.homes) do
-   local idx=i
-   button(24,230+(i-1)*39,215,(property==i and "> " or "")..h.name,function() property=idx end)
-   text(h.district.." | "..(s.city.owned[i] and "Próprio" or "R$ "..h.rent.."/sem"),248,238+(i-1)*39,242)
-  end
-  local h=sim.homes[property]
-  text(h.name.." | "..h.rooms.." quarto(s) | Compra: R$ "..h.price,24,394,460)
-  button(24,423,140,"Mudar",function()
-   local ok,msg=sim.act(s,"move",property);notice=msg or "";if ok then persist(s) end
-  end)
-  button(174,423,140,"Comprar",function()
-   local ok,msg=sim.act(s,"buyhome",property);notice=msg or "";if ok then persist(s) end
-  end)
-  button(324,423,140,"Vender",function()
-   local ok,msg=sim.act(s,"sellhome",property);notice=msg or "";if ok then persist(s) end
-  end)
-  text("Locais sociais | Visitas: "..s.city.visits,24,476,460)
-  for i,place in ipairs(sim.places) do
-   local idx=i
-   local col=(i-1)%2;local row=math.floor((i-1)/2)
-   button(24+col*230,502+row*39,220,place.name.." R$ "..place.cost.." ("..#sim.present(s,idx).."),function()
-    local ok,msg,contact=sim.act(s,"visit",idx);notice=msg or ""
-    if ok then selected=contact;page=math.ceil(selected/5);view="people";persist(s) end
-   end)
-  end
- elseif view=="economy" then
-  local fin=s.finance
-  text("Carreira | XP: "..fin.xp,24,178,450)
-  text("Emprego: "..(sim.jobs[fin.job] and sim.jobs[fin.job].name or "Sem emprego"),24,201,450)
-  for i,j in ipairs(sim.jobs) do
-   local idx=i
-   button(24,230+(i-1)*40,220,j.name,function()
-    local ok,msg=sim.act(s,"apply",idx);notice=msg or "";if ok then persist(s) end
-   end)
-   text("R$ "..j.salary.."/sem | XP "..j.xp,254,238+(i-1)*40,235)
-  end
-  button(24,440,220,"Trabalho avulso",function() action("work") end)
-  button(254,440,220,"Treinar (R$ 100)",function() action("train") end)
-  button(24,480,220,"Pedir demissão",function() action("resign") end)
-  button(254,480,220,"Pagar dívida",function() action("repay") end)
-  text("Receitas: R$ "..fin.earned.." | Despesas: R$ "..fin.spent,24,527,460)
-  text("Custo básico semanal: R$ "..sim.livingCost(s)..". Emprego usa uma ação.",24,549,460)
- elseif view=="family" then
-  text("Família | "..#s.children.." filho(s) | Geração "..s.legacy.generation,24,180,450)
-  if #s.plans>0 then text("Chegada prevista: semana "..s.plans[1].due,24,204,450) end
-  local net,shares=sim.estate(s)
-  text("Herança estimada: R$ "..net,24,226,450)
-  for i,c in ipairs(s.children) do
-   local idx=i;local y=248+(i-1)*35
-   text(c.name.." | "..sim.childAge(s,c).." anos | R$ "..shares[i],24,y+7,295)
-   button(320,y,145,s.legacy.will==i and "Designado" or "Designar",function()
-    local ok,msg=sim.act(s,"will",idx);notice=msg or "";if ok then persist(s) end
-   end)
-  end
-  button(24,538,220,"Dividir igualmente",function()
-   local ok,msg=sim.act(s,"will",0);notice=msg or "";if ok then persist(s) end
-  end)
- else
- text("Pessoas ("..#s.people..")",24,178)
- for i=(page-1)*5+1,math.min(page*5,#s.people) do
-  local n=s.people[i];local idx=i
-  button(24,208+((i-1)%5)*46,200,n.name..(n.vitals.alive and "" or " (falecido)"),function() selected=idx end)
+ txt("ENTRE VIDAS",20,15,220,"heading")
+ txt("0.12 • Simulação de vida",20,43,230,"small","muted")
+ local sx=270;local sw=(w-sx-20)/4
+ local items={{"Semana",s.week},{"Saldo",money(s.money)},{"Dívida",money(s.finance.debt)},{"Ações",s.energy}}
+ for i,a in ipairs(items) do local x=sx+(i-1)*sw;txt(a[1],x,12,sw-10,"small","muted");txt(a[2],x,31,sw-10,"heading") end
+ local top=79;local bottom=h-48;local ph=bottom-top
+ U.panel(16,top,198,ph)
+ local yy=top+15
+ for _,a in ipairs(nav) do local id=a[1];local title=a[2]..(id=="social" and s.social.event and " (!)" or "")
+  yy=btn(title,27,yy,176,function() go(id) end,view==id and "selected" or nil,s.vitals.alive or id=="family")
  end
- button(24,448,95,"Anterior",function() page=math.max(1,page-1) end)
- button(129,448,95,"Próximo",function() page=math.min(math.ceil(#s.people/5),page+1) end)
- text("Página "..page.." de "..math.ceil(#s.people/5),24,492,200)
- local n=s.people[selected]
- text(n.name.." | "..n.age.." anos",246,178,242)
- text(n.relation.." | "..n.personality,246,198,242)
- text(n.district,24,514,210)
- text(sim.npcJob(n),24,534,210)
- text("Local: "..sim.places[n.life.routine].name,24,554,210)
- text("Confiança: "..n.trust.." | Atração: "..n.attraction,246,220,242)
- local status=sim.status(s,selected)
- if #status>75 then status="Vários vínculos; consulte os contatos." end
- text(status,246,242,242)
- button(246,290,220,"Conversar",function() action("talk") end)
- button(246,330,220,"Flertar",function() action("flirt") end)
- button(246,370,220,"Convidar para encontro",function() action("date") end)
- button(246,410,220,"Encerrar romance",function() action("stop") end)
- button(246,450,220,"Propor relação aberta",function() action("open") end)
- button(246,490,220,"Pedir em casamento",function() action("marry") end)
- button(246,530,220,"Planejar família",function() action("family") end)
+ yy=btn("Avançar semana",27,yy+5,176,nextWeek,"primary",s.vitals.alive)
+ if confirmNew then
+  yy=btn("Confirmar nova vida",27,yy,176,function() s=nil;confirmNew=false end,"danger")
+  yy=btn("Cancelar",27,yy,176,function() confirmNew=false end)
+ else yy=btn("Nova vida",27,yy,176,function() confirmNew=true end,"danger") end
+ local cx=226;local wide=w>=1120;local cw=wide and w-cx-322 or w-cx-16
+ U.panel(cx,top,cw,ph)
+ local contentX=cx+18;local contentW=cw-36
+ local y=U.region("content",contentX,top+16,contentW,ph-32)
+ if not s.vitals.alive then y=drawFamily(contentX,y,contentW-10)
+ else y=render[view](contentX,y,contentW-10) end
+ if not wide then y=heading("Diário",contentX,y+16,contentW-10);y=list(s.log,contentX,y,contentW-10) end
+ U.endRegion(y)
+ if wide then
+  local dx=cx+cw+12;local dw=w-dx-16
+  U.panel(dx,top,dw,ph)
+  local dy=U.region("journal",dx+14,top+16,dw-28,ph-32)
+  dy=heading("Diário",dx+14,dy,dw-38,"Acontecimentos recentes")
+  dy=list(s.log,dx+14,dy,dw-38);U.endRegion(dy)
  end
- if view~="city" then text("Vínculos: "..#sim.connections(s,0),24,577,210) end
- text(notice,24,view=="city" and 625 or 602,450)
- text(saveError~="" and saveError or "Salvamento automático ativo.",24,h-30,w-48)
- local x=500; local y=208
- if view=="people" and s.vitals.alive then
-  local n=s.people[selected]
-  text("Vida de "..n.name,x,178,w-x-20)
-  text("Profissão: "..sim.npcJob(n),x,208,w-x-20)
-  text("Saldo: R$ "..n.life.money.." | Dívida: R$ "..n.life.debt,x,232,w-x-20)
-  text("Moradia: "..sim.homes[n.life.home].name..(n.life.owned and " (própria)" or " (alugada)"),x,256,w-x-20)
-  text("Local habitual: "..sim.places[n.life.routine].name,x,280,w-x-20)
-  text("Reencontros: "..n.life.encounters,x,304,w-x-20)
-  text(n.vitals.alive and ("Saúde: "..n.vitals.health.." | Humor: "..n.vitals.mood) or "Falecido(a) na semana "..n.vitals.deathWeek,x,328,w-x-20)
-  button(x,359,175,"Ajudar (até R$ 100)",function() action("help") end)
-  button(x+185,359,175,"Pedir desculpas",function() action("apologize") end)
-  button(x,403,175,memoryView and "Ver diário" or "Ver memórias",function() memoryView=not memoryView;profileView=false end)
-  text("Impressão: "..n.social.impression.."/100",x+185,414,w-x-200)
-  button(x,445,175,profileView and "Ocultar gostos" or "Ver gostos",function() profileView=not profileView;memoryView=false end)
-  if profileView and not n.preferences.known and n.vitals.alive then button(x+185,445,175,"Conhecer melhor",function() action("discover") end) end
-  text(profileView and "Preferências do contato" or memoryView and "Memórias deste NPC" or "Diário",x,492,w-x-20);y=520
- else text(view=="economy" and "Extrato financeiro" or view=="family" and "Histórico de gerações" or "Diário",x,178,w-x-20) end
- local entries=s.log
- if view=="people" and s.vitals.alive and profileView then
-  local n=s.people[selected];local p=n.preferences
-  if p.known then entries={"Hobby: "..p.hobby.." | Afinidade: "..sim.preferences.affinity(n,s),"Expectativa: "..p.goal,"Afeto: "..p.style,"Iniciativa: "..p.initiative} else entries={"Converse com o contato e descubra seus gostos quando houver confiança."} end
- end
- if view=="people" and s.vitals.alive and memoryView then
-  entries={};for _,e in ipairs(s.people[selected].social.memories) do entries[#entries+1]="Semana "..e.week.." | "..sim.memoryKinds[e.kind].label end
-  if #entries==0 then entries={"Nenhuma memória registrada."} end
- end
- if view=="family" then
-  entries={};for i=#s.legacy.history,1,-1 do local e=s.legacy.history[i];entries[#entries+1]="Geração "..i.." | "..e.name.." | "..e.age.." anos | Herança R$ "..e.net;for _,c in ipairs(e.children) do entries[#entries+1]="  "..c.name.." | R$ "..c.share end end
-  if #entries==0 then entries={"Nenhuma geração anterior."} end
- end
- if view=="economy" then entries={};for _,e in ipairs(s.finance.history) do entries[#entries+1]="Semana "..e.week..": "..e.label.." | "..(e.amount>0 and "+" or "").."R$ "..e.amount end end
- for _,entry in ipairs(entries) do
-  if y>h-70 then break end
-  local _,lines=f:getWrap(entry,math.max(120,w-x-24));text(entry,x,y,math.max(120,w-x-24));y=y+#lines*18+10
- end
+ txt(saveError~="" and saveError or notice,18,bottom+8,w-36,"small",saveError~="" and "danger" or "muted")
+ U.finish()
 end
-function love.mousepressed(x,y,b)
- if b~=1 then return end
- for _,r in ipairs(buttons) do if x>=r.x and x<=r.x+r.w and y>=r.y and y<=r.y+36 then r.fn();return end end
-end
+function love.mousepressed(x,y,b) if b==1 then U.press(x,y) end end
+function love.wheelmoved(_,dy) local x,y=love.mouse.getPosition();U.scroll(x,y,dy) end
+function love.keypressed(k) if k=="escape" then confirmNew=false elseif k=="space" and s and s.vitals.alive and not confirmNew then nextWeek() end end
