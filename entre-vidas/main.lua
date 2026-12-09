@@ -32,7 +32,7 @@ end
 function love.draw()
  love.graphics.clear(.96,.96,.98);buttons={}
  local w,h=love.graphics.getDimensions()
- text("ENTRE VIDAS | Protótipo 0.7",24,20,500)
+ text("ENTRE VIDAS | Protótipo 0.8",24,20,500)
  if not s then
   text("Crie seu personagem adulto",24,70)
   button(24,110,240,"Gênero: "..gender,function() gender=gender=="Homem" and "Mulher" or "Homem" end)
@@ -40,7 +40,7 @@ function love.draw()
   button(24,215,240,"Começar aos 18 anos",function() s=sim.new(gender,sim.orientations[orientation]);persist(s) end)
   return
  end
- text("Idade: "..s.age.." | Semana: "..s.week.." | R$ "..s.money.." | Ações: "..s.energy,24,58,w-48)
+ text("Geração "..s.legacy.generation.." | "..s.legacy.name.." | Idade: "..s.age.." | Semana: "..s.week.." | R$ "..s.money.." | Ações: "..s.energy,24,58,w-48)
  text("Reputação: "..s.reputation.." | "..s.orientation.." | Dívida: R$ "..s.finance.debt,24,83,w-48)
  button(w-190,14,166,confirmNew and "Confirmar nova vida?" or "Nova vida",function()
   if confirmNew then s=nil;selected=1;page=1;view="people";confirmNew=false else confirmNew=true end
@@ -59,7 +59,19 @@ function love.draw()
   text("Esta vida chegou ao fim aos "..s.age.." anos.",24,178,460)
   text("Patrimônio imobiliário: R$ "..sim.assets(s).." | Saldo: R$ "..s.money,24,210,460)
   text("Filhos: "..#s.children.." | Dívidas: R$ "..s.finance.debt,24,244,460)
-  text("O histórico foi preservado. Use Nova vida para reiniciar. A sucessão será adicionada em outra versão.",24,286,460)
+  local net,shares=sim.estate(s)
+  text("Herança líquida: R$ "..net..". Escolha um filho adulto.",24,274,460)
+  for i,c in ipairs(s.children) do
+   local idx=i;local y=302+(i-1)*35
+   text(c.name.." | "..sim.childAge(s,c).." anos | R$ "..shares[i],24,y+6,295)
+   if sim.childAge(s,c)>=18 then
+    button(320,y,145,"Continuar",function()
+     local ok,msg=sim.act(s,"inherit",idx);notice=msg or ""
+     if ok then selected=1;page=1;view="family";confirmNew=false;persist(s) end
+    end)
+   end
+  end
+  if #s.children==0 then text("Sem descendentes; use Nova vida.",24,310,460) end
  elseif view=="health" then
   local v=s.vitals
   text("Atributos e bem-estar",24,178,460)
@@ -122,12 +134,20 @@ function love.draw()
   text("Receitas: R$ "..fin.earned.." | Despesas: R$ "..fin.spent,24,527,460)
   text("Custo básico semanal: R$ "..sim.livingCost(s)..". Emprego usa uma ação.",24,549,460)
  elseif view=="family" then
-  text("Família | "..#s.children.." filho(s)",24,180,450)
-  if #s.plans>0 then text("Chegada prevista: semana "..s.plans[1].due,24,212,450) end
+  text("Família | "..#s.children.." filho(s) | Geração "..s.legacy.generation,24,180,450)
+  if #s.plans>0 then text("Chegada prevista: semana "..s.plans[1].due,24,204,450) end
+  local net,shares=sim.estate(s)
+  text("Herança estimada: R$ "..net,24,226,450)
   for i,c in ipairs(s.children) do
-   text(c.name.." | "..sim.childAge(s,c).." anos | Cuidados: "..c.care,24,250+(i-1)*35,460)
+   local idx=i;local y=248+(i-1)*35
+   text(c.name.." | "..sim.childAge(s,c).." anos | R$ "..shares[i],24,y+7,295)
+   button(320,y,145,s.legacy.will==i and "Designado" or "Designar",function()
+    local ok,msg=sim.act(s,"will",idx);notice=msg or "";if ok then persist(s) end
+   end)
   end
-  text("Cada filho menor de idade custa R$ 60 por semana.",24,552,450)
+  button(24,538,220,"Dividir igualmente",function()
+   local ok,msg=sim.act(s,"will",0);notice=msg or "";if ok then persist(s) end
+  end)
  else
  text("Pessoas ("..#s.people..")",24,178)
  for i=(page-1)*5+1,math.min(page*5,#s.people) do
@@ -169,8 +189,12 @@ function love.draw()
   text("Reencontros: "..n.life.encounters,x,304,w-x-20)
   text(n.vitals.alive and ("Saúde: "..n.vitals.health.." | Humor: "..n.vitals.mood) or "Falecido(a) na semana "..n.vitals.deathWeek,x,328,w-x-20)
   text("Diário",x,366,w-x-20);y=396
- else text(view=="economy" and "Extrato financeiro" or "Diário",x,178,w-x-20) end
+ else text(view=="economy" and "Extrato financeiro" or view=="family" and "Histórico de gerações" or "Diário",x,178,w-x-20) end
  local entries=s.log
+ if view=="family" then
+  entries={};for i=#s.legacy.history,1,-1 do local e=s.legacy.history[i];entries[#entries+1]="Geração "..i.." | "..e.name.." | "..e.age.." anos | Herança R$ "..e.net;for _,c in ipairs(e.children) do entries[#entries+1]="  "..c.name.." | R$ "..c.share end end
+  if #entries==0 then entries={"Nenhuma geração anterior."} end
+ end
  if view=="economy" then entries={};for _,e in ipairs(s.finance.history) do entries[#entries+1]="Semana "..e.week..": "..e.label.." | "..(e.amount>0 and "+" or "").."R$ "..e.amount end end
  for _,entry in ipairs(entries) do
   if y>h-70 then break end
