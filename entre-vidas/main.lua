@@ -10,6 +10,7 @@ end
 local s,selected,gender,orientation,notice=nil,1,"Homem",1,""
 local buttons={}
 local page,view=1,"people"
+local memoryView=false
 local property=1
 local f
 local function text(v,x,y,w)
@@ -32,7 +33,7 @@ end
 function love.draw()
  love.graphics.clear(.96,.96,.98);buttons={}
  local w,h=love.graphics.getDimensions()
- text("ENTRE VIDAS | Protótipo 0.8",24,20,500)
+ text("ENTRE VIDAS | Protótipo 0.9",24,20,500)
  if not s then
   text("Crie seu personagem adulto",24,70)
   button(24,110,240,"Gênero: "..gender,function() gender=gender=="Homem" and "Mulher" or "Homem" end)
@@ -42,6 +43,7 @@ function love.draw()
  end
  text("Geração "..s.legacy.generation.." | "..s.legacy.name.." | Idade: "..s.age.." | Semana: "..s.week.." | R$ "..s.money.." | Ações: "..s.energy,24,58,w-48)
  text("Reputação: "..s.reputation.." | "..s.orientation.." | Dívida: R$ "..s.finance.debt,24,83,w-48)
+ if s.vitals.alive then button(724,158,130,s.social.event and "Convite (!)" or "Vida social",function() view=view=="social" and "people" or "social" end) end
  button(w-190,14,166,confirmNew and "Confirmar nova vida?" or "Nova vida",function()
   if confirmNew then s=nil;selected=1;page=1;view="people";confirmNew=false else confirmNew=true end
  end)
@@ -72,6 +74,21 @@ function love.draw()
    end
   end
   if #s.children==0 then text("Sem descendentes; use Nova vida.",24,310,460) end
+ elseif view=="social" then
+  text("Vida social",24,210,460)
+  local e=s.social.event
+  if e then
+   text("Convite de "..s.people[e.host].name.." | R$ "..e.cost,24,247,460)
+   text("Disponível até a semana "..e.expires,24,275,460)
+   button(24,310,215,"Aceitar convite",function() action("event_accept") end)
+   button(249,310,215,"Recusar convite",function() action("event_decline") end)
+  else text("Nenhum convite no momento.",24,247,460) end
+  text("Rumores ativos: "..#s.social.rumors,24,365,460)
+  for i,r in ipairs(s.social.rumors) do
+   if i>7 then break end
+   local count=0;for _ in pairs(r.heard) do count=count+1 end
+   text("Semana "..r.week.." | "..count.." pessoa(s) ouviram",24,392+(i-1)*24,460)
+  end
  elseif view=="health" then
   local v=s.vitals
   text("Atributos e bem-estar",24,178,460)
@@ -188,9 +205,17 @@ function love.draw()
   text("Local habitual: "..sim.places[n.life.routine].name,x,280,w-x-20)
   text("Reencontros: "..n.life.encounters,x,304,w-x-20)
   text(n.vitals.alive and ("Saúde: "..n.vitals.health.." | Humor: "..n.vitals.mood) or "Falecido(a) na semana "..n.vitals.deathWeek,x,328,w-x-20)
-  text("Diário",x,366,w-x-20);y=396
+  button(x,359,175,"Ajudar (até R$ 100)",function() action("help") end)
+  button(x+185,359,175,"Pedir desculpas",function() action("apologize") end)
+  button(x,403,175,memoryView and "Ver diário" or "Ver memórias",function() memoryView=not memoryView end)
+  text("Impressão: "..n.social.impression.."/100",x+185,414,w-x-200)
+  text(memoryView and "Memórias deste NPC" or "Diário",x,450,w-x-20);y=478
  else text(view=="economy" and "Extrato financeiro" or view=="family" and "Histórico de gerações" or "Diário",x,178,w-x-20) end
  local entries=s.log
+ if view=="people" and s.vitals.alive and memoryView then
+  entries={};for _,e in ipairs(s.people[selected].social.memories) do entries[#entries+1]="Semana "..e.week.." | "..sim.memoryKinds[e.kind].label end
+  if #entries==0 then entries={"Nenhuma memória registrada."} end
+ end
  if view=="family" then
   entries={};for i=#s.legacy.history,1,-1 do local e=s.legacy.history[i];entries[#entries+1]="Geração "..i.." | "..e.name.." | "..e.age.." anos | Herança R$ "..e.net;for _,c in ipairs(e.children) do entries[#entries+1]="  "..c.name.." | R$ "..c.share end end
   if #entries==0 then entries={"Nenhuma geração anterior."} end
