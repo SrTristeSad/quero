@@ -47,3 +47,33 @@ for seed=1,50 do
  assert(life.age==21 and life.energy==3)
 end
 print("OK: relationships, discovery, agreements, refusal, NPC autonomy, 50 simulations")
+
+-- New procedural contacts, family and marriage.
+local family=sim.new("Mulher","Bissexual")
+assert(sim.act(family,"meet") and #family.people==5 and family.people[5].age>=18)
+local n=family.people[3];interested(n);n.marriageDesire=100;n.familyDesire=100
+assert(sim.act(family,"flirt",3));assert(sim.act(family,"date",3))
+local link=assert(sim.link(family,0,3))
+family.week=link.since+8;family.energy=3;family.money=3000
+link.quality=100;n.trust=100
+assert(sim.act(family,"marry",3) and link.kind=="Casamento" and family.money==2500)
+assert(sim.act(family,"family",3) and #family.plans==1 and family.money==1500)
+assert(not sim.act(family,"family",3))
+local due=family.plans[1].due
+while family.week<due do sim.advance(family) end
+assert(#family.children==1 and #family.plans==0)
+assert(family.children[1].parents[2]==3 and sim.childAge(family,family.children[1])==0)
+assert(#family.people==5 and family.money>=0)
+assert(sim.act(family,"stop",3) and #family.children==1)
+local cancelled=sim.new("Homem","Indefinida")
+local q=cancelled.people[3];interested(q);q.familyDesire=100
+assert(sim.act(cancelled,"flirt",3));assert(sim.act(cancelled,"date",3));cancelled.money=2000
+assert(sim.act(cancelled,"family",3) and #cancelled.plans==1)
+assert(sim.act(cancelled,"stop",3));sim.advance(cancelled)
+assert(#cancelled.plans==0 and #cancelled.children==0 and cancelled.money==2000)
+local cap=sim.new("Homem","Indefinida")
+local used={}
+while #cap.people<24 do cap.energy=3;assert(sim.act(cap,"meet")) end
+assert(not sim.act(cap,"meet"))
+for _,person in ipairs(cap.people) do assert(person.age>=18 and not used[person.name]);used[person.name]=true end
+print("OK: procedural contacts, marriage, family, expenses and cancellation")
