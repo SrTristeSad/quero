@@ -1,6 +1,8 @@
 local C=require("src.catalog")
 local Avatar=require("src.avatar")
 local Life=require("src.life")
+local Expressions=require("src.expressions")
+local expressionIndex=1
 local lifeMode=false
 local person,parents
 local Rig=require("src.rig")
@@ -9,7 +11,7 @@ local Timeline=require("src.timeline")
 local joint=1
 local avatar,rig
 local function showPerson(p)
-    person=p;avatar:applyAppearance(Life.appearance(p))
+    person=p;avatar:applyAppearance(Life.appearance(p,Expressions.names[expressionIndex]))
 end
 local function newSeed() return love.math.random(1,2147483646) end
 local rigMode=false
@@ -54,7 +56,7 @@ function love.draw()
     local w,h=love.graphics.getDimensions()
     buttons={}
     love.graphics.setColor(0.12,0.17,0.25)
-    love.graphics.print("AVATAR STUDIO  |  ALPHA 0.6",24,20)
+    love.graphics.print("AVATAR STUDIO  |  ALPHA 0.7",24,20)
     love.graphics.print(status,24,h-28)
     local panelW=310;local right=w-panelW-20
     love.graphics.setColor(0.88,0.90,0.94)
@@ -111,6 +113,10 @@ function love.draw()
         button(right,486,308,38,"Gerar filho / filha",function() showPerson(Life.child(parents[1],parents[2],newSeed())) end)
         love.graphics.setColor(.15,.20,.30)
         love.graphics.printf("Pele "..person.genes.skin.." | Cabelo "..person.genes.hair.." | Olhos "..person.genes.eyes.."\nNariz "..person.genes.nose.." | Boca "..person.genes.mouth,right,539,308)
+        button(right,571,308,32,"Expressao: "..Expressions.labels[expressionIndex],function()
+            expressionIndex=expressionIndex%#Expressions.names+1
+            showPerson(person)
+        end)
         button(right,610,308,38,"Exportar PNG",export)
         return
     end

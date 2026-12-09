@@ -62,4 +62,5 @@ C.parts.accessory[3].label="Pulseiras"
 C.parts.accessory[4].label="Relogio"
 local slots={"ear","neck","wrist","wrist","eyes","eyes","crown","crown","crown","crown","chin","mouth","back","hand","hand","hand","hand","hand","hand","hand","mouth","hand","hand","hand"}
 for i,p in ipairs(C.parts.accessory) do p.anchor=slots[i] end
+require("src.bounds").apply(C.parts)
 return C

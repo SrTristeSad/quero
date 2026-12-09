@@ -1,5 +1,6 @@
 -- Deterministic life-simulation character data. No LÖVE or graphics dependency.
 local C=require("src.catalog")
+local Expressions=require("src.expressions")
 local L={version=1}
 local M=2147483647
 local function integer(v,lo,hi) return type(v)=="number" and v==v and v%1==0 and v>=lo and v<=hi end
@@ -115,17 +116,32 @@ local function defaultOutfit(p,stage)
  local bottoms={1,2,3,4,5}
  return {top=tops[random(#tops)],bottom=bottoms[random(#bottoms)],shoes=3,accessory=0}
 end
-function L.appearance(p)
+function L.appearance(p,expression)
  assert(valid(p),"invalid character")
  local stage=L.stage(p.age)
  local g,s=p.genes,p.style
  local outfit=s.outfits[stage] or defaultOutfit(p,stage)
  local hairColor=s.dye>0 and hair[s.dye] or (stage=="senior" and hairGray or hair[g.hair])
- local eye=(p.model=="female" and 16 or 0)+g.eyes
- if stage=="baby" or stage=="child" then eye=33+(g.eyes-1)%8 end
- local selected={body=body(p,stage),eyes=eye,nose=g.nose,mouth=g.mouth,
+ local eye,mouth=Expressions.resolve(p,stage,expression)
+ local selected={body=body(p,stage),eyes=eye,nose=g.nose,mouth=mouth,
   hair=stage=="baby" and 0 or s.hair,top=outfit.top,bottom=outfit.bottom,shoes=outfit.shoes,accessory=outfit.accessory}
- return {stage=stage,selected=selected,colors={body=copy(skin[g.skin]),hair=copy(hairColor)},adjust={}}
+ local colors={body=copy(skin[g.skin]),hair=copy(hairColor)}
+ if stage~="baby" and stage~="child" then
+  local palette={{.31,.42,.61},{.64,.32,.35},{.25,.48,.39},{.72,.62,.42},{.23,.24,.28},{.75,.76,.78}}
+  local random=rng(p.seed)
+  random(7);random(7)
+  colors.top=copy(palette[random(#palette)])
+  colors.bottom=copy(palette[random(#palette)])
+ end
+ return {stage=stage,selected=selected,colors=colors,adjust={}}
+end
+-- Generate a reproducible population with independent seeds.
+function L.population(seed,count,options)
+ assert(integer(count,0,10000),"count must be 0..10000")
+ local random=rng(seed)
+ local out={}
+ for i=1,count do out[i]=L.new(random(M-1),options) end
+ return out
 end
 -- Serializable data only: the game can use its own JSON/save system.
 function L.snapshot(p) assert(valid(p),"invalid character");return copy(p) end
