@@ -27,6 +27,12 @@ end
 local function defer(s,kind,uid)
  table.insert(s.events.scheduled,{kind=kind,uid=uid or 0,year=s.social.year+1,owner=s.uid})
 end
+local function follow(s,id,years,uid)
+ table.insert(s.events.scheduled,{kind='story',id=id,uid=uid or 0,year=s.social.year+years,owner=s.uid})
+end
+local function skill(s,k,delta)
+ local c=s.career.skills; c[k]=clamp(c[k]+delta)
+end
 local definitions={
  {id='school',title='Uma oportunidade na escola',weight=4,
   eligible=function(s) return s.age>=7 and s.age<=17 and s.edu<12 end,
@@ -87,8 +93,107 @@ local definitions={
    {label='Manter o ritmo',hint='Estresse +5.',apply=function(s) s.wellness.stress=clamp(s.wellness.stress+5) end}
   }}
 }
+-- Stage-specific events and branching stories. Follow-ups are never drawn randomly.
+local stories={
+ {id='school_team',title='A feira de ciências',weight=5,
+  eligible=function(s) return s.age>=7 and s.age<=12 end,
+  description=function() return 'Sua turma vai montar um projeto para a feira de ciências. Você pode liderar a equipe ou apoiar seus colegas.' end,
+  options={
+   {label='Liderar a equipe',hint='Comunicação +8; energia -8; nova oportunidade em 2 anos.',apply=function(s) skill(s,'communication',8); s.wellness.energy=clamp(s.wellness.energy-8); follow(s,'team_final',2) end},
+   {label='Ajudar nos bastidores',hint='Ciências +8; felicidade +3.',apply=function(s) skill(s,'science',8); change(s,'happy',3) end},
+   {label='Não participar',hint='Sem penalidade.',apply=function() end}
+  }},
+ {id='team_final',title='O convite da antiga equipe',weight=0,
+  eligible=function() return false end,
+  description=function() return 'Os colegas da feira de ciências convidaram você para representar a escola em outra apresentação.' end,
+  options={
+   {label='Apresentar o trabalho',hint='Comunicação +12; inteligência +4.',apply=function(s) skill(s,'communication',12); change(s,'intel',4) end},
+   {label='Preparar a apresentação dos colegas',hint='Ciências +12; felicidade +4.',apply=function(s) skill(s,'science',12); change(s,'happy',4) end},
+   {label='Recusar desta vez',hint='Sem penalidade.',apply=function() end}
+  }},
+ {id='teen_project',title='Um projeto independente',weight=5,
+  eligible=function(s) return s.age>=13 and s.age<=17 end,
+  description=function() return 'Você tem uma ideia de jogo, quadrinho ou pequena invenção. Desenvolvê-la exige dedicação, mas pode abrir portas.' end,
+  options={
+   {label='Investir tempo no projeto',hint='Arte +10; energia -10; retorno em 2 anos.',apply=function(s) skill(s,'creative',10); s.wellness.energy=clamp(s.wellness.energy-10); follow(s,'project_result',2) end},
+   {label='Aprender novas técnicas',hint='Tecnologia +8; inteligência +3.',apply=function(s) skill(s,'technology',8); change(s,'intel',3) end},
+   {label='Deixar a ideia para depois',hint='Sem penalidade.',apply=function() end}
+  }},
+ {id='project_result',title='Seu projeto chamou atenção',weight=0,
+  eligible=function() return false end,
+  description=function() return 'Alguém conheceu seu antigo projeto e gostaria de colaborar. Você decide o que fazer com a oportunidade.' end,
+  options={
+   {label='Continuar como autor independente',hint='Arte +15; felicidade +6.',apply=function(s) skill(s,'creative',15); change(s,'happy',6) end},
+   {label='Aceitar a colaboração',hint='R$ 400; negócios +8; comunicação +5.',apply=function(s) s.money=s.money+400; skill(s,'business',8); skill(s,'communication',5) end},
+   {label='Encerrar o projeto',hint='Energia +10.',apply=function(s) s.wellness.energy=clamp(s.wellness.energy+10) end}
+  }},
+ {id='peer_conflict',title='Uma amizade sob pressão',weight=4,
+  eligible=function(s) return s.age>=12 and s.age<=17 and contact(s,function(n) return n.relation=='Amizade' and math.abs(n.age-s.age)<=4 end) end,
+  description=function(s,e) local n=person(s,e.target); return (n and n.name or 'Um amigo')..' quer que você abandone um interesse pessoal para se encaixar no grupo.' end,
+  options={
+   {label='Defender meus interesses',hint='Confiança +6; tensão +5; felicidade +4.',target=true,apply=function(s,e) relation(s,e.target,0,6,5); change(s,'happy',4) end},
+   {label='Conversar e buscar um acordo',hint='Afinidade +5; comunicação +8.',target=true,apply=function(s,e) relation(s,e.target,5,3,-5); skill(s,'communication',8) end},
+   {label='Manter distância',hint='Afinidade -8; tensão -5.',apply=function(s,e) relation(s,e.target,-8,-2,-5) end}
+  }},
+ {id='first_income',title='Um trabalho de férias',weight=4,
+  eligible=function(s) return s.age>=14 and s.age<=20 and s.job==0 end,
+  description=function() return 'Surgiu uma oportunidade de trabalho temporário nas férias. Você pode ganhar dinheiro ou aproveitar o tempo para aprender.' end,
+  options={
+   {label='Aceitar o trabalho',hint='R$ 750; negócios +5; energia -10.',apply=function(s) s.money=s.money+750; skill(s,'business',5); s.wellness.energy=clamp(s.wellness.energy-10) end},
+   {label='Estudar por conta própria',hint='Inteligência +5; tecnologia +5.',apply=function(s) change(s,'intel',5); skill(s,'technology',5) end},
+   {label='Aproveitar as férias',hint='Felicidade +8.',apply=function(s) change(s,'happy',8) end}
+  }},
+ {id='community_help',title='Uma iniciativa comunitária',weight=3,
+  eligible=function(s) return s.age>=18 and s.age<=65 end,
+  description=function() return 'Moradores estão organizando uma iniciativa para ajudar a comunidade. Seu tempo e suas habilidades podem fazer diferença.' end,
+  options={
+   {label='Participar da organização',hint='Comunicação +10; energia -8; retorno em 2 anos.',apply=function(s) skill(s,'communication',10); s.wellness.energy=clamp(s.wellness.energy-8); follow(s,'community_return',2) end},
+   {label='Contribuir com R$ 250',hint='Felicidade +6.',cost=250,apply=function(s) change(s,'happy',6) end},
+   {label='Não participar',hint='Sem penalidade.',apply=function() end}
+  }},
+ {id='community_return',title='O reconhecimento da comunidade',weight=0,
+  eligible=function() return false end,
+  description=function() return 'O grupo que você ajudou cresceu e convidou você para assumir novas responsabilidades.' end,
+  options={
+   {label='Aceitar o convite',hint='Comunicação +12; estresse +8; objetivo +10.',apply=function(s) skill(s,'communication',12); s.wellness.stress=clamp(s.wellness.stress+8); s.socialProfile.progress=clamp(s.socialProfile.progress+10) end},
+   {label='Compartilhar minha experiência',hint='Felicidade +8; comunicação +5.',apply=function(s) change(s,'happy',8); skill(s,'communication',5) end}
+  }},
+ {id='business_order',title='Um contrato fora da rotina',weight=4,
+  eligible=function(s) return s.age>=18 and s.economy.assets.business end,
+  description=function() return 'Um cliente oferece um contrato para sua empresa. O projeto exige investimento inicial e só será concluído no próximo ano.' end,
+  options={
+   {label='Investir R$ 2.000 no contrato',hint='Negócios +8; resultado no próximo ano.',cost=2000,apply=function(s) skill(s,'business',8); follow(s,'business_result',1) end},
+   {label='Negociar um serviço menor',hint='R$ 450; negócios +3.',apply=function(s) s.money=s.money+450; skill(s,'business',3) end},
+   {label='Recusar o contrato',hint='Sem penalidade.',apply=function() end}
+  }},
+ {id='business_result',title='A entrega do contrato',weight=0,
+  eligible=function() return false end,
+  description=function(s) if not s.economy.assets.business then return 'Você vendeu a empresa antes da entrega. O cliente propõe encerrar o contrato amigavelmente.' end; return 'O prazo do contrato chegou. Você pode concluir a entrega ou aceitar um encerramento parcial.' end,
+  options={
+   {label='Concluir ou negociar o encerramento',hint='Empresa ativa: R$ 3.800; vendida: R$ 800.',apply=function(s) s.money=s.money+(s.economy.assets.business and 3800 or 800); skill(s,'business',6) end},
+   {label='Encerrar sem novas obrigações',hint='R$ 600; energia +8.',apply=function(s) s.money=s.money+600; s.wellness.energy=clamp(s.wellness.energy+8) end}
+  }},
+ {id='parent_time',title='Um momento importante em família',weight=4,
+  eligible=function(s) return s.age>=25 and contact(s,function(n) return n.relation=='Filho(a)' and n.age>=5 end) end,
+  description=function(s,e) local n=person(s,e.target); return (n and n.name or 'Seu filho')..' gostaria que você estivesse presente em um dia importante.' end,
+  options={
+   {label='Estar presente',hint='Afinidade +12; confiança +10; energia -5.',target=true,apply=function(s,e) relation(s,e.target,12,10,-8); s.wellness.energy=clamp(s.wellness.energy-5) end},
+   {label='Planejar outro momento juntos',hint='Afinidade +5; felicidade +3.',target=true,apply=function(s,e) relation(s,e.target,5,3,0); change(s,'happy',3) end},
+   {label='Explicar que não posso ir',hint='Afinidade -3; tensão +3.',apply=function(s,e) relation(s,e.target,-3,0,3) end}
+  }},
+ {id='elder_mentor',title='Uma nova forma de deixar sua marca',weight=5,
+  eligible=function(s) return s.age>=60 end,
+  description=function() return 'Pessoas mais jovens querem ouvir suas experiências. Você pode ensinar, escrever suas memórias ou dedicar tempo a si mesmo.' end,
+  options={
+   {label='Ensinar o que aprendi',hint='Comunicação +10; objetivo +10.',apply=function(s) skill(s,'communication',10); s.socialProfile.progress=clamp(s.socialProfile.progress+10) end},
+   {label='Escrever minhas memórias',hint='Arte +10; felicidade +7.',apply=function(s) skill(s,'creative',10); change(s,'happy',7) end},
+   {label='Cuidar de mim',hint='Saúde +5; energia +10.',apply=function(s) change(s,'health',5); s.wellness.energy=clamp(s.wellness.energy+10) end}
+  }}
+}
+for _,d in ipairs(stories) do definitions[#definitions+1]=d end
 local byId={}
 for _,d in ipairs(definitions) do byId[d.id]=d end
+M.eventCount=#definitions
 function M.new() return init(base.new()) end
 function M.decode(raw)
  local s=base.decode(raw); if not s then return nil end
@@ -135,8 +240,12 @@ local function consequences(s)
  for i=#list,1,-1 do
   local e=list[i]
   if e.year<=s.social.year then
+   local keep=false
    if e.owner==s.uid then
-    if e.kind=='school' then change(s,'intel',3); log(s,'O projeto escolar rendeu novos aprendizados.')
+    if e.kind=='story' then
+     if s.events.pending then keep=true
+     elseif byId[e.id] then s.events.pending={id=e.id,target=e.uid}; s.events.last[e.id]=s.social.year; log(s,'Sua história continua: '..byId[e.id].title..'.') end
+    elseif e.kind=='school' then change(s,'intel',3); log(s,'O projeto escolar rendeu novos aprendizados.')
     elseif e.kind=='work' then
      if s.job>0 then s.career.performance=clamp(s.career.performance+12); log(s,'A missão profissional melhorou sua avaliação.') end
     elseif e.kind=='gratitude' then
@@ -149,7 +258,7 @@ local function consequences(s)
      log(s,'O reparo adiado custou R$ 900.')
     end
    end
-   table.remove(list,i)
+   if not keep then table.remove(list,i) end
   end
  end
 end
@@ -171,7 +280,7 @@ end
 function M.advance(s)
  if s.events.pending then return false,'Resolva o acontecimento antes de avançar.' end
  local ok,msg=base.advance(s); if not ok then return ok,msg end
- if s.alive then consequences(s); if math.random(100)<=55 then generate(s) end end
+ if s.alive then consequences(s); if not s.events.pending and math.random(100)<=65 then generate(s) end end
  return true
 end
 function M.succeed(s,index)
