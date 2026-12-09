@@ -1,5 +1,6 @@
 -- Responsive immediate-mode UI for LÖVE 11.x.
 local U={}
+local art=require("art")
 local colors={
  bg={.95,.96,.97},panel={1,1,1},ink={.12,.17,.23},muted={.36,.42,.49},
  line={.86,.89,.92},soft={.91,.94,.96},accent={.10,.38,.39},accentSoft={.87,.95,.93},
@@ -33,7 +34,7 @@ function U.text(t,x,y,w,kind,tone,align)
 end
 function U.panel(x,y,w,h) rect("panel",x,y,w,h,12) end
 function U.rule(x,y,w) rect("line",x,y,w,1) end
-function U.button(t,x,y,w,h,fn,style,enabled)
+function U.button(t,x,y,w,h,fn,style,enabled,icon)
  if w<=0 then return end
  local mx,my=love.mouse.getPosition();mx=mx/U.scale;my=my/U.scale
  local a=U.active
@@ -44,9 +45,11 @@ function U.button(t,x,y,w,h,fn,style,enabled)
  if enabled==false then fill="bg" end
  rect(fill,x,y,w,h,7)
  local f=U.fonts.small
- local _,lines=f:getWrap(t,w-12)
+ local inset=icon and 32 or 6
+ local _,lines=f:getWrap(t,w-inset-6)
  local th=#lines*f:getHeight()
- U.text(t,x+6,y+math.max(3,(h-th)/2),w-12,"small",enabled==false and "muted" or style=="primary" and "white" or style=="danger" and "danger" or "ink","center")
+ if icon then art.icon(icon,x+7,y+(h-18)/2,18,enabled==false and colors.muted or style=="primary" and colors.white or colors.accent) end
+ U.text(t,x+inset,y+math.max(3,(h-th)/2),w-inset-6,"small",enabled==false and "muted" or style=="primary" and "white" or style=="danger" and "danger" or "ink","center")
  if enabled~=false and visible then
   local top=a and math.max(y,a.y) or y
   local bottom=a and math.min(y+h,a.y+a.h) or y+h
