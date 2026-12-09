@@ -1,4 +1,4 @@
-VIDA APÓS O FIM — Protótipo 0.29
+VIDA APÓS O FIM — Protótipo 0.30
 
 Como jogar no Windows:
 1. Instale LÖVE 11.5: https://love2d.org/
@@ -14,6 +14,7 @@ save_store.lua: gravação verificada e recuperação de salvamentos.
 run_tests.lua: executa todas as suítes de teste.
 build.py: empacota exclusivamente os arquivos do jogo em um .love.
 build_windows.py: cria um ZIP portátil Windows a partir do runtime oficial.
+sites.lua: estoque regional recuperável, esgotamento e infestação dinâmica.
 transport.lua: recuperação de veículos, viagens e exploração regional.
 routes.lua: rotas comerciais permanentes e cargas em trânsito.
 urban.lua: estágios de desenvolvimento urbano, bairros e serviços públicos.
@@ -113,3 +114,5 @@ Novidades 0.27: promoção do assentamento para vila (8 habitantes, 3 níveis de
 Novidades 0.28: três rotas fixas com comunidades aliadas. Refúgio do Vale troca 3 águas por 5 alimentos; Estação Aurora troca 3 alimentos por 5 águas; Fortaleza da Estrada troca 4 alimentos por 5 águas. Abertura custa 4 materiais, e cada viagem custa 1 material. A viagem dura 2–3 dias, com intervalo de 7 dias após entrega. Os estoques dos dois lados são debitados na partida e as cargas são entregues na chegada. Tensão regional, reduzida pelas defesas de ambos os lados, pode atrasar uma entrega em um dia. Falta de suprimentos adia a partida por três dias; ruptura de aliança encerra a rota e devolve cargas em trânsito (sem reembolsar custos de transporte). Rotas preservam reservas mínimas; a rotina pode pausar em interrupções comerciais. A tela é acessível por Escambo. Formato V23 lê V1–V22; rotas persistem entre gerações. Transporte abstrato, sem veículos físicos ou preços negociáveis; o comércio ambulante anterior permanece independente. Testes adicionados à suíte.
 
 Novidades 0.29: aba Mundo > Viagens. Exploração de ferro-velho (6 h a pé), depósito rodoviário (10 h) e entreposto rural (12 h), desbloqueados em sequência. Visitas ao ferro-velho localizam motocicleta, carro e furgão; recuperação exige oficina e 4, 7 ou 10 materiais, respectivamente. Veículos reduzem a duração de viagens, ampliam carga recuperada, consomem combustível compartilhado com o gerador e sofrem desgaste. Reparo custa 2 materiais e recupera 25 pontos de condição. Viagens são de ida e volta, com risco de encontros e simulação de necessidades; recompensas só são creditadas se o protagonista sobreviver. Não há direção física, mapa navegável ou automação motorizada das rotas comerciais. V24 lê V1–V23; veículos, visitas e combustível são preservados na sucessão. Teste isolado test_transport.lua passou em Lua e arquivos foram conferidos por SHA; integração completa e renderização permanecem pendentes.
+
+Novidades 0.30: as três regiões de viagem possuem estoques limitados: ferro-velho 18 materiais, depósito rodoviário 20 combustíveis e entreposto rural 24 alimentos. Novos esconderijos de suprimentos são encontrados gradualmente: 2 materiais a cada 2 dias, 2 combustíveis e 3 alimentos a cada 3 dias, até os respectivos limites. Cada viagem concluída aumenta a infestação em 5 pontos, até 90; a cada dois dias ela diminui 2 pontos até seu nível inicial (20, 30 ou 35). O risco de encontro considera infestação, veículo e habilidade. A carga respeita estoque disponível e espaço de combustível. A tela Viagens exibe estoque e risco estimado de encontro. A exploração inicial (mercado, farmácia, casas) continua inalterada. V25 lê V1–V24; partidas antigas começam com os estoques regionais completos e a infestação inicial. Testes test_sites.lua e test_transport.lua executados em texlua, ambos aprovados, com hashes dos quatro arquivos idênticos aos publicados. A simulação de estoques foi testada por 365 dias. A suíte completa, o balanceamento global e a execução gráfica continuam pendentes.
