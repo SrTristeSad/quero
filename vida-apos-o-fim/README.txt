@@ -1,4 +1,4 @@
-VIDA APÓS O FIM — Protótipo 0.27
+VIDA APÓS O FIM — Protótipo 0.28
 
 Como jogar no Windows:
 1. Instale LÖVE 11.5: https://love2d.org/
@@ -14,6 +14,7 @@ save_store.lua: gravação verificada e recuperação de salvamentos.
 run_tests.lua: executa todas as suítes de teste.
 build.py: empacota exclusivamente os arquivos do jogo em um .love.
 build_windows.py: cria um ZIP portátil Windows a partir do runtime oficial.
+routes.lua: rotas comerciais permanentes e cargas em trânsito.
 urban.lua: estágios de desenvolvimento urbano, bairros e serviços públicos.
 school.lua: escola comunitária, educação, professores e formação profissional.
 economy.lua: funções autônomas, experiência profissional, créditos e reservas pessoais.
@@ -107,3 +108,5 @@ Novidades 0.25: moradores adultos de assentamentos fundados escolhem funções c
 Novidades 0.26: escola disponível na aba Pessoas, após fundar o assentamento. Três níveis de construção custam 6, 10 e 14 materiais e oferecem 4, 8 e 12 vagas, respectivamente. Aulas cinco dias por semana para crianças e jovens de 5–17 anos, incluindo filhos do protagonista e dos NPCs. Um professor adulto é selecionado automaticamente (prioridade à profissão Professor, depois habilidade) ou designado pelo líder; em dia de aula sua atividade regular é substituída pelo ensino e recebe dois créditos. Jovens NPCs de 14–17 anos acumulam formação em uma área selecionada, que influencia a escolha profissional na idade adulta, sem créditos ou trabalho infantil. Filhos do protagonista recebem educação geral, que contribui para a habilidade inicial na sucessão. Conhecimento comunitário acumulado até 100 aumenta o ganho de educação a partir de 50. Se a turma exceder as vagas, os alunos se alternam. V21 lê V1–V20; escola e formação são preservadas. Teste isolado test_school.lua executado em Lua durante 84 dias, com 60 aulas, e hashes conferidos com o GitHub. Testes de integração e renderização ainda pendentes.
 
 Novidades 0.27: promoção do assentamento para vila (8 habitantes, 3 níveis de moradias, defesa 2, escola 1, tecnologia 2 e 16 materiais) e depois cidade (18 habitantes, moradias 5, defesa 4, escola 2, tecnologia 4, 2 bairros, saneamento, posto de saúde e 30 materiais). População inclui protagonista, moradores NPC e familiares vivos não promovidos. Cada bairro acrescenta 4 vagas; vila permite 2 bairros, cidade 4. Capacidade máxima de 32 vagas além do protagonista, preservando limite de 40 NPCs vivos conhecidos. Saneamento usa 2 águas quando há reserva e melhora higiene do protagonista; posto de saúde usa 1 medicamento para cuidar de um morador ferido; armazém comunitário reduz perdas de recursos em ataques. Serviços são abstrações, não edifícios em mapa. Promoção e construção exigem liderança e 4 horas. V22 lê V1–V21 e preserva os estágios na sucessão. Teste isolado test_urban.lua passou em Lua, com hashes iguais aos arquivos publicados. Integração e renderização completas pendentes.
+
+Novidades 0.28: três rotas fixas com comunidades aliadas. Refúgio do Vale troca 3 águas por 5 alimentos; Estação Aurora troca 3 alimentos por 5 águas; Fortaleza da Estrada troca 4 alimentos por 5 águas. Abertura custa 4 materiais, e cada viagem custa 1 material. A viagem dura 2–3 dias, com intervalo de 7 dias após entrega. Os estoques dos dois lados são debitados na partida e as cargas são entregues na chegada. Tensão regional, reduzida pelas defesas de ambos os lados, pode atrasar uma entrega em um dia. Falta de suprimentos adia a partida por três dias; ruptura de aliança encerra a rota e devolve cargas em trânsito (sem reembolsar custos de transporte). Rotas preservam reservas mínimas; a rotina pode pausar em interrupções comerciais. A tela é acessível por Escambo. Formato V23 lê V1–V22; rotas persistem entre gerações. Transporte abstrato, sem veículos físicos ou preços negociáveis; o comércio ambulante anterior permanece independente. Testes adicionados à suíte.
