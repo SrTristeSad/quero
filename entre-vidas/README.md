@@ -53,3 +53,9 @@ Limitações da 0.9: rumores são abstratos e sempre baseados em descoberta, sem
 Limitações: um convite pendente por vez, sem cenas explícitas, sem agenda diária ou eventos com múltiplas etapas. Os preços e probabilidades são provisórios para balanceamento. Os testes foram adicionados; a suíte integrada e a interface gráfica ainda não foram executadas nesta sessão.
 
 Próximas etapas: preferências românticas individuais, compatibilidade, interface profissional e balanceamento.
+
+0.11: perfis de preferências separados de gênero e orientação. Seis hobbies, quatro expectativas de relacionamento, quatro estilos de afeto e três preferências de iniciativa romântica. O jogador edita seu perfil em Meu perfil, sem consumir ações. Os NPCs têm gostos individuais e revelam o perfil quando o jogador usa Conhecer melhor com confiança mínima de 40 (uma ação). A afinidade é um modificador limitado da avaliação de propostas e convites; não substitui interesse, limites, respeito à recusa ou acordos existentes. Também altera a probabilidade de novos casais entre NPCs. A sucessão reinicia o perfil editável do jogador e o conhecimento dos gostos alheios. Saves anteriores recebem valores padrão. As opções de iniciativa descrevem quem costuma iniciar a aproximação romântica, sem cenas ou mecânicas sexuais explícitas.
+
+Limitações: preferências iniciais dos NPCs são distribuídas deterministicamente por índice, não por biografia. O perfil não simula gostos em múltiplos hobbies nem mudança espontânea das preferências. Testes de integração acrescentados; execução completa e validação visual ainda pendentes.
+
+Próxima etapa: reformular a interface, navegação, legibilidade, responsividade e feedback das escolhas.
