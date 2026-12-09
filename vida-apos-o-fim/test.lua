@@ -304,6 +304,9 @@ assert(sim.gearAction(equipped,'stance',1))
 local durability=q.condition[3]
 G.encounter(equipped,silent,low)
 assert(q.condition[3]==durability)
+assert(sim.gearAction(equipped,'stance',3))
+q.ammo=1; G.encounter(equipped,silent,low)
+assert(q.condition[3]==durability-7 and q.ammo==0)
 assert(not G.decode('3|4|0|2|0|0|100|0|0|100|0'))
 assert(old.gear.weapon==1)
 for seed=1,100 do
