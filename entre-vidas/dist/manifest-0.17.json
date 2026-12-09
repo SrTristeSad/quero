@@ -1,0 +1,66 @@
+{
+  "version": "0.17",
+  "source_commit": "62a2f87c36f9ed0bd41d0e00579e9358fe379d8c",
+  "archive": "entre-vidas-0.17.love",
+  "archive_git_blob": "81d9a4b8a1956a88c4d8dbfdb9d25e3329f9101a",
+  "bytes": 78720,
+  "files": [
+    {
+      "name": "main.lua",
+      "sha": "7c7dffab7de23cc4ef787c64f6b301e92efe65f1"
+    },
+    {
+      "name": "conf.lua",
+      "sha": "af45c04fc597acb6a31731b5f60da31cc1f79060"
+    },
+    {
+      "name": "sim.lua",
+      "sha": "bd90ded053f0ee99deaea02211758dd4537fd9b5"
+    },
+    {
+      "name": "economy.lua",
+      "sha": "d3faa629b302fe74d9ab055e84a664f88a2bdc71"
+    },
+    {
+      "name": "city.lua",
+      "sha": "c019102aacf2bb66f7a1617af3e476c8e87d77ae"
+    },
+    {
+      "name": "npc_life.lua",
+      "sha": "f6cf6ed3d836c35c98503a63be77f1d066578ebf"
+    },
+    {
+      "name": "health.lua",
+      "sha": "232d8d465aa88bb027e61f4db7c7d9ca20d44c30"
+    },
+    {
+      "name": "legacy.lua",
+      "sha": "6ebec8490381353d4eda4c531dde5a61bb1d9c49"
+    },
+    {
+      "name": "social.lua",
+      "sha": "aee6239dacb83e243e41ed674db1f6256e5869fc"
+    },
+    {
+      "name": "events.lua",
+      "sha": "bf14b921b5212dd420f95f0f87c13f035d2ac73e"
+    },
+    {
+      "name": "preferences.lua",
+      "sha": "c254e2a0b8cacec9f6dfb008be00041ca16ceffe"
+    },
+    {
+      "name": "save.lua",
+      "sha": "4608f906de54fca02a349b28c4af991b09963542"
+    },
+    {
+      "name": "ui.lua",
+      "sha": "fa573895722cc3fe4c05b25dd2e2feb3376dd141"
+    },
+    {
+      "name": "art.lua",
+      "sha": "e5230cda2d60600651159d5d52c97460e13e25e3"
+    }
+  ],
+  "validation": "ZIP structural, CRC32 and Git blob hash verification only; not a gameplay test."
+}
