@@ -191,6 +191,38 @@ local stories={
   }}
 }
 for _,d in ipairs(stories) do definitions[#definitions+1]=d end
+-- Civic events are enabled only by the civic layer.
+local civicEvents={
+ {id='local_theft',title='Um furto no bairro',weight=3,
+  eligible=function(s) return s.civic and s.age>=16 and s.money>=200 and (s.civic.regions[s.location.city].safety<75) end,
+  description=function() return 'Um objeto seu foi furtado. Você precisa decidir como lidar com o ocorrido.' end,
+  options={
+   {label='Registrar o ocorrido',hint='Perda de R$ 100; registro de ocorrência.',apply=function(s) s.money=math.max(0,s.money-100); s.civic.reports=s.civic.reports+1 end},
+   {label='Seguir em frente',hint='Perda de R$ 200; felicidade -3.',apply=function(s) s.money=math.max(0,s.money-200); change(s,'happy',-3) end}
+  }},
+ {id='found_item',title='Um objeto perdido',weight=3,
+  eligible=function(s) return s.civic and s.age>=18 end,
+  description=function() return 'Você encontra um objeto de valor que pertence a outra pessoa.' end,
+  options={
+   {label='Entregar o objeto para devolução',hint='Reputação +8.',apply=function(s) s.civic.reputation=clamp(s.civic.reputation+8) end},
+   {label='Ficar com o objeto',hint='Reputação -10; consequência jurídica no próximo ano.',apply=function(s) s.civic.reputation=clamp(s.civic.reputation-10); follow(s,'civil_hearing',1) end}
+  }},
+ {id='civil_hearing',title='Responsabilidade pelo objeto',weight=0,
+  eligible=function() return false end,
+  description=function() return 'A pessoa que perdeu o objeto apresentou uma reclamação. Você precisa reparar o prejuízo segundo as regras fictícias do jogo.' end,
+  options={
+   {label='Reparar e reconhecer a responsabilidade',hint='R$ 300 em restituição; reputação +4.',apply=function(s) local paid=math.min(300,s.money); s.money=s.money-paid; s.economy.debt=s.economy.debt+300-paid; s.civic.paidFines=s.civic.paidFines+paid; s.civic.violations=s.civic.violations+1; s.civic.reputation=clamp(s.civic.reputation+4) end},
+   {label='Aceitar a decisão sem acordo',hint='R$ 500 em encargos; reputação -5.',apply=function(s) local paid=math.min(500,s.money); s.money=s.money-paid; s.economy.debt=s.economy.debt+500-paid; s.civic.paidFines=s.civic.paidFines+paid; s.civic.violations=s.civic.violations+1; s.civic.reputation=clamp(s.civic.reputation-5) end}
+  }},
+ {id='local_recovery',title='Recuperação do bairro',weight=3,
+  eligible=function(s) return s.civic and s.age>=16 and s.civic.regions[s.location.city].cycle=='Melhoria dos serviços' end,
+  description=function() return 'Uma iniciativa local convida moradores a ajudar a recuperar espaços comunitários.' end,
+  options={
+   {label='Participar',hint='Reputação +8; felicidade +5.',apply=function(s) s.civic.reputation=clamp(s.civic.reputation+8); change(s,'happy',5) end},
+   {label='Não participar',hint='Sem penalidade.',apply=function() end}
+  }}
+}
+for _,d in ipairs(civicEvents) do definitions[#definitions+1]=d end
 local byId={}
 for _,d in ipairs(definitions) do byId[d.id]=d end
 M.eventCount=#definitions

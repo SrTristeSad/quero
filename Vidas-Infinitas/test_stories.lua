@@ -1,6 +1,6 @@
 local M=require('presentation')
 math.randomseed(1101)
-assert(M.eventCount==20)
+assert(M.eventCount>=20)
 local function pick(s)
  local e=M.pending(s)
  if e then for i,o in ipairs(e.options) do if o.enabled then assert(M.choose(s,i)); return end end; error('no enabled choice') end

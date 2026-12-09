@@ -15,12 +15,19 @@ M.districts={
 }
 function M.city(s) return M.cities[s.location and s.location.city or 1] or M.cities[1] end
 function M.district(s) return M.districts[s.location and s.location.district or 2] or M.districts[2] end
-function M.costIndex(s) return M.city(s).cost*M.district(s).cost end
-function M.salary(s,amount) return math.floor(amount*M.city(s).salary/100) end
+local neutral={wage=100,prices=100,employment=0,safety=75,cycle='Estável',inflation=0}
+function M.region(s,id)
+ id=id or (s.location and s.location.city or 1)
+ if s.civic and s.civic.regions then return s.civic.regions[id] or neutral end
+ if s.market and s.market.city==id then return s.market end
+ return neutral
+end
+function M.costIndex(s) return math.floor(M.city(s).cost*M.district(s).cost*M.region(s).prices/100) end
+function M.salary(s,amount) return math.floor(amount*M.city(s).salary*M.region(s).wage/10000) end
 function M.expense(s,amount) return math.floor(amount*M.costIndex(s)/10000) end
 function M.jobBonus(s,j)
  local city=M.city(s)
- local bonus=city.jobs
+ local bonus=city.jobs+M.region(s).employment
  if city.focus=='Tecnologia' and (j.skill=='technology' or j.title=='Programador') then bonus=bonus+10 end
  if city.focus=='Comércio' and (j.skill=='business' or j.title=='Atendente') then bonus=bonus+8 end
  return bonus

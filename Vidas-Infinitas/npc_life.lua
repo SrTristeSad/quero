@@ -63,7 +63,7 @@ local function annual(s,n,living)
   if a.job==0 then
    local candidates={}
    for i,j in ipairs(M.jobs) do if eligible(n,j) then candidates[#candidates+1]=i end end
-   if #candidates>0 and math.random(100)<=math.max(15,55+P.city(n).jobs) then
+   if #candidates>0 and math.random(100)<=math.max(15,55+P.city(n).jobs+P.region(n).employment) then
     local id=candidates[math.random(#candidates)]
     if goal=='Carreira' then id=candidates[#candidates] end
     a.job=id; a.rank=1; a.tenure=0; a.performance=60; n.job=M.jobs[id].title
@@ -71,7 +71,7 @@ local function annual(s,n,living)
    end
   else
    a.performance=clamp(a.performance+math.random(-8,12)+(goal=='Carreira' and 3 or 0))
-   if math.random(100)<=(a.performance<30 and 15 or 3) then
+   if math.random(100)<=(a.performance<30 and 15 or 3)+math.max(0,-P.region(n).employment)/5 then
     a.job=0; a.rank=1; a.tenure=0; n.job='Sem emprego'; note(s,n,'Perdeu o emprego.',true)
    else
     a.tenure=a.tenure+1

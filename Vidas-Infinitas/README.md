@@ -1,4 +1,4 @@
-# Vidas Infinitas 0.12 — Alpha de teste
+# Vidas Infinitas 0.14 — Alpha de teste
 
 Simulador de vida com elementos de RPG, em Lua e LÖVE2D.
 
@@ -85,3 +85,6 @@ A aba Legado > Criação permite adoção por personagens solteiros ou casados d
 
 ## Autonomia dos NPCs (0.13)
 NPCs agora têm carreira, habilidades, desempenho, promoções, aposentadoria, renda, despesas, dívidas, felicidade e histórico próprios. Os salários e as despesas usam a localização individual; a economia antiga dos NPCs é desativada quando a nova camada está ativa. Adultos independentes sem parceiro nem filhos menores podem mudar de cidade dentro do país, com custo e perda do emprego anterior. NPCs próximos podem iniciar contato e registrar memórias. O painel Pessoas > Vida NPC exibe os dados do contato selecionado. Na sucessão, carreira, habilidades, dívidas e anos trabalhados do herdeiro são preservados. Regras simplificadas, sem migração de famílias inteiras, contratos reais ou IA generativa. A migração de saves antigos inicializa os novos campos, sem reconstruir históricos anteriores. O teste test_npc_life.lua foi adicionado, mas ainda não executado; validação gráfica pendente.
+
+## Sociedade e economia dinâmica (0.14)
+Cada cidade possui ciclos econômicos persistentes, preços, salários, oportunidades de trabalho e segurança. Os índices têm limites e afetam salários, despesas básicas, entrevistas, contratação dos NPCs e demanda/custos empresariais; não são estatísticas reais. O jogador pode contribuir para a comunidade e ganhar reputação. Quatro acontecimentos novos tratam de furto sofrido, objeto perdido, responsabilização e recuperação do bairro; escolhas podem gerar restituição, dívida e alteração da reputação. São regras fictícias, sem sistema penal realista, prisão, polícia simulada ou crime organizado. Moradia > Sociedade apresenta indicadores e histórico pessoal de ocorrências. Os ciclos permanecem na sucessão; a reputação individual reinicia. Preços de imóveis, aluguéis e custos de mudança ainda são estáticos. Os testes foram escritos; execução integral e validação gráfica pendentes.

@@ -39,10 +39,11 @@ end
 function M.companyYear(s)
  local c=s.enterprise.company; local a=M.sectors[c.sector]
  local city=P.cities[c.city]
- local demand=math.random(65,125)+c.marketing*5
+ local region=P.region(s,c.city)
+ local demand=math.max(25,math.random(65,125)+c.marketing*5+region.employment)
  local skill=s.career and s.career.skills.business or 0
  local gross=math.floor((a.revenue+c.staff*a.staffRevenue+(c.level-1)*8000)*(demand+math.floor(skill/10))*city.salary/10000)
- local expense=math.floor((a.expense+c.staff*14400+(c.level-1)*1800)*city.cost/100)+c.marketing*500
+ local expense=math.floor((a.expense+c.staff*14400+(c.level-1)*1800)*city.cost*region.prices/10000)+c.marketing*500
  c.lastRevenue=gross; c.lastExpense=expense; c.lastProfit=gross-expense
  c.years=c.years+1; c.marketing=math.max(0,c.marketing-1)
  return c.lastProfit

@@ -1,4 +1,4 @@
-local sim=require('npc_life')
+local sim=require('civic')
 local avatar=require('avatar')
 local store=require('save_store')
 local s,tab,selected,notice,offset='','Vida',1,'',0
@@ -7,6 +7,7 @@ local careerPage,jobPage=1,1
 local healthPage=1
 local financePage,propertyChoice,propertyPage,sectorChoice=1,1,1,1
 local cityChoice,districtChoice=1,2
+local residencePage=1
 local socialPage=1
 local goalChoice,interestChoice=1,1
 local W,H=1100,720
@@ -174,21 +175,33 @@ local function social()
  end
 end
 local function residence()
- local city=sim.city(s); local area=sim.district(s)
- text('Moradia e localização',302,180,24)
- text(city.name..' | '..city.country,302,223,20)
- text('Bairro: '..area.name,302,255,14,C.muted)
- text('Índice salarial: '..city.salary..'% | Custo: '..math.floor(city.cost*area.cost/100)..'%',302,283,14)
- text('Mercado local: '..city.focus,302,306,12,C.muted)
- text('Escolher destino',302,346,16)
- local d=sim.cities[cityChoice]
+ local city=sim.city(s); local area=sim.district(s); local r=sim.region(s)
+ text('Moradia e sociedade',302,180,24)
+ btn(302,215,208,36,'Localização',function() residencePage=1 end,true,residencePage==1)
+ btn(520,215,212,36,'Sociedade',function() residencePage=2 end,true,residencePage==2)
+ if residencePage==2 then
+  text(city.name..' | '..r.cycle,302,270,18,C.ink,430)
+  text('Preços: '..r.prices..'% | Variação anual: '..r.inflation..'%',302,305,14)
+  text('Mercado de emprego: '..(r.employment>=0 and '+' or '')..r.employment,302,330,14)
+  bar(302,362,430,'Segurança regional',r.safety,C.green)
+  bar(302,410,430,'Reputação',s.civic.reputation,C.accent)
+  text('Ocorrências registradas: '..s.civic.reports..' | Responsabilidades: '..s.civic.violations,302,457,12,C.muted,430)
+  text('Encargos já pagos: R$ '..s.civic.paidFines,302,481,14)
+  action(302,512,430,'Contribuir para a comunidade','volunteer')
+  text('Índices e regras jurídicas fictícios. A economia muda a cada ano.',302,567,12,C.muted,430)
+  return
+ end
+ text(city.name..' | '..city.country,302,269,18)
+ text('Bairro: '..area.name,302,295,14,C.muted)
+ text('Salários: '..math.floor(city.salary*r.wage/100)..'% | Custo: '..math.floor(city.cost*area.cost*r.prices/10000)..'%',302,320,14)
+ local d=sim.cities[cityChoice]; local dr=sim.region(s,cityChoice)
  btn(302,375,42,36,'<',function() cityChoice=(cityChoice-2)%#sim.cities+1 end,true)
  text(d.name..' | '..d.country,350,384,14,C.ink,334,'center')
  btn(690,375,42,36,'>',function() cityChoice=cityChoice%#sim.cities+1 end,true)
  for i,n in ipairs(sim.districts) do btn(302+(i-1)*145,424,140,34,n.name,function() districtChoice=i end,true,districtChoice==i) end
- text('Destino: salários '..d.salary..'% | custo '..math.floor(d.cost*sim.districts[districtChoice].cost/100)..'%',302,477,14,C.muted)
+ text('Destino: salários '..math.floor(d.salary*dr.wage/100)..'% | custo '..math.floor(d.cost*sim.districts[districtChoice].cost*dr.prices/10000)..'%',302,477,14,C.muted)
  action(302,505,430,'Mudar — R$ '..sim.movePrice(s,cityChoice,districtChoice),'move',{city=cityChoice,district=districtChoice})
- text('Mudar de cidade encerra seu emprego. Parceiro e filhos menores mudam juntos. Venda a casa antes de mudar.',302,558,14,C.muted,430)
+ text('Mudar de cidade encerra o emprego. Parceiro e filhos menores mudam juntos. Venda a casa antes.',302,558,14,C.muted,430)
 end
 local function finance()
  local e=s.economy; local ent=s.enterprise
@@ -403,7 +416,7 @@ local function desktopDraw()
  if tab=='Vida' then home() elseif tab=='Carreira' then career() elseif tab=='Pessoas' then social() elseif tab=='Saúde' then health() elseif tab=='Finanças' then finance() elseif tab=='Moradia' then residence() elseif tab=='Legado' then legacy() else text('Começar outra vida?',302,190,24); text('A partida atual será substituída. Esta ação não pode ser desfeita.',302,240,16,C.muted,430); btn(302,310,208,42,'Confirmar',newlife,true,true); btn(520,310,212,42,'Cancelar',function() tab='Vida' end,true) end
  panel(762,92,314,565); text('Diário de vida',780,114,24); text('Os acontecimentos mais recentes',780,150,12,C.muted)
  local y=183; for i,e in ipairs(s.log) do local _,lines=fonts[14]:getWrap(e.text,278); local h=#lines*18+39; if y+h>642 then break end; text(e.age..' anos',780,y,12,C.accent); text(e.text,780,y+19,14,C.ink,278); rect(780,y+h-8,278,1,C.line); y=y+h end
- text(notice~='' and notice or 'Alpha 0.13 • teste • Salvamento automático',24,674,14,C.muted,1052)
+ text(notice~='' and notice or 'Alpha 0.14 • teste • Salvamento automático',24,674,14,C.muted,1052)
 end
 local function shifted(dx,dy,draw)
  local first=#buttons+1
