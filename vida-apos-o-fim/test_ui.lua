@@ -2,7 +2,7 @@ local U=require('ui')
 local s={day=1,trade={untilDay=0,nextDay=3},settlement={founded=0},dead=0,infected=0,story={active=0},pending=0,health=100,thirst=100,hunger=100,energy=100,climate={body=370,illness=0}}
 local actions={}
 for _,id in ipairs(U.tabs[1].actions) do actions[#actions+1]={id,id,'test'} end
-local count={10,4,6,5}
+local count={10,5,6,5}
 local seen={}
 for tab=1,4 do
     local cards=U.cards(tab,actions,s)
@@ -28,4 +28,4 @@ s.climate.body=355; assert(select(2,U.alert(s))=='danger')
 s.story.active=1; assert(select(2,U.alert(s))=='gold')
 s.infected=1; assert(U.alert(s)=='Infecção ativa')
 s.dead=1; assert(U.alert(s)=='Fim de uma vida')
-print('PASS: 25 cards, layout boundaries, no overlaps, dynamic state and alerts')
+print('PASS: 26 cards, layout boundaries, no overlaps, dynamic state and alerts')
