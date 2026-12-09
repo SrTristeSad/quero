@@ -47,6 +47,7 @@ function M.find(w,id)
 end
 function M.allowed(p,d)
     if not d then return false,"Portal indisponivel." end
+    if p.age and p.age<18 then return false,"Expedicoes apenas para adultos." end
     if not p.awakened then return false,"Apenas despertados podem entrar." end
     if d.cityId and p.cityId~=d.cityId then return false,"Portal em outra cidade." end
     if rankIndex(p.rank)<d.tier then return false,"Rank oficial insuficiente." end

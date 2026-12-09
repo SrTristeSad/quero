@@ -44,6 +44,7 @@ function M.evaluate(person)
     end
 end
 function M.act(person, action)
+    if person.age<18 and action~="wait" then return false end
     if not person.awakened and (action=="train" or action=="raid") then return false end
     local factor=person.talentFactor or 1
     if action=="train" then
@@ -63,7 +64,7 @@ function M.act(person, action)
     end
     person.recovery=math.max(0,(person.recovery or 0)-1)
     person.months=person.months+1
-    person.age=18+math.floor(person.months/12)
+    person.age=(person.baseAge or 18)+math.floor(person.months/12)
     return true
 end
 return M

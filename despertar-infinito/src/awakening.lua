@@ -11,6 +11,7 @@ M.classes={
 M.affinities={"Fogo","Gelo","Terra","Vento","Luz","Sombra","Neutra"}
 M.talents={{name="Comum",factor=1},{name="Promissor",factor=1.15},{name="Excepcional",factor=1.35}}
 function M.awaken(p,rng)
+    if p.age and p.age<18 then return false,"Despertar adulto neste prototipo." end
     if p.awakened then return false,"Ja despertou." end
     rng=rng or math.random
     local class=M.classes[rng(1,#M.classes)]
@@ -19,6 +20,10 @@ function M.awaken(p,rng)
     p.awakened=true
     p.class=class.name
     p.affinity=M.affinities[rng(1,#M.affinities)]
+    if p.genetics then
+        for _,t in ipairs(M.talents) do if t.factor==p.genetics.factor then talent=t end end
+        p.affinity=p.genetics.affinity or p.affinity
+    end
     p.talent=talent.name
     p.talentFactor=talent.factor
     p.level,p.xp,p.rank=1,0,nil

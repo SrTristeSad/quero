@@ -95,3 +95,11 @@ Toda alteração deste projeto deve permanecer dentro de `despertar-infinito/`. 
 - NPCs podem desenvolver relacionamentos entre si, inclusive casamentos e separações; nenhum compromisso automático com o jogador.
 - Modelo inicial monogâmico, casamento após seis meses de namoro, sem patrimônio conjunto ou filhos. Casamentos à distância são permitidos no protótipo.
 - Teste adicional: `lua tests/romance.lua`. Valores e preferências dos NPCs iniciais são provisórios.
+
+## Protótipo 0.11
+- Família e gerações (F5): planejamento de filhos e adoção por casais adultos casados, compatibilidade, confiança, custo e espera; limite provisório de três filhos por responsável.
+- Nascimento em nove meses e adoção em três, com chegada de criança de três anos. O nascimento é uma abstração ficcional de contribuição genética de ambos os responsáveis, sem simular anatomia ou reprodução.
+- Filhos biológicos têm chance de herdar afinidade e potencial de talento, nunca nível, rank ou habilidades; adotados recebem potencial independente. IDs e vínculos parentais persistem na sessão.
+- Menores ficam fora da simulação adulta, crescem mensalmente, estudam dos seis aos dezessete anos e entram na população adulta aos 18. Despertar e expedições são restritos a adultos neste protótipo.
+- NPCs casados podem mudar de cidade e formar famílias autonomamente. Não criam filhos com o jogador sem sua ação. Custos mensais por dependente; painel de filhos e eventos.
+- Teste adicional: `lua tests/family.lua`. Sem guarda judicial, nomes personalizados, simulação detalhada de educação, morte, sucessão ou salvamento. Regras e valores provisórios.

@@ -8,6 +8,9 @@ local F=require("src.economy")
 local City=require("src.cities")
 local S=require("src.social")
 local R=require("src.romance")
+local Family=require("src.family")
+local families,familyScreen,familyIndex,familyEvent
+familyIndex=1
 local romanceScreen
 local romanceTarget,romanceIndex=1,1
 local socialScreen
@@ -62,10 +65,24 @@ local function tick(used)
     City.tick(cities,world)
     R.tick(npcs,world.month,love.math.random)
     S.tick(npcs,world.month,love.math.random)
+    -- Married NPCs may relocate to their spouse, without moving the player.
+    for _,npc in ipairs(npcs) do
+        if R.status(npc)=="Casado" then
+            for _,partner in ipairs(npcs) do
+                if partner.socialId==npc.partnerId and npc.socialId>partner.socialId and npc.cityId~=partner.cityId then
+                    City.travel(cities,npc,partner.cityId)
+                end
+            end
+        end
+    end
+    Family.auto(families,npcs,world.month,love.math.random)
+    local grown,events=Family.tick(families,people(),world.month,love.math.random)
+    if #events>0 then familyEvent=events[#events] end
     for _,person in ipairs(people()) do
         City.settle(cities,person)
-        F.settle(person,City.cost(cities,person))
+        F.settle(person,City.cost(cities,person)+Family.cost(families,person))
     end
+    for _,adult in ipairs(grown) do F.init(adult);City.init(adult);npcs[#npcs+1]=adult end
     F.tick(market,love.math.random)
     selected=math.max(1,math.min(selected,#world.open))
 end
@@ -83,7 +100,8 @@ local function combatAction(action)
     end
 end
 local function advance(action)
-    if action=="romance" then romanceScreen=true;romanceTarget=1;romanceIndex=1;return
+    if action=="family" then familyScreen=true;familyIndex=1;return
+    elseif action=="romance" then romanceScreen=true;romanceTarget=1;romanceIndex=1;return
     elseif action=="social" then socialScreen=true;socialTarget=1;socialIndex=1;return
     elseif action=="city" then cityScreen=true;cityIndex=1;return
     elseif action=="career" then careerScreen=true;careerIndex=1;return
@@ -135,7 +153,8 @@ function love.load()
     guilds=G.new()
     market=F.new()
     cities=City.new()
-    for i,person in ipairs(people()) do F.init(person);City.init(person);S.init(person,i,love.math.random) end
+    for i,person in ipairs(people()) do F.init(person);City.init(person);S.init(person,i,love.math.random);Family.init(person) end
+    families=Family.new(#npcs+2)
     npcs[2].cityId=2;npcs[3].cityId=3
     R.init(npcs[1],"Feminino","Todos")
     R.init(npcs[2],"Masculino",R.preferences[love.math.random(1,4)])
@@ -346,8 +365,10 @@ end
 local function drawSocial(g)
     g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
     g.print("VIDA SOCIAL | Esc: voltar | Setas esquerda/direita: pessoa",20,20)
-    for i,npc in ipairs(npcs) do
-        local x=20+(i-1)*205
+    local page=math.floor((socialTarget-1)/4)*4
+    for i=page+1,math.min(page+4,#npcs) do
+        local npc=npcs[i]
+        local x=20+(i-page-1)*205
         g.setColor(socialTarget==i and 0.28 or 0.15,0.23,0.34);g.rectangle("fill",x,60,190,36,4,4)
         g.setColor(1,1,1);g.print(npc.name,x+10,69)
     end
@@ -368,12 +389,12 @@ local function drawSocial(g)
     g.setColor(0.65,0.78,1);g.print("Relacoes do NPC",510,265)
     local n=0
     for _,other in ipairs(npcs) do
-        if other~=p then
+        if other~=p and n<3 then
             n=n+1;local link=S.relation(p,other)
             g.print(other.name..": "..S.label(link).." ("..link.affinity..")",510,265+n*25)
         end
     end
-    g.print("Memorias sobre voce",510,355)
+    g.print("Memorias sobre voce",510,365)
     for j=0,math.min(4,#r.memories-1) do
         local mem=r.memories[#r.memories-j]
         local label=mem.kind
@@ -417,8 +438,10 @@ end
 local function drawRomance(g)
     g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
     g.print("RELACIONAMENTOS | Esc: voltar | Setas esquerda/direita: pessoa",20,20)
-    for i,npc in ipairs(npcs) do
-        local x=20+(i-1)*205
+    local page=math.floor((romanceTarget-1)/4)*4
+    for i=page+1,math.min(page+4,#npcs) do
+        local npc=npcs[i]
+        local x=20+(i-page-1)*205
         g.setColor(romanceTarget==i and 0.28 or 0.15,0.23,0.34);g.rectangle("fill",x,60,190,36,4,4)
         g.setColor(1,1,1);g.print(npc.name,x+10,69)
     end
@@ -437,6 +460,41 @@ local function drawRomance(g)
     g.setColor(0.9,0.94,1);g.printf(message,20,590,g.getWidth()-40)
     g.print("Namoro e casamento exigem interesse reciproco. Recusas tambem consomem um mes.",20,645)
 end
+local function familyAction(i)
+    if i==3 then familyScreen=false;return end
+    local partner
+    for _,p in ipairs(npcs) do if p.socialId==player.partnerId then partner=p end end
+    local ok,msg=Family.plan(families,player,partner,i==1 and "birth" or "adoption",world.month+1,love.math.random)
+    if ok then P.act(player,"wait");tick() end
+    message=msg
+end
+local function drawFamily(g)
+    g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
+    g.print("FAMILIA E GERACOES | Esc: voltar",20,20)
+    g.print("Parceiro: "..partnerName(player).." | Dependentes: "..#player.childIds.." | Custo mensal: "..Family.cost(families,player),20,56)
+    local labels={"Planejar nascimento (150 cr)","Planejar adocao (100 cr)","Voltar"}
+    for i,label in ipairs(labels) do
+        local y=95+(i-1)*42
+        g.setColor(familyIndex==i and 0.28 or 0.15,0.23,0.34);g.rectangle("fill",20,y,450,36,4,4)
+        g.setColor(1,1,1);g.print(label,30,y+8)
+    end
+    g.setColor(0.9,0.94,1);g.print("Arvore familiar",20,242)
+    for i,id in ipairs(player.childIds) do
+        local child=Family.find(families,people(),id)
+        if child then
+            g.print(child.name.." | "..child.age.." anos | "..(child.origin=="adoption" and "Adotado" or "Biologico").." | Educacao: "..child.education.." meses",20,270+(i-1)*32)
+        end
+    end
+    local pending=0
+    for _,plan in ipairs(families.pending) do
+        for _,id in ipairs(plan.parents) do if id==player.socialId then pending=math.max(0,plan.due-world.month) end end
+    end
+    g.print("Plano em andamento: "..(pending>0 and pending.." meses restantes" or "Nenhum"),20,390)
+    g.print("Mundo: "..#npcs.." NPCs adultos | "..#families.minors.." menores",20,420)
+    g.printf(familyEvent or "Nenhum evento familiar registrado.",20,460,g.getWidth()-40)
+    g.printf(message,20,530,g.getWidth()-40)
+    g.print("Criancas estudam dos 6 aos 17 anos e entram na simulacao adulta aos 18.",20,620)
+end
 function love.draw()
     local g=love.graphics
     if battle then drawBattle(g);return end
@@ -446,8 +504,9 @@ function love.draw()
     if cityScreen then drawCity(g);return end
     if socialScreen then drawSocial(g);return end
     if romanceScreen then drawRomance(g);return end
+    if familyScreen then drawFamily(g);return end
     g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
-    g.print("DESPERTAR INFINITO | Prototipo 0.10",20,18)
+    g.print("DESPERTAR INFINITO | Prototipo 0.11",20,18)
     g.print(string.format("%s | %d anos | %s",player.name,player.age,status(player)),20,52)
     g.print(string.format("Creditos: %d | XP: %d/%d",player.money,player.xp,player.awakened and P.required(player.level) or 0),20,78)
     g.print(string.format("Forca: %d | Mana: %d | Resistencia: %d",player.strength,player.mana,player.endurance),20,104)
@@ -461,7 +520,8 @@ function love.draw()
         g.setColor(1,1,1);g.print((i==10 and "0" or tostring(i))..". "..c[1],30,y+7)
     end
     g.setColor(0.65,0.78,1);g.print("Outros habitantes:",330,190)
-    for i,npc in ipairs(npcs) do
+    for i=1,math.min(3,#npcs) do
+        local npc=npcs[i]
         g.print(npc.name.." | "..status(npc),330,190+i*42)
         g.print(npc.class or "Sem poderes",330,208+i*42)
     end
@@ -472,6 +532,8 @@ function love.draw()
     g.setColor(1,1,1);g.print("F3. Vida social",340,460)
     g.setColor(0.17,0.23,0.34);g.rectangle("fill",330,490,270,36,5,5)
     g.setColor(1,1,1);g.print("F4. Relacionamentos",340,500)
+    g.setColor(0.17,0.23,0.34);g.rectangle("fill",625,490,300,36,5,5)
+    g.setColor(1,1,1);g.print("F5. Familia e geracoes",635,500)
     g.setColor(0.65,0.78,1)
     g.print("Portais ativos | setas esquerda/direita",625,190)
     local d=world.open[selected]
@@ -498,6 +560,13 @@ function love.draw()
     g.print("Equipe: "..(teamMode and "Guilda" or "Solo").." | Cada acao mensal atualiza os NPCs.",20,680)
 end
 function love.keypressed(key)
+    if familyScreen then
+        if key=="escape" then familyScreen=false
+        elseif key=="up" then familyIndex=math.max(1,familyIndex-1)
+        elseif key=="down" then familyIndex=math.min(3,familyIndex+1)
+        elseif key=="return" or key=="kpenter" then familyAction(familyIndex) end
+        return
+    end
     if romanceScreen then
         if key=="escape" then romanceScreen=false
         elseif key=="left" then romanceTarget=math.max(1,romanceTarget-1)
@@ -548,6 +617,7 @@ function love.keypressed(key)
     if key=="f2" then advance("city");return end
     if key=="f3" then advance("social");return end
     if key=="f4" then advance("romance");return end
+    if key=="f5" then advance("family");return end
     if key=="left" then selected=math.max(1,selected-1);return end
     if key=="right" then selected=math.max(1,math.min(#world.open,selected+1));return end
     local i=key=="0" and 10 or tonumber(key)
@@ -555,13 +625,17 @@ function love.keypressed(key)
 end
 function love.mousepressed(x,y,button)
     if button~=1 then return end
+    if familyScreen then
+        if x>=20 and x<=470 then for i=1,3 do local y0=95+(i-1)*42;if y>=y0 and y<y0+36 then familyIndex=i;familyAction(i);return end end end
+        return
+    end
     if romanceScreen then
-        if y>=60 and y<96 then for i=1,#npcs do local left=20+(i-1)*205;if x>=left and x<left+190 then romanceTarget=i;return end end end
+        if y>=60 and y<96 then local page=math.floor((romanceTarget-1)/4)*4;for i=page+1,math.min(page+4,#npcs) do local left=20+(i-page-1)*205;if x>=left and x<left+190 then romanceTarget=i;return end end end
         if x>=20 and x<=580 then for i=1,#romanceRows() do local top=235+(i-1)*42;if y>=top and y<top+36 then romanceIndex=i;romanceAction(i);return end end end
         return
     end
     if socialScreen then
-        if y>=60 and y<96 then for i=1,#npcs do local left=20+(i-1)*205;if x>=left and x<left+190 then socialTarget=i;return end end end
+        if y>=60 and y<96 then local page=math.floor((socialTarget-1)/4)*4;for i=page+1,math.min(page+4,#npcs) do local left=20+(i-page-1)*205;if x>=left and x<left+190 then socialTarget=i;return end end end
         if x>=20 and x<=490 then for i=1,#S.actions do local top=265+(i-1)*41;if y>=top and y<top+35 then socialIndex=i;socialAction(i);return end end end
         return
     end
@@ -599,6 +673,7 @@ function love.mousepressed(x,y,button)
     if x>=330 and x<=600 and y>=365 and y<401 then advance("city");return end
     if x>=330 and x<=600 and y>=450 and y<486 then advance("social");return end
     if x>=330 and x<=600 and y>=490 and y<526 then advance("romance");return end
+    if x>=625 and x<=925 and y>=490 and y<526 then advance("family");return end
     if x>=625 and y>=190 and y<248 and #world.open>0 then
         selected=selected%#world.open+1;return
     end
