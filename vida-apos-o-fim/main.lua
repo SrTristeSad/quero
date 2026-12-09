@@ -2,6 +2,7 @@ local sim=require('sim')
 local ui=require('ui')
 local art=require('art')
 local sound=require('soundscape')
+local store=require('save_store')
 local utf8=require('utf8')
 local draft,originIndex
 local g=love.graphics
@@ -20,6 +21,7 @@ local campPage=1
 local storyPage=1
 local activeTab=1
 local hasSave=false
+local saveWarning=''
 local scale,ox,oy=1,0,0
 local palette=ui.palette
 local function col(c) g.setColor(c) end
@@ -43,7 +45,11 @@ local function playerKey(s)
 end
 local function npcKey(n) return 'npc:'..n.id..':'..n.name end
 local function save()
-    if type(state)=='table' then return love.filesystem.write('save.txt',sim.encode(state)) end
+    if type(state)=='table' then
+        local ok,msg=store.save(love.filesystem,sim,state)
+        saveWarning=ok and '' or (msg or 'Falha no salvamento.')
+        return ok,msg
+    end
 end
 local function start(i)
     local nextState=sim.new(i,draft)
@@ -75,12 +81,14 @@ local function menu()
     text('O mundo acabou. Sua vida ainda não.',40,132,22,palette.text,380)
     text('Sobreviva, construa vínculos e deixe um legado.',40,182,16,palette.muted,380)
     text('SIMULADOR DE VIDA • RPG PÓS-APOCALÍPTICO',40,230,12,palette.muted,640)
-    hasSave=love.filesystem.getInfo('save.txt')~=nil
+    hasSave=store.exists(love.filesystem)
     if hasSave then
         button(22,292,676,62,'Continuar partida','Retomar sua história',function()
-            local data=love.filesystem.read('save.txt')
-            local ok,s=pcall(sim.decode,data)
-            if ok and s then state=s; activeTab=1; screen='game'; notice='' else notice='Não foi possível ler o salvamento.' end
+            local s,source=store.load(love.filesystem,sim)
+            if s then
+                state=s; activeTab=1; screen='game'; saveWarning=''
+                notice=source~='main' and 'Partida recuperada de uma cópia de segurança.' or ''
+            else notice=source end
         end)
     end
     text('NOVA HISTÓRIA',22,386,18,palette.accent)
@@ -96,8 +104,8 @@ local function menu()
     button(22,690,676,48,'Áudio: '..sound.labels[sound.mode+1],nil,function()
         sound.set((sound.mode+1)%3); love.filesystem.write('audio.txt',tostring(sound.mode))
     end)
-    text(notice,22,760,16,palette.danger,676)
-    text('VERSÃO 0.20  •  LÖVE 2D',22,850,12,palette.muted,676,'center')
+    text(saveWarning~='' and saveWarning or notice,22,760,16,palette.danger,676)
+    text('VERSÃO 0.21  •  LÖVE 2D',22,850,12,palette.muted,676,'center')
 end
 local function newconfirmScreen()
     text('NOVA HISTÓRIA',22,100,30,palette.accent,676,'center')
@@ -176,7 +184,7 @@ local function game()
             text(ui.tabs[activeTab].subtitle,34,592,14,palette.text,650)
         end
     end
-    text(notice,22,632,14,palette.danger,676)
+    text(saveWarning~='' and saveWarning or notice,22,632,14,palette.danger,676)
     rect(palette.panel,22,659,676,178,8); text('DIÁRIO DE SOBREVIVÊNCIA',34,670,14,palette.accent)
     local y=695
     for i=1,math.min(#s.log,5) do
@@ -235,7 +243,7 @@ local function peopleScreen()
             end
         end
     else text('Explore para encontrar outros sobreviventes.',22,540,16,palette.muted,676,'center') end
-    text(notice,22,803,14,palette.danger,676)
+    text(saveWarning~='' and saveWarning or notice,22,803,14,palette.danger,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
 end
 local function createScreen()
@@ -256,7 +264,7 @@ local function createScreen()
         button(510,y,80,46,'-',nil,function() sim.character.allocate(draft,id,-1) end)
         button(608,y,90,46,'+',nil,function() sim.character.allocate(draft,id,1) end)
     end
-    text(notice,22,745,14,palette.danger,676)
+    text(saveWarning~='' and saveWarning or notice,22,745,14,palette.danger,676)
     button(22,785,190,60,'Voltar',nil,function() screen='menu'; notice='' end)
     button(230,785,468,60,'Começar a sobreviver','Pontos não gastos serão descartados',function() start(originIndex) end)
 end
@@ -278,7 +286,7 @@ local function profileScreen()
             button(595,y+12,90,46,'+',nil,function() local ok,msg=sim.upgrade(s,id); notice=msg or ''; if ok then save() end end)
         end
     end
-    text(notice,22,765,14,palette.danger,676)
+    text(saveWarning~='' and saveWarning or notice,22,765,14,palette.danger,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
 end
 function love.textinput(t)
@@ -330,7 +338,7 @@ local function familyScreen()
             button(474,670,210,56,'Ensinar','A partir de 5 anos',function() act('teach',c.id) end)
         end
     else text('Ainda não há filhos registrados.',22,590,16,palette.muted,676,'center') end
-    text(notice,22,803,14,palette.danger,676)
+    text(saveWarning~='' and saveWarning or notice,22,803,14,palette.danger,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
 end
 local function farmScreen()
@@ -362,7 +370,7 @@ local function farmScreen()
         button(36,519,648,55,'Construir / ampliar captação',cm..' materiais | 4h',function() build('collector') end)
     else text('Limite atual do abrigo atingido.',36,540,14,palette.muted) end
     text('A captação e a irrigação acontecem antes do consumo diário dos moradores. A horta pausa se faltar água. A produção continua no avanço automático do tempo.',22,625,16,palette.muted,676)
-    text(notice,22,735,16,palette.danger,676)
+    text(saveWarning~='' and saveWarning or notice,22,735,16,palette.danger,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
 end
 local function techScreen()
@@ -395,7 +403,7 @@ local function techScreen()
     end
     text('Dias de geração: '..t.powered..' • Falhas: '..t.outages..' • Equipamentos: '..t.crafted,22,625,14,palette.muted,676)
     text('Combustível é encontrado em casas e mercados. A estação de água e a enfermaria utilizam energia diariamente. Painéis solares reduzem a dependência de combustível.',22,662,16,palette.muted,676)
-    text(notice,22,775,14,palette.danger,676)
+    text(saveWarning~='' and saveWarning or notice,22,775,14,palette.danger,676)
     button(22,850,180,39,'Voltar',nil,function() screen='farm'; notice='' end)
 end
 local function animalsScreen()
@@ -420,7 +428,7 @@ local function animalsScreen()
         button(36,y+168,314,55,'Comprar casal',d.cost..' materiais • caravana',function() act('buy',id) end)
         button(368,y+168,316,55,'Abater adulto','+'..d.meat..' alimentos',function() act('harvest',id) end)
     end
-    text(notice,22,725,14,palette.accent,676)
+    text(saveWarning~='' and saveWarning or notice,22,725,14,palette.accent,676)
     text('Ovos, leite e carne entram no estoque de alimentos. A horta fornece parte da alimentação dos animais.',22,765,14,palette.muted,676)
     button(22,850,180,39,'Voltar',nil,function() screen='farm'; notice='' end)
 end
@@ -455,7 +463,7 @@ local function settlementScreen()
         button(538,696,160,36,'Próxima',nil,function() campPage=math.min(maxpage,campPage+1) end)
         text(campPage..' / '..maxpage,200,705,14,palette.muted,320,'center')
     end
-    text(notice,22,770,16,palette.accent,676)
+    text(saveWarning~='' and saveWarning or notice,22,770,16,palette.accent,676)
     button(22,850,180,39,'Voltar',nil,function() screen='factions'; notice='' end)
 end
 local function politicsScreen()
@@ -480,7 +488,7 @@ local function politicsScreen()
         button(22,560,676,58,'Renunciar ao cargo','Convoca eleição para o dia seguinte',function() screen='resign'; notice='' end)
     end
     text('As eleições ocorrem a cada 30 dias. Estoques, confiança e carisma influenciam os votos. A liderança não passa automaticamente aos filhos.',22,655,16,palette.muted,676)
-    text(notice,22,780,16,palette.accent,676)
+    text(saveWarning~='' and saveWarning or notice,22,780,16,palette.accent,676)
     button(22,850,180,39,'Voltar',nil,function() screen='settlement'; notice='' end)
 end
 local function resignScreen()
@@ -529,7 +537,7 @@ local function factionsScreen()
             end
         end
     end
-    text(notice,22,770,16,palette.accent,676)
+    text(saveWarning~='' and saveWarning or notice,22,770,16,palette.accent,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
 end
 local function territoryScreen()
@@ -562,7 +570,7 @@ local function territoryScreen()
         end
         text('As disputas são resolvidas pela simulação regional.',36,680,14,palette.muted,648)
     else text('Ainda não há informações sobre esta região.',36,405,16,palette.muted,648) end
-    text(notice,22,770,16,palette.accent,676)
+    text(saveWarning~='' and saveWarning or notice,22,770,16,palette.accent,676)
     button(22,850,180,39,'Voltar',nil,function() screen='factions'; notice='' end)
 end
 local function tradeScreen()
@@ -601,7 +609,7 @@ local function tradeScreen()
         text('Próxima caravana prevista no dia '..s.trade.nextDay..'.',22,175,18,palette.text,676,'center')
     end
     text('Trocas realizadas: '..s.trade.deals..' • Caravanas recebidas: '..s.trade.visits,22,710,14,palette.muted,676)
-    text(notice,22,760,14,palette.accent,676)
+    text(saveWarning~='' and saveWarning or notice,22,760,14,palette.accent,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
 end
 local function routineScreen()
@@ -625,7 +633,7 @@ local function routineScreen()
     end
     button(22,598,676,40,'Pausar ao chegar caravana: '..(stopTrade and 'SIM' or 'NÃO'),nil,function() stopTrade=not stopTrade end)
     button(22,647,676,40,'Pausar em mudanças territoriais: '..(stopTerritory and 'SIM' or 'NÃO'),nil,function() stopTerritory=not stopTerritory end)
-    text(notice,22,705,18,palette.accent,676)
+    text(saveWarning~='' and saveWarning or notice,22,705,18,palette.accent,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
 end
 local function historyScreen()
@@ -681,7 +689,7 @@ local function healthScreen()
         if s.dead==1 then screen='game' end
     end)
     text('A chuva molha as roupas; frio e calor excessivos podem causar danos. A rotina automática cuida da higiene quando há água. O clima é fictício e sazonal.',22,672,16,palette.muted,676)
-    text(notice,22,775,14,palette.danger,676)
+    text(saveWarning~='' and saveWarning or notice,22,775,14,palette.danger,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
 end
 local function gearScreen()
@@ -704,7 +712,7 @@ local function gearScreen()
             button(356,y+58,328,32,'Reparar ('..d.repair..' materiais)',nil,function() act('repair',id) end)
         end
     end
-    text(notice,22,725,14,palette.danger,676)
+    text(saveWarning~='' and saveWarning or notice,22,725,14,palette.danger,676)
     text('Equipamentos se desgastam nos confrontos. Armas de fogo consomem munição. Novos itens podem ser encontrados durante a exploração.',22,765,14,palette.muted,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
 end
@@ -760,6 +768,7 @@ function love.touchpressed(id,x,y)
     love.mousepressed(x,y,1)
 end
 function love.keypressed(k)
+    if k=='f5' and type(state)=='table' and screen~='create' and screen~='newconfirm' and screen~='menu' then save(); return end
     if screen=='game' and type(state)=='table' and state.dead==0 and state.pending==0 and not sim.story.pending(state) then
         local index=tonumber(k)
         if index and index>=1 and index<=#ui.tabs then activeTab=index; notice=''; return end
