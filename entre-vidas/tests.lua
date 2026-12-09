@@ -291,3 +291,34 @@ local restored=assert(save.unpack(save.pack(scene,2)))
 assert(restored.social.event.kind=="dinner")
 restored.social.event.cost=0;assert(not save.unpack(save.pack(restored,3)))
 print("OK: event variety, consent, reconciliation, costs, family exclusion and migration")
+
+-- Preferences: discovery, editable protagonist, compatibility and save migration.
+local prefs=require("preferences")
+local tastes=sim.new("Homem","Heterossexual")
+local n=tastes.people[1]
+assert(prefs.valid(tastes.preferences) and not n.preferences.known)
+assert(sim.act(tastes,"hobby",2) and tastes.preferences.hobby=="Leitura")
+assert(sim.act(tastes,"goal",3) and tastes.preferences.goal=="Casamento")
+assert(sim.act(tastes,"style",1) and tastes.preferences.style=="Carinho")
+assert(sim.act(tastes,"initiative",2) and tastes.preferences.initiative=="Tomar iniciativa")
+assert(tastes.orientation=="Heterossexual" and tastes.energy==3)
+assert(not sim.act(tastes,"hobby",99))
+n.trust=39
+assert(not sim.act(tastes,"discover",1) and tastes.energy==3)
+n.trust=40
+assert(sim.act(tastes,"discover",1) and n.preferences.known and tastes.energy==2)
+assert(not sim.act(tastes,"discover",1) and tastes.energy==2)
+n.preferences.hobby="Leitura";n.preferences.goal="Casamento";n.preferences.style="Carinho";n.preferences.initiative="Receber iniciativa"
+assert(prefs.affinity(n,tastes)==12)
+n.preferences.goal="Relação aberta"
+assert(prefs.affinity(n,tastes)==5)
+local noConflict=prefs.score(n,tastes,false)
+assert(math.abs(noConflict-prefs.score(n,tastes,true)-n.loyalty*.35)<.00001)
+local recovered=assert(save.unpack(save.pack(tastes,1)))
+assert(recovered.preferences.hobby=="Leitura" and recovered.people[1].preferences.known)
+recovered.people[1].preferences.hobby="invalid"
+assert(not save.unpack(save.pack(recovered,2)))
+tastes.preferences=nil;for _,p in ipairs(tastes.people) do p.preferences=nil end
+local migrated=assert(save.unpack(save.pack(tastes,3)))
+assert(prefs.valid(migrated.preferences) and prefs.valid(migrated.people[1].preferences))
+print("OK: preferences, affinity, discovery and save migration")
