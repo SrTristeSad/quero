@@ -55,7 +55,7 @@ local function array(v,max)
 end
 local function validate(s)
  if type(s)~="table" or not integer(s.age,18,100000) or not integer(s.week,1,5000000) or not integer(s.money,0,1e11) or not integer(s.energy,0,3) or not integer(s.reputation,0,100) or type(s.gender)~="string" or type(s.orientation)~="string" then return false end
- if not array(s.people,24) or #s.people<4 or not array(s.links,300) or not array(s.children,8) or not array(s.plans,1) or not array(s.log,60) then return false end
+ if not array(s.people,120) or #s.people<4 or not array(s.links,300) or not array(s.children,8) or not array(s.plans,1) or not array(s.log,60) then return false end
  for _,n in ipairs(s.people) do
   if type(n)~="table" or not integer(n.age,18,100000) or type(n.interest)~="boolean" then return false end
   for _,k in ipairs({"name","gender","relation","orientation","personality"}) do if type(n[k])~="string" then return false end end
