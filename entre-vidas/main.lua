@@ -1,4 +1,12 @@
 local sim=require("sim")
+local save=require("save")
+local seq=0
+local saveError=""
+local confirmNew=false
+local function persist(state)
+ local ok,n=save.write(love.filesystem,state,seq)
+ if ok then seq=n;saveError="" else saveError="Falha ao salvar; a última cópia válida foi preservada." end
+end
 local s,selected,gender,orientation,notice=nil,1,"Homem",1,""
 local buttons={}
 local page,view=1,"people"
@@ -13,31 +21,55 @@ local function button(x,y,w,label,fn)
 end
 function love.load()
  math.randomseed(os.time());f=love.graphics.newFont(15);love.graphics.setFont(f)
+ s,seq=save.load(love.filesystem)
+ if s then notice="Partida recuperada." end
 end
 local function action(id)
  local ok,msg=sim.act(s,id,selected);notice=msg or ""
+ if ok then persist(s) end
 end
 function love.draw()
  love.graphics.clear(.96,.96,.98);buttons={}
  local w,h=love.graphics.getDimensions()
- text("ENTRE VIDAS | Protótipo 0.3",24,20,500)
+ text("ENTRE VIDAS | Protótipo 0.4",24,20,500)
  if not s then
   text("Crie seu personagem adulto",24,70)
   button(24,110,240,"Gênero: "..gender,function() gender=gender=="Homem" and "Mulher" or "Homem" end)
   button(24,160,310,"Orientação: "..sim.orientations[orientation],function() orientation=orientation%#sim.orientations+1 end)
-  button(24,215,240,"Começar aos 18 anos",function() s=sim.new(gender,sim.orientations[orientation]) end)
+  button(24,215,240,"Começar aos 18 anos",function() s=sim.new(gender,sim.orientations[orientation]);persist(s) end)
   return
  end
  text("Idade: "..s.age.." | Semana: "..s.week.." | R$ "..s.money.." | Ações: "..s.energy,24,58,w-48)
- text("Reputação: "..s.reputation.." | "..s.orientation,24,83,w-48)
- button(24,120,180,"Trabalhar",function() action("work") end)
- button(214,120,180,"Próxima semana",function() sim.advance(s);notice="" end)
+ text("Reputação: "..s.reputation.." | "..s.orientation.." | Dívida: R$ "..s.finance.debt,24,83,w-48)
+ button(w-190,14,166,confirmNew and "Confirmar nova vida?" or "Nova vida",function()
+  if confirmNew then s=nil;selected=1;page=1;view="people";confirmNew=false else confirmNew=true end
+ end)
+ if confirmNew then button(w-290,14,94,"Cancelar",function() confirmNew=false end) end
+ button(24,120,180,"Economia",function() view=view=="economy" and "people" or "economy" end)
+ button(214,120,180,"Próxima semana",function() sim.advance(s);notice="";persist(s) end)
  button(404,120,170,"Conhecer pessoa",function()
   local ok,msg=sim.act(s,"meet");notice=msg or ""
-  if ok then selected=#s.people;page=math.ceil(selected/5);view="people" end
+  if ok then selected=#s.people;page=math.ceil(selected/5);view="people";persist(s) end
  end)
- button(584,120,135,view=="people" and "Família" or "Pessoas",function() view=view=="people" and "family" or "people" end)
- if view=="family" then
+ button(584,120,135,view=="family" and "Pessoas" or "Família",function() view=view=="family" and "people" or "family" end)
+ if view=="economy" then
+  local fin=s.finance
+  text("Carreira | XP: "..fin.xp,24,178,450)
+  text("Emprego: "..(sim.jobs[fin.job] and sim.jobs[fin.job].name or "Sem emprego"),24,201,450)
+  for i,j in ipairs(sim.jobs) do
+   local idx=i
+   button(24,230+(i-1)*40,220,j.name,function()
+    local ok,msg=sim.act(s,"apply",idx);notice=msg or "";if ok then persist(s) end
+   end)
+   text("R$ "..j.salary.."/sem | XP "..j.xp,254,238+(i-1)*40,235)
+  end
+  button(24,440,220,"Trabalho avulso",function() action("work") end)
+  button(254,440,220,"Treinar (R$ 100)",function() action("train") end)
+  button(24,480,220,"Pedir demissão",function() action("resign") end)
+  button(254,480,220,"Pagar dívida",function() action("repay") end)
+  text("Receitas: R$ "..fin.earned.." | Despesas: R$ "..fin.spent,24,527,460)
+  text("Custo básico semanal: R$ 200. Emprego usa uma ação/semana.",24,549,460)
+ elseif view=="family" then
   text("Família | "..#s.children.." filho(s)",24,180,450)
   if #s.plans>0 then text("Chegada prevista: semana "..s.plans[1].due,24,212,450) end
   for i,c in ipairs(s.children) do
@@ -70,9 +102,12 @@ function love.draw()
  end
  text("Vínculos: "..#sim.connections(s,0),24,577,210)
  text(notice,24,602,450)
- local x=500; text("Diário",x,178,w-x-20)
+ text(saveError~="" and saveError or "Salvamento automático ativo.",24,h-30,w-48)
+ local x=500; text(view=="economy" and "Extrato financeiro" or "Diário",x,178,w-x-20)
  local y=208
- for _,entry in ipairs(s.log) do
+ local entries=s.log
+ if view=="economy" then entries={};for _,e in ipairs(s.finance.history) do entries[#entries+1]="Semana "..e.week..": "..e.label.." | "..(e.amount>0 and "+" or "").."R$ "..e.amount end end
+ for _,entry in ipairs(entries) do
   if y>h-70 then break end
   local _,lines=f:getWrap(entry,math.max(120,w-x-24));text(entry,x,y,math.max(120,w-x-24));y=y+#lines*18+10
  end
