@@ -1,4 +1,4 @@
-VIDA APÓS O FIM — Protótipo 0.12
+VIDA APÓS O FIM — Protótipo 0.13
 
 Como jogar no Windows:
 1. Instale LÖVE 11.5: https://love2d.org/
@@ -14,6 +14,7 @@ main.lua: interface e integração com LÖVE.
 character.lua: criação, atributos, XP, níveis e especializações por profissão.
 family.lua: planejamento familiar, chegada de filhos, cuidados, educação e atributos herdáveis.
 people.lua: sobreviventes procedurais, necessidades, confiança, amizade e atividades diárias.
+politics.lua: aprovação, eleições, regras políticas e sucessão de liderança.
 territory.lua: regiões, disputas, mediação e administração territorial.
 settlement.lua: administração do assentamento do jogador, moradias, funções e defesa.
 factions.lua: assentamentos, produção, população, liderança e diplomacia.
@@ -50,3 +51,5 @@ Novidades 0.11: fundação do assentamento com abrigo nível 3, dois moradores e
 
 Novidades 0.12: três regiões disputadas por pares de comunidades, tensão semanal, trégua e resolução abstrata de disputas conforme população, defesa e produção. Disputas reduzem estoques dos envolvidos; não há combate tático. Mediação exige reputação 20 com ambas e transfere quatro alimentos e quatro águas, reduzindo tensão e estabelecendo 14 dias de trégua. Assentamento próprio com duas alianças pode negociar administração de uma região de baixa tensão por dez materiais; gera três unidades do recurso regional por semana. O jogador pode devolver a administração. Interface Territórios e opção de pausa na rotina ao ocorrer mudança territorial conhecida. V11 lê V1–V10. Regiões são abstratas, sem mapa navegável, deslocamento físico ou guerras do jogador.
 A administração regional é revogada na atualização diária se uma das duas alianças for rompida ou uma comunidade deixar de existir.
+
+Novidades 0.13: governo eletivo do assentamento próprio. Mandatos de 30 dias; moradores adultos votam conforme aprovação, confiança, personalidade e carisma. Aprovação varia diariamente com suprimentos e confiança. Reuniões permitem recuperar apoio. Baixa aprovação pode antecipar eleições. O jogador derrotado continua vivendo, mas não pode controlar moradias, atribuições, políticas do assentamento, recrutamento, alianças ou administração territorial. As tarefas existentes continuam. Renúncia convoca eleição no dia seguinte. O cargo não é hereditário; após morte do líder o conselho assume e a sucessão familiar exige nova eleição. Assembleia aberta e conselho de emergência são regras políticas iniciais; o conselho reduz aprovação quando há abundância. V12 lê V1–V11. A oposição é um candidato NPC selecionado automaticamente; não há partidos, votação de cada lei, IA governamental autônoma ou campanhas complexas.
