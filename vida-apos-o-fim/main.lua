@@ -105,7 +105,7 @@ local function menu()
         sound.set((sound.mode+1)%3); love.filesystem.write('audio.txt',tostring(sound.mode))
     end)
     text(saveWarning~='' and saveWarning or notice,22,760,16,palette.danger,676)
-    text('VERSÃO 0.21  •  LÖVE 2D',22,850,12,palette.muted,676,'center')
+    text('VERSÃO 0.22  •  LÖVE 2D',22,850,12,palette.muted,676,'center')
 end
 local function newconfirmScreen()
     text('NOVA HISTÓRIA',22,100,30,palette.accent,676,'center')
