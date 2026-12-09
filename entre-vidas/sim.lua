@@ -105,7 +105,7 @@ local function meet(s,place)
  return true,n.name.." foi adicionado aos contatos.",#s.people
 end
 function M.act(s,id,i)
- if id=="inherit" then local ok,msg=legacy.successor(s,i,log);if ok then social.reset(s);preferences.init(s,0) end;return ok,msg end
+ if id=="inherit" then local ok,msg=legacy.successor(s,i,log);if ok then social.reset(s);preferences.init(s,0);for _,n in ipairs(s.people) do n.preferences.known=false end end;return ok,msg end
  if id=="will" then return legacy.setWill(s,i) end
  if not s.vitals.alive then return false,"Esta vida chegou ao fim." end
  if id=="discover" then return preferences.discover(s,i) end
@@ -253,7 +253,7 @@ function M.advance(s)
  -- NPCs podem formar vínculos entre si sem participação do jogador.
  for a=1,#s.people-1 do for b=a+1,#s.people do
   local x,y=s.people[a],s.people[b]
-  if x.vitals.alive and y.vitals.alive and not M.link(s,a,b) and not conflict(s,a) and not conflict(s,b) and compatible(x,y) and compatible(y,x) and math.random()<.035 then
+  if x.vitals.alive and y.vitals.alive and not M.link(s,a,b) and not conflict(s,a) and not conflict(s,b) and compatible(x,y) and compatible(y,x) and math.random()<.035*(1+preferences.affinity(x,y)/20) then
    add(s,a,b,"Namoro",math.random(45,75));log(s,x.name.." e "..y.name.." começaram a namorar.")
   end
  end end
