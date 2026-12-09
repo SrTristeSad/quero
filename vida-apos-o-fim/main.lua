@@ -107,7 +107,7 @@ local function menu()
         sound.set((sound.mode+1)%3); love.filesystem.write('audio.txt',tostring(sound.mode))
     end)
     text(saveWarning~='' and saveWarning or notice,22,760,16,palette.danger,676)
-    text('VERSÃO 0.26  •  LÖVE 2D',22,850,12,palette.muted,676,'center')
+    text('VERSÃO 0.27  •  LÖVE 2D',22,850,12,palette.muted,676,'center')
 end
 local function newconfirmScreen()
     text('NOVA HISTÓRIA',22,100,30,palette.accent,676,'center')
@@ -460,7 +460,7 @@ local function animalsScreen()
 end
 local function settlementScreen()
     local s=state; local c=s.settlement; local S=sim.settlement
-    text('MEU ASSENTAMENTO',22,22,30,palette.accent)
+    text(c.founded==1 and ('MINHA COMUNIDADE: '..sim.urban.names[s.urban.tier]) or 'MEU ASSENTAMENTO',22,22,22,palette.accent,676)
     text('Vagas: '..sim.family.occupied(s)..' / '..sim.people.capacity(s)..' • Abrigo nível '..s.shelter,22,74,16,palette.muted)
     if c.founded==1 then button(480,60,218,40,'Governo',nil,function() screen='politics'; notice='' end) end
     local function act(action,id,value)
@@ -492,7 +492,42 @@ local function settlementScreen()
     end
     text(saveWarning~='' and saveWarning or notice,22,770,16,palette.accent,676)
     button(22,850,180,39,'Voltar',nil,function() screen='factions'; notice='' end)
+    if c.founded==1 then button(220,850,478,39,'Desenvolvimento urbano',nil,function() screen='urban'; notice='' end) end
 end
+
+local function urbanScreen()
+    local s=state; local U=sim.urban; local u=s.urban
+    text('DESENVOLVIMENTO URBANO',22,22,30,palette.accent,676)
+    text(U.names[u.tier]..' • População: '..U.population(s)..' • Materiais: '..s.materials,22,75,16,palette.text,676)
+    text('Vagas: '..sim.family.occupied(s)..'/'..sim.people.capacity(s)..' • Bairros: '..u.districts..'/'..U.districtLimit(s),22,105,16,palette.muted,676)
+    local function act(id)
+        local ok,msg=sim.urbanAction(s,id); notice=msg or (ok and 'Ação concluída.' or '')
+        if ok then save() end
+        if s.dead==1 or s.pending~=0 then screen='game' end
+    end
+    local q=U.requirements(s)
+    if q then
+        rect(palette.panel,22,150,676,180,8)
+        text('PRÓXIMO ESTÁGIO: '..U.names[u.tier+1],36,165,18,palette.accent,648)
+        text('População '..q.population..' • Moradias '..q.housing..' • Defesa '..q.defense,36,199,16,palette.text,648)
+        text('Escola '..q.school..' • Tecnologia '..q.tech..' • Materiais '..q.materials,36,225,16,palette.text,648)
+        if q.districts then text('2 bairros, saneamento e posto de saúde',36,251,14,palette.muted,648) end
+        text(U.ready(s) and 'Requisitos atingidos' or 'Requisitos pendentes',36,284,14,U.ready(s) and palette.accent or palette.gold,648)
+        button(22,345,676,48,'Promover comunidade',nil,function() act('promote') end)
+    else text('Estágio máximo atingido.',22,180,18,palette.accent,676) end
+    if u.districts<U.districtLimit(s) then button(22,410,676,48,'Construir bairro residencial',(10+u.districts*4)..' materiais • +4 vagas',function() act('district') end) end
+    for i,d in ipairs(U.services) do
+        local y=480+(i-1)*70
+        local id=d.id
+        if u[id]==1 then text(d.name..' • Instalado',34,y+12,16,palette.accent,648)
+        elseif u.tier>=d.tier then button(22,y,676,58,d.name,d.cost..' materiais',function() act(id) end)
+        else text(d.name..' • Requer '..U.names[d.tier],34,y+12,16,palette.muted,648) end
+    end
+    text('Dias de serviços: '..u.serviceDays,22,710,14,palette.muted,676)
+    text(saveWarning~='' and saveWarning or notice,22,780,14,palette.danger,676)
+    button(22,850,180,39,'Voltar',nil,function() screen='settlement'; notice='' end)
+end
+
 local function schoolScreen()
     local s=state; local S=sim.school; local q=s.school
     text('ESCOLA DO ASSENTAMENTO',22,22,30,palette.accent,676)
@@ -820,7 +855,7 @@ function love.draw()
     local sw,sh=g.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2
     g.clear(palette.bg); buttons={}; g.push(); g.translate(ox,oy); g.scale(scale)
     if type(state)=='table' and sim.story.pending(state) and screen~='menu' and screen~='create' and screen~='newconfirm' and screen~='storylog' then screen='game' end
-    if screen=='menu' then menu() elseif screen=='newconfirm' then newconfirmScreen() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() elseif screen=='settlement' then settlementScreen() elseif screen=='territory' then territoryScreen() elseif screen=='politics' then politicsScreen() elseif screen=='resign' then resignScreen() elseif screen=='animals' then animalsScreen() elseif screen=='storylog' then storylogScreen() elseif screen=='gear' then gearScreen() elseif screen=='health' then healthScreen() elseif screen=='tech' then techScreen() elseif screen=='school' then schoolScreen() else game() end
+    if screen=='menu' then menu() elseif screen=='newconfirm' then newconfirmScreen() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() elseif screen=='settlement' then settlementScreen() elseif screen=='territory' then territoryScreen() elseif screen=='politics' then politicsScreen() elseif screen=='resign' then resignScreen() elseif screen=='animals' then animalsScreen() elseif screen=='storylog' then storylogScreen() elseif screen=='gear' then gearScreen() elseif screen=='health' then healthScreen() elseif screen=='tech' then techScreen() elseif screen=='school' then schoolScreen() elseif screen=='urban' then urbanScreen() else game() end
     g.pop()
 end
 function love.mousepressed(x,y,b,istouch)
@@ -850,7 +885,7 @@ function love.keypressed(k)
         if screen=='storylog' or screen=='gear' or screen=='health' or screen=='school' then screen='game'; notice=''
         elseif screen=='animals' or screen=='tech' then screen='farm'; notice=''
         elseif screen=='resign' then screen='politics'; notice=''
-        elseif screen=='politics' then screen='settlement'; notice=''
+        elseif screen=='politics' or screen=='urban' then screen='settlement'; notice=''
         elseif screen=='settlement' or screen=='territory' then screen='factions'; notice=''
         elseif screen=='history' or screen=='inherit' then screen='family'; notice=''
         elseif screen=='breakup' then screen='people'; notice=''
