@@ -106,7 +106,7 @@ local function menu()
         sound.set((sound.mode+1)%3); love.filesystem.write('audio.txt',tostring(sound.mode))
     end)
     text(saveWarning~='' and saveWarning or notice,22,760,16,palette.danger,676)
-    text('VERSÃO 0.24  •  LÖVE 2D',22,850,12,palette.muted,676,'center')
+    text('VERSÃO 0.25  •  LÖVE 2D',22,850,12,palette.muted,676,'center')
 end
 local function newconfirmScreen()
     text('NOVA HISTÓRIA',22,100,30,palette.accent,676,'center')
@@ -236,6 +236,11 @@ local function peopleScreen()
         if partnerId then relation='União com '..P.get(s,partnerId).name..(pair.due>0 and (' • Nascimento em '..math.max(0,pair.due-s.day)..' dias') or '') end
         if parents then relation=relation..' • Pais: '..P.get(s,parents.a).name..' e '..P.get(s,parents.b).name end
         text(relation,36,582,14,palette.muted,648)
+        local worker=sim.economy.get(s,n.id)
+        if worker then
+            local role=sim.settlement.effectiveRole(s,n.id)
+            text(sim.economy.roles[role]..' • Nível '..sim.economy.rank(worker,role)..' • '..worker.credits..' créditos • '..worker.days..' dias de trabalho',36,600,12,palette.accent,648)
+        end
         if n.status=='camp' and s.dead==0 and s.pending==0 then
             local function interact(a) local ok,msg=sim.interact(s,n.id,a); notice=msg or ''; if ok then save() end end
             button(36,620,314,55,'Conversar','2 horas',function() interact('talk') end)
@@ -470,12 +475,13 @@ local function settlementScreen()
         button(22,213,676,52,'Regra: '..S.policies[c.policy],'Clique para alternar. Reserva prioriza alimentos e água.',function() act('policy',nil,c.policy%#S.policies+1) end)
         button(22,277,676,52,'Procurar novos moradores','Abre um encontro se houver vaga.',function() act('recruit') end)
         text('DIVISÃO DE TAREFAS • ADULTOS',22,350,18,palette.accent)
+        text('Livre = escolha automática',430,354,12,palette.muted,268,'right')
         local residents={}
         for _,n in ipairs(s.people) do if n.status=='camp' and n.age>=18 then residents[#residents+1]=n end end
         local maxpage=math.max(1,math.ceil(#residents/5)); campPage=math.min(campPage,maxpage)
         for i=(campPage-1)*5+1,math.min(campPage*5,#residents) do
             local n=residents[i]; local id=n.id; local y=385+((i-1)%5)*59
-            button(22,y,676,54,n.name..' • '..n.job,'Função: '..S.roles[S.role(s,id)]..' (clique para mudar)',function() act('assign',id,S.role(s,id)%#S.roles+1) end)
+            button(22,y,676,54,n.name..' • '..n.job,'Função: '..S.roles[S.effectiveRole(s,id)]..(S.role(s,id)==1 and ' (auto)' or ' (manual)')..' • '..((sim.economy.get(s,id) or {}).credits or 0)..' créditos',function() act('assign',id,S.role(s,id)%#S.roles+1) end)
         end
         button(22,696,160,36,'Anterior',nil,function() campPage=math.max(1,campPage-1) end)
         button(538,696,160,36,'Próxima',nil,function() campPage=math.min(maxpage,campPage+1) end)
