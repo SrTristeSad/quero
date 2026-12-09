@@ -78,3 +78,15 @@ Comandos de validação a partir de entre-vidas/: `lua tests.lua`, `lua tests_st
 0.14: layout vertical em janelas estreitas, largura lógica mínima de 360 e altura lógica mínima de 620, navegação inferior, botões de 44 unidades lógicas, rolagem por arrasto e distinção entre toque e arrasto. Um dedo controla cada gesto; eventos de mouse sintetizados pelo toque são ignorados. O layout de computador e formato de save permanecem.
 
 Validação: texlua tests_touch.lua passou em sete resoluções simuladas: 320x568, 360x640, 390x844, 414x896, 768x1024, 900x620 e 1280x800. Testados toque simples, arrasto sem acionamento, segundo dedo, limites de rolagem e controles desativados. O hash Git de ui.lua testado corresponde ao publicado. Não houve teste em dispositivo Android, renderização real em LÖVE ou execução integrada nesta sessão. Tamanho lógico dos botões não garante tamanho físico em todos os dispositivos. Próxima etapa: empacotamento e teste de instalação Android.
+
+
+0.15: empacotador Python para .love e APK de depuração. Usa lista explícita dos 13 arquivos Lua de runtime, ZIP reproduzível e verificação byte a byte. O build Android usa uma cópia temporária do love-android 11.5a com submódulos, dentro de .build-android/, nome Entre Vidas, ID br.com.srtristesad.entrevidas (provisório), versão 0.15, orientação retrato e variante embedNoRecordDebug. Os resultados ficam em dist/. O jogo mantém a identidade de save entre_vidas e não solicita microfone. O ícone do motor ainda é provisório.
+
+No Windows, Linux ou macOS, abra um terminal em entre-vidas/:
+- python build.py love — gera dist/entre-vidas-0.15.love (pode ser aberto no LÖVE 11.5).
+- python build.py android — gera dist/entre-vidas-0.15-debug.apk se o ambiente estiver preparado.
+- python tests_build.py — testa o empacotador sem Android SDK.
+
+Requisitos Android: Git, Python 3, JDK 17 (JAVA_HOME), SDK Android API 34, NDK 25.2.9519653 e componentes de compilação do motor (instaláveis pelo Android Studio). Defina ANDROID_SDK_ROOT ou ANDROID_HOME. É necessária conexão para baixar o motor e dependências Gradle. Consulte https://github.com/love2d/love-android/tree/11.5a. O APK debug utiliza assinatura de desenvolvimento; não é uma versão pronta para Google Play. Para testar no aparelho, instale com adb install -r dist/entre-vidas-0.15-debug.apk ou transfira o arquivo gerado e abra no celular. Não existe APK compilado nesta sessão.
+
+Validação: quatro testes offline passaram em Python sobre arquivos de teste artificiais: empacotamento reproduzível, preservação de arquivo anterior em caso de arquivo ausente, configuração Gradle e verificação de payload de ZIP simulando estrutura APK. O build.py local tem hash Git 095029e18c025ed310bea4bcc63b4e26313096db, idêntico ao publicado. O ambiente atual possui JDK 21, não JDK 17, não dispõe do Android SDK/NDK/adb e não resolve github.com. Compilação real, assinatura, instalação, teste gráfico e suíte integrada continuam pendentes. Próximo passo: validar o build em ambiente equipado e melhorar os recursos visuais.
