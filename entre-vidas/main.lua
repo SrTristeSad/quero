@@ -11,6 +11,7 @@ local s,selected,gender,orientation,notice=nil,1,"Homem",1,""
 local buttons={}
 local page,view=1,"people"
 local memoryView=false
+local profileView=false
 local property=1
 local f
 local function text(v,x,y,w)
@@ -33,7 +34,7 @@ end
 function love.draw()
  love.graphics.clear(.96,.96,.98);buttons={}
  local w,h=love.graphics.getDimensions()
- text("ENTRE VIDAS | Protótipo 0.10",24,20,500)
+ text("ENTRE VIDAS | Protótipo 0.11",24,20,500)
  if not s then
   text("Crie seu personagem adulto",24,70)
   button(24,110,240,"Gênero: "..gender,function() gender=gender=="Homem" and "Mulher" or "Homem" end)
@@ -43,6 +44,7 @@ function love.draw()
  end
  text("Geração "..s.legacy.generation.." | "..s.legacy.name.." | Idade: "..s.age.." | Semana: "..s.week.." | R$ "..s.money.." | Ações: "..s.energy,24,58,w-48)
  text("Reputação: "..s.reputation.." | "..s.orientation.." | Dívida: R$ "..s.finance.debt,24,83,w-48)
+ if s.vitals.alive then button(500,14,110,"Meu perfil",function() view=view=="profile" and "people" or "profile" end) end
  if s.vitals.alive then button(768,120,116,s.social.event and "Convite (!)" or "Vida social",function() view=view=="social" and "people" or "social" end) end
  button(w-190,14,166,confirmNew and "Confirmar nova vida?" or "Nova vida",function()
   if confirmNew then s=nil;selected=1;page=1;view="people";confirmNew=false else confirmNew=true end
@@ -74,6 +76,20 @@ function love.draw()
    end
   end
   if #s.children==0 then text("Sem descendentes; use Nova vida.",24,310,460) end
+ elseif view=="profile" then
+  text("Minhas preferências",24,178,460)
+  text("Gostos pessoais não limitam sua orientação nem suas escolhas.",24,208,460)
+  local P=sim.preferences
+  local fields={{"hobby","Hobby",P.hobbies},{"goal","Expectativa",P.goals},{"style","Afeto",P.styles},{"initiative","Iniciativa",P.initiatives}}
+  for i,item in ipairs(fields) do
+   local field,label,list=item[1],item[2],item[3]
+   button(24,255+(i-1)*52,440,label..": "..s.preferences[field],function()
+    local nextIndex=1
+    for j,v in ipairs(list) do if v==s.preferences[field] then nextIndex=j%#list+1;break end end
+    local ok,msg=sim.act(s,field,nextIndex);notice=msg or "";if ok then persist(s) end
+   end)
+  end
+  text("Clique nas opções para alterar suas preferências.",24,480,460)
  elseif view=="social" then
   text("Vida social",24,210,460)
   local e=s.social.event
@@ -208,11 +224,17 @@ function love.draw()
   text(n.vitals.alive and ("Saúde: "..n.vitals.health.." | Humor: "..n.vitals.mood) or "Falecido(a) na semana "..n.vitals.deathWeek,x,328,w-x-20)
   button(x,359,175,"Ajudar (até R$ 100)",function() action("help") end)
   button(x+185,359,175,"Pedir desculpas",function() action("apologize") end)
-  button(x,403,175,memoryView and "Ver diário" or "Ver memórias",function() memoryView=not memoryView end)
+  button(x,403,175,memoryView and "Ver diário" or "Ver memórias",function() memoryView=not memoryView;profileView=false end)
   text("Impressão: "..n.social.impression.."/100",x+185,414,w-x-200)
-  text(memoryView and "Memórias deste NPC" or "Diário",x,450,w-x-20);y=478
+  button(x,445,175,profileView and "Ocultar gostos" or "Ver gostos",function() profileView=not profileView;memoryView=false end)
+  if profileView and not n.preferences.known and n.vitals.alive then button(x+185,445,175,"Conhecer melhor",function() action("discover") end) end
+  text(profileView and "Preferências do contato" or memoryView and "Memórias deste NPC" or "Diário",x,492,w-x-20);y=520
  else text(view=="economy" and "Extrato financeiro" or view=="family" and "Histórico de gerações" or "Diário",x,178,w-x-20) end
  local entries=s.log
+ if view=="people" and s.vitals.alive and profileView then
+  local n=s.people[selected];local p=n.preferences
+  if p.known then entries={"Hobby: "..p.hobby,"Expectativa: "..p.goal,"Afeto: "..p.style,"Iniciativa: "..p.initiative,"Afinidade: "..sim.preferences.affinity(n,s)} else entries={"Converse com o contato e descubra seus gostos quando houver confiança."} end
+ end
  if view=="people" and s.vitals.alive and memoryView then
   entries={};for _,e in ipairs(s.people[selected].social.memories) do entries[#entries+1]="Semana "..e.week.." | "..sim.memoryKinds[e.kind].label end
   if #entries==0 then entries={"Nenhuma memória registrada."} end
