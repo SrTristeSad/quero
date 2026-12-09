@@ -1,6 +1,7 @@
 -- Social memory belongs to the current player generation.
 local S={}
 local E=require("economy")
+local events=require("events")
 local function clamp(x) return math.max(0,math.min(100,x)) end
 S.kinds={
  met={label="Primeiro encontro",weight=1},
@@ -13,7 +14,8 @@ S.kinds={
  rumor={label="Ouviu falar de uma traição",weight=-5},
  help={label="Recebeu ajuda",weight=12},
  apology={label="Pedido de desculpas",weight=4},
- party={label="Encontro social",weight=3}
+ party={label="Encontro social",weight=3},
+ reconcile={label="Conversa de reconciliação",weight=6}
 }
 function S.init(n) n.social={memories={},impression=0,apologyWeek=0} end
 function S.ensure(s)
@@ -50,12 +52,10 @@ function S.act(s,id,i,log)
   if not e then return false,"Nenhum convite disponível." end
   local n=s.people[e.host]
   if id=="event_decline" then s.social.event=false;log(s,"Você recusou o convite sem penalidade.");return true end
-  if not n.vitals.alive then return false,"Convite indisponível." end
-  if s.energy<=0 or s.money<e.cost then return false,"Você precisa de uma ação e R$ "..e.cost.."." end
-  E.charge(s,"Encontro social",e.cost);s.energy=s.energy-1
-  s.vitals.mood=clamp(s.vitals.mood+6);n.trust=clamp(n.trust+5)
-  S.remember(s,e.host,"party");s.social.event=false
-  log(s,"Você participou de um encontro social com "..n.name..".");return true
+  if s.week>e.expires then s.social.event=false;return true,"O convite expirou." end
+  local ok,msg=events.resolve(s,e,log,S.remember)
+  if ok then s.social.event=false end
+  return ok,msg
  end
  local n=s.people[i]
  if not n or not n.vitals.alive then return false,"Contato indisponível." end
@@ -102,13 +102,8 @@ function S.week(s,log)
  end
  if a.event and (s.week>a.event.expires or not s.people[a.event.host].vitals.alive) then a.event=false end
  if not a.event and math.random()<.15 then
-  local hosts={}
-  for i,n in ipairs(s.people) do if n.vitals.alive and n.trust>=45 then hosts[#hosts+1]=i end end
-  if #hosts>0 then
-   local i=hosts[math.random(#hosts)]
-   a.event={host=i,cost=30,expires=s.week+2}
-   log(s,s.people[i].name.." convidou você para um encontro social.")
-  end
+  local e=events.generate(s)
+  if e then a.event=e;log(s,events.describe(s,e)) end
  end
 end
 return S
