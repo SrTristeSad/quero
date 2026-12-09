@@ -31,7 +31,9 @@ function H.tick(a,week,log,isPlayer)
  local v=a.vitals
  if not v.alive then return false end
  local label=isPlayer and "Você" or a.name
- if a.age>=65 and week%4==0 then v.health=clamp(v.health-1);v.fitness=clamp(v.fitness-1) end
+ local baseline=math.max(35,90-math.max(0,a.age-60)*2)
+ if a.age>=65 and week%8==0 then v.fitness=clamp(v.fitness-1) end
+ if v.health>baseline and a.age>=65 and week%4==0 then v.health=clamp(v.health-1) end
  if v.health==0 then
   -- No passive recovery from a fatal condition.
  elseif v.illness>0 then
@@ -39,7 +41,7 @@ function H.tick(a,week,log,isPlayer)
   if v.illness==0 then log(label.." se recuperou da doença.") end
  elseif math.random()<.015 then
   v.illness=2;v.health=clamp(v.health-8);log(label.." adoeceu.")
- elseif v.health<90 then v.health=clamp(v.health+1) end
+ elseif v.health<baseline then v.health=math.min(baseline,v.health+1) end
  if a.age>=110 or v.health==0 or (a.age>=85 and math.random()<.003) then
   v.alive=false;v.deathWeek=week;v.health=0
   log(label.." faleceu aos "..a.age.." anos.");return true
