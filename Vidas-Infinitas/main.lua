@@ -1,10 +1,11 @@
-local sim=require('civic')
+local sim=require('leisure')
 local avatar=require('avatar')
 local store=require('save_store')
 local s,tab,selected,notice,offset='','Vida',1,'',0
 local buttons,fonts={},{}
 local careerPage,jobPage=1,1
 local healthPage=1
+local hobbyChoice,tripChoice=1,2
 local financePage,propertyChoice,propertyPage,sectorChoice=1,1,1,1
 local cityChoice,districtChoice=1,2
 local residencePage=1
@@ -57,7 +58,7 @@ local function career()
  local c=s.career
  text('Educação e carreira',302,180,24)
  for i,label in ipairs({'Educação','Habilidades','Empregos'}) do
-  btn(302+(i-1)*145,218,140,34,label,function() careerPage=i end,true,careerPage==i)
+  btn(302+(i-1)*108,218,104,34,label,function() careerPage=i end,true,careerPage==i)
  end
  if careerPage==1 then
   text(sim.stage(s)..' | '..s.edu..'/16 anos',302,272,16)
@@ -270,8 +271,8 @@ end
 local function health()
  local w=s.wellness
  text('Saúde e bem-estar',302,180,24)
- for i,label in ipairs({'Cuidados','Rotina','Hábitos'}) do
-  btn(302+(i-1)*145,218,140,34,label,function() healthPage=i end,true,healthPage==i)
+ for i,label in ipairs({'Cuidados','Rotina','Hábitos','Lazer'}) do
+  btn(302+(i-1)*108,218,104,34,label,function() healthPage=i end,true,healthPage==i)
  end
  if healthPage==1 then
   bar(302,270,430,'Saúde',s.health,C.green)
@@ -300,6 +301,23 @@ local function health()
   end
   text('Custo adicional anual: R$ '..sim.annualCost(s),302,579,14,C.muted,430)
   text('Rotinas persistem; trocar uma consome uma ação.',302,605,12,C.muted,430)
+ elseif healthPage==4 then
+  local h=sim.hobbies[hobbyChoice]; local l=s.leisure
+  text('Hobbies e viagens',302,266,20)
+  btn(302,301,42,32,'<',function() hobbyChoice=(hobbyChoice-2)%#sim.hobbies+1 end,true)
+  text(h.name,350,307,16,C.ink,334,'center')
+  btn(690,301,42,32,'>',function() hobbyChoice=hobbyChoice%#sim.hobbies+1 end,true)
+  bar(302,342,430,'Nível de prática',l.levels[hobbyChoice],C.accent)
+  action(302,390,208,'Praticar R$ '..sim.practiceCost(s,hobbyChoice),'practice',hobbyChoice)
+  action(520,390,212,'Competir','contest',hobbyChoice)
+  text('Vitórias: '..l.wins..' | Competições a partir do nível 35.',302,432,12,C.muted,430)
+  local d=sim.cities[tripChoice]
+  btn(302,463,42,32,'<',function() tripChoice=(tripChoice-2)%#sim.cities+1 end,true)
+  text(d.name..' | '..d.country,350,470,14,C.ink,334,'center')
+  btn(690,463,42,32,'>',function() tripChoice=tripChoice%#sim.cities+1 end,true)
+  action(302,505,430,'Viajar R$ '..sim.travelCost(s,tripChoice),'trip',tripChoice)
+  action(302,548,430,'Passeio local','outing')
+  text('Visitas ao destino: '..(l.visits[tripChoice] or 0)..' | Passeios: '..l.outings,302,594,12,C.muted,430)
  else
   text('Hábitos e bem-estar',302,270,20)
   bar(302,309,430,'Dependência de tabaco',w.smoking,C.red)
@@ -416,7 +434,7 @@ local function desktopDraw()
  if tab=='Vida' then home() elseif tab=='Carreira' then career() elseif tab=='Pessoas' then social() elseif tab=='Saúde' then health() elseif tab=='Finanças' then finance() elseif tab=='Moradia' then residence() elseif tab=='Legado' then legacy() else text('Começar outra vida?',302,190,24); text('A partida atual será substituída. Esta ação não pode ser desfeita.',302,240,16,C.muted,430); btn(302,310,208,42,'Confirmar',newlife,true,true); btn(520,310,212,42,'Cancelar',function() tab='Vida' end,true) end
  panel(762,92,314,565); text('Diário de vida',780,114,24); text('Os acontecimentos mais recentes',780,150,12,C.muted)
  local y=183; for i,e in ipairs(s.log) do local _,lines=fonts[14]:getWrap(e.text,278); local h=#lines*18+39; if y+h>642 then break end; text(e.age..' anos',780,y,12,C.accent); text(e.text,780,y+19,14,C.ink,278); rect(780,y+h-8,278,1,C.line); y=y+h end
- text(notice~='' and notice or 'Alpha 0.14 • teste • Salvamento automático',24,674,14,C.muted,1052)
+ text(notice~='' and notice or 'Alpha 0.15 • teste • Salvamento automático',24,674,14,C.muted,1052)
 end
 local function shifted(dx,dy,draw)
  local first=#buttons+1

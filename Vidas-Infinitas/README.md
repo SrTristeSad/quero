@@ -1,4 +1,4 @@
-# Vidas Infinitas 0.14 — Alpha de teste
+# Vidas Infinitas 0.15 — Alpha de teste
 
 Simulador de vida com elementos de RPG, em Lua e LÖVE2D.
 
@@ -88,3 +88,6 @@ NPCs agora têm carreira, habilidades, desempenho, promoções, aposentadoria, r
 
 ## Sociedade e economia dinâmica (0.14)
 Cada cidade possui ciclos econômicos persistentes, preços, salários, oportunidades de trabalho e segurança. Os índices têm limites e afetam salários, despesas básicas, entrevistas, contratação dos NPCs e demanda/custos empresariais; não são estatísticas reais. O jogador pode contribuir para a comunidade e ganhar reputação. Quatro acontecimentos novos tratam de furto sofrido, objeto perdido, responsabilização e recuperação do bairro; escolhas podem gerar restituição, dívida e alteração da reputação. São regras fictícias, sem sistema penal realista, prisão, polícia simulada ou crime organizado. Moradia > Sociedade apresenta indicadores e histórico pessoal de ocorrências. Os ciclos permanecem na sucessão; a reputação individual reinicia. Preços de imóveis, aluguéis e custos de mudança ainda são estáticos. Os testes foram escritos; execução integral e validação gráfica pendentes.
+
+## Lazer e viagens (0.15)
+Saúde > Lazer oferece seis hobbies com progressão de 0 a 100: esporte, arte, música, jogos, leitura e culinária. Interesses pessoais aceleram a prática; os custos acompanham o custo de vida. Competições a partir de 12 anos e nível 35 têm resultados probabilísticos, experiência e possíveis prêmios/reputação, uma vez por hobby por ano. Adultos podem visitar outras cidades sem mudar a residência; passeios locais e viagens reduzem estresse e aumentam felicidade. Histórico e contadores persistem no save. O lazer individual reinicia na sucessão; não há minijogos interativos, festas com NPCs nem exploração de mapas nesta etapa. O módulo de lazer passou por teste isolado com dependências simuladas; test_leisure.lua e a integração completa ainda precisam ser executados em ambiente Lua/LÖVE.
