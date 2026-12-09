@@ -3,7 +3,7 @@ function love.conf(t)
  t.version="11.5"
  t.externalstorage=false
  t.audio.mic=false
- t.window.title="Entre Vidas - 0.16"
+ t.window.title="Entre Vidas - 0.17"
  t.window.width=1280
  t.window.height=800
  t.window.resizable=true

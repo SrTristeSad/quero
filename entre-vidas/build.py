@@ -10,8 +10,8 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "0.16"
-VERSION_CODE = 16
+VERSION = "0.17"
+VERSION_CODE = 17
 ENGINE_TAG = "11.5a"
 ENGINE_URL = "https://github.com/love2d/love-android.git"
 NDK = "25.2.9519653"

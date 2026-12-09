@@ -53,7 +53,9 @@ assert(#U.areas==2)
 width,height=700,500;draw()
 assert(U.scale<1)
 width,height=900,620;draw()
-click(100,470);draw()
-click(100,520);draw() -- cancel confirmation
-assert(save.load(love.filesystem))
+click(100,470)
+click(100,470) -- confirm entering character creation, but keep old life
+assert(#U.hits==4)
+local back=U.hits[4];click(back.x+back.w/2,back.y+back.h/2)
+local restored=assert(save.load(love.filesystem));assert(restored.week==2)
 print("OK: creation, navigation, scrolling, resize, week advance and autosave")
