@@ -110,3 +110,11 @@ Toda alteração deste projeto deve permanecer dentro de `despertar-infinito/`. 
 - Patrimônio líquido, materiais, equipamentos, imóveis e empresas passam ao filho vivo mais velho (incluindo menores), ou ao parceiro sobrevivente na ausência de filhos. Dívidas são abatidas do dinheiro disponível; duplicatas de imóveis/empresas liquidadas por metade do preço base. Não há transferência de poderes.
 - Após morrer, o jogador pode continuar como o descendente adulto vivo mais velho (Enter ou clique). Sem sucessor adulto, a partida termina. A nova geração mantém seu próprio histórico e o mundo anterior.
 - Teste adicional: `lua tests/lifecycle.lua`. Regras provisórias: herdeiro único, sem testamento, sem seleção de sucessor menor, sem aposentadoria ou salvamento. Não há simulação de morte de menores.
+
+## Protótipo 0.13
+- Menu inicial com três partidas independentes. F6 retorna ao menu, F9 grava manualmente; autosave após ações por teclado/mouse e ao fechar.
+- Preserva calendário, jogador, NPCs, famílias, falecidos, sucessão, economia, cidades, guildas, inventário, combate em andamento e estado do gerador aleatório.
+- Formato próprio de dados, versionado, sem executar código do arquivo; referências compartilhadas e IDs numéricos preservados.
+- Duas cópias alternadas por partida, verificação de checksum e leitura após escrita. Se uma cópia estiver corrompida, usa a outra válida. Se ambas estiverem inválidas, não sobrescreve.
+- Sem exclusão de slots pela interface neste momento; os arquivos ficam no diretório de save do LÖVE com identidade `despertar-infinito`.
+- Teste: `lua tests/save.lua`. Limite provisório de 8 MiB por payload; sem migração de versões futuras, sincronização em nuvem ou criptografia.

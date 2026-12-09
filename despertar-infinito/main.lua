@@ -10,6 +10,8 @@ local S=require("src.social")
 local R=require("src.romance")
 local Family=require("src.family")
 local Life=require("src.lifecycle")
+local Save=require("src.save")
+local slot,slotMenu,slotRows,saveError=nil,true,{},nil
 local succession,lifeEvent,generation=nil,nil,1
 local families,familyScreen,familyIndex,familyEvent
 familyIndex=1
@@ -162,9 +164,12 @@ local function advance(action)
     end
     tick()
 end
-function love.load()
-    love.window.setMode(1020,720,{resizable=true,minwidth=960,minheight=700})
-    love.window.setTitle("Despertar Infinito")
+local function resetScreens()
+    shop=false;guildScreen=false;careerScreen=false;cityScreen=false;socialScreen=false;romanceScreen=false;familyScreen=false
+    shopIndex=1;guildIndex=1;careerIndex=1;cityIndex=1;socialTarget=1;socialIndex=1;romanceTarget=1;romanceIndex=1;familyIndex=1
+end
+local function newGame()
+    resetScreens();succession=nil;battle=nil;lifeEvent=nil;familyEvent=nil;generation=1;teamMode=false
     player=P.new("Jogador",{civilian=true})
     npcs={P.new("Lia",{civilian=true}),P.new("Caio",{civilian=true}),P.new("Nina",{civilian=true})}
     P.awaken(npcs[2],love.math.random)
@@ -184,7 +189,50 @@ function love.load()
     D.spawn(world,love.math.random,2)
     selected=1
     message="Sua vida comeca antes do despertar."
+end
+local function snapshot()
+    return {version=Save.version,player=player,npcs=npcs,world=world,market=market,cities=cities,guilds=guilds,families=families,
+        generation=generation,succession=succession,battle=battle,teamMode=teamMode,selected=selected,lifeEvent=lifeEvent,
+        familyEvent=familyEvent,message=message,rng=love.math.getRandomState()}
+end
+local function persist()
+    if not slot or slotMenu then return true end
+    local ok,err=Save.write(love.filesystem,slot,snapshot())
+    saveError=not ok and tostring(err) or nil
+    return ok
+end
+local function refreshSlots()
+    slotRows={}
+    for i=1,Save.slots do
+        local s,reason=Save.load(love.filesystem,i)
+        slotRows[i]=s and {label=s.player.name.." | "..s.player.age.." anos | Mes "..s.world.month.." | Geracao "..s.generation} or {label=reason}
+    end
+end
+local function openSlot(i)
+    local state,reason=Save.load(love.filesystem,i)
+    if state then
+        local ok=pcall(love.math.setRandomState,state.rng)
+        if not ok then saveError="Estado aleatorio incompativel.";return end
+        resetScreens()
+        player,npcs,world,market,cities,guilds,families=state.player,state.npcs,state.world,state.market,state.cities,state.guilds,state.families
+        generation,succession,battle=state.generation,state.succession,state.battle
+        teamMode=state.teamMode or false
+        selected=math.max(1,math.min(state.selected or 1,#world.open))
+        lifeEvent,familyEvent,message=state.lifeEvent,state.familyEvent,state.message or "Partida carregada."
+    elseif reason=="Vazio" then newGame()
+    else saveError=reason;return end
+    slot=i;slotMenu=false;saveError=nil;persist()
+end
+local function openMenu()
+    if not persist() then return end
+    slotMenu=true;slot=nil;refreshSlots()
+end
+function love.load()
+    love.filesystem.setIdentity("despertar-infinito")
+    love.window.setMode(1020,720,{resizable=true,minwidth=960,minheight=700})
+    love.window.setTitle("Despertar Infinito")
     love.graphics.setFont(love.graphics.newFont(16))
+    refreshSlots()
 end
 local function status(p)
     return p.awakened and string.format("Nivel %d | Rank %s",p.level,p.rank or "Nao avaliado") or "Civil"
@@ -546,8 +594,20 @@ local function drawSuccession(g)
         g.print("Fim desta linhagem jogavel.",30,235)
     end
 end
-function love.draw()
+local function drawSlots(g)
+    g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
+    g.print("DESPERTAR INFINITO | Partidas",30,32)
+    g.print("Escolha um espaco para iniciar ou continuar (1, 2, 3).",30,80)
+    for i,row in ipairs(slotRows) do
+        local y=135+(i-1)*95
+        g.setColor(0.17,0.23,0.34);g.rectangle("fill",30,y,g.getWidth()-60,75,6,6)
+        g.setColor(1,1,1);g.print("Partida "..i,45,y+12);g.print(row.label,45,y+40)
+    end
+    g.print("Cada partida possui duas copias alternadas de seguranca.",30,460)
+end
+local function drawGame()
     local g=love.graphics
+    if slotMenu then drawSlots(g);return end
     if succession then drawSuccession(g);return end
     if battle then drawBattle(g);return end
     if shop then drawShop(g);return end
@@ -558,7 +618,7 @@ function love.draw()
     if romanceScreen then drawRomance(g);return end
     if familyScreen then drawFamily(g);return end
     g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
-    g.print("DESPERTAR INFINITO | Prototipo 0.12 | Geracao "..generation,20,18)
+    g.print("DESPERTAR INFINITO | Prototipo 0.13 | Geracao "..generation,20,18)
     g.print(string.format("%s | %d anos | %s",player.name,player.age,status(player)),20,52)
     g.print(string.format("Creditos: %d | XP: %d/%d",player.money,player.xp,player.awakened and P.required(player.level) or 0),20,78)
     g.print(string.format("Forca: %d | Mana: %d | Resistencia: %d",player.strength,player.mana,player.endurance),20,104)
@@ -611,7 +671,10 @@ function love.draw()
     g.printf(message,20,630,g.getWidth()-40)
     g.print("Equipe: "..(teamMode and "Guilda" or "Solo").." | Cada acao mensal atualiza os NPCs.",20,680)
 end
-function love.keypressed(key)
+local function gameKey(key)
+    if slotMenu then local i=tonumber(key);if i and i>=1 and i<=Save.slots then openSlot(i) end;return end
+    if key=="f6" then openMenu();return end
+    if key=="f9" then if persist() then message="Partida salva." end;return end
     if succession then if key=="return" or key=="kpenter" then inherit() end;return end
     if familyScreen then
         if key=="escape" then familyScreen=false
@@ -676,8 +739,12 @@ function love.keypressed(key)
     local i=key=="0" and 10 or tonumber(key)
     if i and choices[i] then advance(choices[i][2]) end
 end
-function love.mousepressed(x,y,button)
+local function gameMouse(x,y,button)
     if button~=1 then return end
+    if slotMenu then
+        if x>=30 and x<=love.graphics.getWidth()-30 then for i=1,Save.slots do local top=135+(i-1)*95;if y>=top and y<top+75 then openSlot(i);return end end end
+        return
+    end
     if succession then if x>=30 and x<=470 and y>=300 and y<=345 then inherit() end;return end
     if familyScreen then
         if x>=20 and x<=470 then for i=1,3 do local y0=95+(i-1)*42;if y>=y0 and y<y0+36 then familyIndex=i;familyAction(i);return end end end
@@ -736,4 +803,26 @@ function love.mousepressed(x,y,button)
         local top=190+(i-1)*34
         if y>=top and y<top+30 then advance(c[2]);return end
     end
+end
+
+function love.draw()
+    drawGame()
+    local g=love.graphics
+    g.setColor(0.65,0.78,1)
+    if not slotMenu then g.print("Partida "..slot.." | F6: menu | F9: salvar",g.getWidth()-340,18) end
+    if saveError then
+        g.setColor(0.50,0.14,0.14);g.rectangle("fill",0,g.getHeight()-42,g.getWidth(),42)
+        g.setColor(1,1,1);g.printf("Falha no save: "..saveError,10,g.getHeight()-38,g.getWidth()-20)
+    end
+end
+function love.keypressed(key)
+    gameKey(key)
+    if not slotMenu then persist() end
+end
+function love.mousepressed(x,y,button)
+    gameMouse(x,y,button)
+    if not slotMenu then persist() end
+end
+function love.quit()
+    if not slotMenu and not persist() then return true end
 end
