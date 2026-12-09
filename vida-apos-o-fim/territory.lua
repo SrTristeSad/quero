@@ -34,6 +34,11 @@ function T.daily(s,log)
     for i,d in ipairs(T.defs) do
         local n=s.territory.regions[i]
         local a,b=s.factions[d.a],s.factions[d.b]
+        if n.owner==4 and (a.pact~=1 or b.pact~=1 or a.population==0 or b.population==0) then
+            n.owner=a.population>0 and d.a or b.population>0 and d.b or 0
+            n.tension=30; n.truce=s.day+14
+            event(s,i,'o acordo de administração perdeu validade após a ruptura de uma aliança.',log)
+        end
         if n.owner~=0 and n.owner~=4 and s.factions[n.owner].population==0 then
             n.owner=0
             event(s,i,'a região ficou sem administração.',log)
