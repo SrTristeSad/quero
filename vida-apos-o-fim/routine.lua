@@ -23,7 +23,7 @@ local function changed(s,a)
     if a.pending and not s.family.pending then return 'O planejamento familiar foi interrompido.' end
     for i,n in ipairs(s.people) do
         local before=a.people[i]
-        if before and (n.status~=before.status or n.romance~=before.romance) then return 'A situação de '..n.name..' mudou.' end
+        if before and ((n.status~=before.status and (n.status=='camp' or before.status=='camp')) or n.romance~=before.romance) then return 'A situação de '..n.name..' mudou.' end
         if before and n.status=='camp' and n.health<before.health then return n.name..' perdeu saúde.' end
     end
     for i,c in ipairs(s.family.children) do
