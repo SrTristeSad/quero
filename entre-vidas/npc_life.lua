@@ -19,11 +19,12 @@ function N.job(n) return E.jobs[n.life.job] and E.jobs[n.life.job].name or "Sem 
 function N.property(n) return n.life.owned and C.homes[n.life.home].price or 0 end
 function N.present(s,place)
  local out={}
- for i,n in ipairs(s.people) do if n.life.routine==place then out[#out+1]=i end end
+ for i,n in ipairs(s.people) do if n.vitals.alive and n.life.routine==place then out[#out+1]=i end end
  return out
 end
 function N.week(s,log)
  for _,n in ipairs(s.people) do
+  if n.vitals.alive then
   local f=n.life
   local j=E.jobs[f.job]
   if j then
@@ -52,6 +53,7 @@ function N.week(s,log)
     if v.cost<=f.money and (v.district==n.district or n.personality=="Sociável" or v.cost==0) then options[#options+1]=i end
    end
    f.routine=options[math.random(#options)]
+  end
   end
  end
 end
