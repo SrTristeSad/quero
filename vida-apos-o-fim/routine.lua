@@ -34,14 +34,15 @@ end
 function R.run(s,days,advance,stopTrade,stopTerritory)
     if type(days)~='number' or days%1~=0 or days<1 or days>365 then return nil,'Escolha entre 1 e 365 dias.' end
     if s.dead==1 or s.pending~=0 or (s.story and s.story.active~=0) then return nil,'Resolva a situação atual antes de avançar.' end
-    local result={hours=0,food=0,water=0,reason='Período concluído.'}
+    local result={hours=0,food=0,water=0,washes=0,reason='Período concluído.'}
     local target=days*24
     while result.hours<target do
         if s.infected==1 or s.health<50 then result.reason='Sua saúde exige atenção.'; break end
         local reserve=household(s)
         local eat=s.hunger<=60
         local drink=s.thirst<=55
-        if s.food<reserve+(eat and 1 or 0) or s.water<reserve+(drink and 1 or 0) then
+        local wash=s.climate and s.climate.hygiene<=45
+        if s.food<reserve+(eat and 1 or 0) or s.water<reserve+(drink and 1 or 0)+(wash and 1 or 0) then
             result.reason='Suprimentos insuficientes para manter a rotina e a família.'; break
         end
         local before=snapshot(s)
@@ -53,12 +54,17 @@ function R.run(s,days,advance,stopTrade,stopTerritory)
         before.pendingHealth=s.family.pending and s.family.pending.health or 0
         if eat then s.food=s.food-1; s.hunger=clamp(s.hunger+35); result.food=result.food+1 end
         if drink then s.water=s.water-1; s.thirst=clamp(s.thirst+45); result.water=result.water+1 end
+        if wash then
+            s.water=s.water-1; s.climate.hygiene=100; result.water=result.water+1; result.washes=result.washes+1
+        end
+        local illness=s.climate and s.climate.illness or 0
         local sleeping=s.hour>=22 or s.hour<6 or s.energy<=25
         advance(s,1)
         if sleeping and s.dead==0 then s.energy=clamp(s.energy+9) end
         result.hours=result.hours+1
         local reason=changed(s,before)
         if reason then result.reason=reason; break end
+        if s.climate and s.climate.illness>illness then result.reason='Você ficou doente.'; break end
         if s.settlement and s.settlement.raids>raids then result.reason='O assentamento enfrentou um ataque de infectados.'; break end
         if s.animals and s.animals.events>livestock then result.reason='Os animais precisam de suprimentos.'; break end
         if s.politics and s.politics.events>political then result.reason='A liderança ou a eleição do assentamento mudou.'; break end
