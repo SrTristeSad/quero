@@ -2,7 +2,7 @@ local U={}
 U.palette={bg={.055,.071,.078},panel={.091,.119,.128},border={.22,.28,.29},text={.94,.95,.91},muted={.65,.72,.71},accent={.76,.84,.53},danger={.98,.53,.43},blue={.46,.73,.88},gold={.93,.74,.43},hover={.17,.23,.22}}
 U.tabs={
     {name='Sobreviver',subtitle='Ações do dia a dia',actions={'market','pharmacy','house','eat','drink','sleep','heal','train','build','talk'}},
-    {name='Pessoas',subtitle='Vínculos e gerações',links={{'people','Sobreviventes','Conhecer e conversar'},{'family','Família','Filhos e legado'},{'profile','Personagem','Atributos e experiência'},{'storylog','Histórico','Escolhas e consequências'}}},
+    {name='Pessoas',subtitle='Vínculos e gerações',links={{'people','Sobreviventes','Conhecer e conversar'},{'family','Família','Filhos e legado'},{'profile','Personagem','Atributos e experiência'},{'storylog','Histórico','Escolhas e consequências'},{'school','Escola','Educação e formação das gerações'}}},
     {name='Abrigo',subtitle='Produção e infraestrutura',links={{'farm','Agricultura','Horta e captação de água'},{'animals','Pecuária','Criação de animais'},{'tech','Tecnologia','Pesquisa e eletricidade'},{'settlement','Assentamento','Moradias, tarefas e defesas'},{'gear','Equipamentos','Inventário e proteção'},{'health','Saúde','Higiene e temperatura'}}},
     {name='Mundo',subtitle='Relações regionais',links={{'factions','Comunidades','Contato e diplomacia'},{'territory','Territórios','Tensões e administração'},{'trade','Escambo','Comércio com caravanas'},{'politics','Governo','Eleições e liderança'},{'routine','Avançar tempo','Rotina automática'}}}
 }
