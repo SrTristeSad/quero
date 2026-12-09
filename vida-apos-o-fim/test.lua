@@ -56,7 +56,7 @@ local F=sim.family
 local home=sim.new(1)
 local spouse=P.meet(home); spouse.trait='Corajoso'; assert(sim.choose(home,'invite'))
 spouse.bond=1; spouse.romance=2; spouse.since=1; spouse.trust=100; spouse.affinity=100
-home.day=10; home.food=1000; home.water=1000
+home.day=10; home.trade=sim.trade.new(home.day); home.food=1000; home.water=1000
 local random=math.random
 math.random=function(a,b) if b then return a else return 1 end end
 assert(sim.familyAction(home,'birth'))
@@ -69,7 +69,7 @@ assert(restoredFamily.family.pending.due==290)
 for day=11,290 do home.day=day; F.daily(home,function() end) end
 local kid=assert(home.family.children[1]); assert(kid.born==290 and kid.health==100 and not home.family.pending)
 assert(not sim.familyAction(home,'teach',1))
-home.day=290+5*365; assert(sim.familyAction(home,'teach',1)); assert(kid.education==5)
+home.day=290+5*365; home.trade=sim.trade.new(home.day); assert(sim.familyAction(home,'teach',1)); assert(kid.education==5)
 assert(sim.familyAction(home,'bond',1)); assert(kid.bond==58)
 kid.health=50; assert(sim.familyAction(home,'heal',1)); assert(kid.health==75)
 local savedFamily=assert(sim.decode(sim.encode(home))); assert(savedFamily.family.children[1].education==5)
@@ -110,7 +110,7 @@ assert(not sim.farm.decode('2|1|0|0',1))
 assert(old.farm.garden==0)
 -- Sucessão, preservação do mundo, parentesco e segunda geração.
 local dynasty=sim.new(1); local parent2=P.meet(dynasty); parent2.trait='Corajoso'; assert(sim.choose(dynasty,'invite'))
-dynasty.day=7000; dynasty.food=500; dynasty.water=500; dynasty.farm.garden=1
+dynasty.day=7000; dynasty.trade=sim.trade.new(dynasty.day); dynasty.food=500; dynasty.water=500; dynasty.farm.garden=1
 local heir={id=1,name='Eva',born=1,health=80,bond=60,education=72,parent=parent2.id,mode='birth',generation=1,promoted=0,attrs={strength=4,agility=6,intellect=7,charisma=5,endurance=6}}
 dynasty.family.children[1]=heir
 parent2.romance=2; parent2.since=1; parent2.bond=1
