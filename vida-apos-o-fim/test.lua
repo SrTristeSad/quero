@@ -149,6 +149,30 @@ assert(merchantCopy.trade.deals==1 and merchantCopy.trade.stock.medicine==stockM
 merchant.day=5; sim.trade.daily(merchant,function() end)
 assert(not sim.trade.active(merchant) and merchant.trade.nextDay==11)
 assert(old.trade.visits==0)
+-- Comunidades: contato, ajuda, diplomacia e persistência.
+local world=sim.new(1); world.food=500; world.water=500; world.materials=50
+local fn=world.factions[1]
+assert(not sim.factionAction(world,1,'aid'))
+assert(sim.factionAction(world,1,'contact') and fn.known==1)
+assert(not sim.factionAction(world,1,'aid'))
+for i=1,5 do
+    world.day=world.day+1; world.trade=sim.trade.new(world.day)
+    assert(sim.factionAction(world,1,'aid'))
+end
+assert(fn.reputation==60 and fn.aid==5)
+world.day=world.day+1; world.trade=sim.trade.new(world.day)
+assert(sim.factionAction(world,1,'pact') and fn.pact==1)
+local copyWorld=assert(sim.decode(sim.encode(world)))
+assert(copyWorld.factions[1].pact==1 and copyWorld.factions[1].reputation==60)
+world.day=14; local foodBefore=world.food
+sim.factions.daily(world,function() end)
+assert(world.food==foodBefore+2)
+assert(sim.factionAction(world,1,'withdraw') and fn.pact==0 and fn.reputation==40)
+local independent=sim.new(1); local pop=independent.factions[1].population
+for day=2,365 do independent.day=day; sim.factions.daily(independent,function() end) end
+assert(independent.factions[1].population>pop)
+assert(independent.factions[2].leader>1 and independent.factions[2].known==0)
+assert(old.factions[1].known==0)
 for seed=1,100 do
     math.randomseed(seed); local x=sim.new(seed%3+1)
     for i=1,100 do
