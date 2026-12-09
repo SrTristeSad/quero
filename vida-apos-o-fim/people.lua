@@ -32,7 +32,7 @@ function P.count(s)
     for _,n in ipairs(s.people) do if n.status=='camp' then c=c+1 end end
     return c
 end
-function P.capacity(s) return s.shelter+1 end
+function P.capacity(s) return s.shelter+1+(s.settlement and 2*s.settlement.housing or 0) end
 function P.sync(s)
     s.companion=0; s.trust=0
     for _,n in ipairs(s.people) do
@@ -71,7 +71,8 @@ function P.daily(s,log)
                 n.health=0; n.status='dead'; log(s,n.name..' faleceu de velhice.')
                 if s.encounter==n.id then s.encounter=0; s.pending=0 end
             elseif n.status=='camp' then
-                if s.food>0 and s.water>0 then
+                local fed=s.food>0 and s.water>0
+                if fed then
                     s.food=s.food-1; s.water=s.water-1
                     n.trust=clamp(n.trust+3); n.health=clamp(n.health+3)
                 else
@@ -80,7 +81,9 @@ function P.daily(s,log)
                 end
                 if n.health<=0 then n.status='dead'; log(s,n.name..' morreu.')
                 elseif n.trust==0 then n.status='away'; n.bond=0; log(s,n.name..' deixou o abrigo.')
-                elseif roll(25+n.skill*5) then
+                elseif s.settlement and s.settlement.founded==1 and fed and n.health>=30 and require('settlement').work(s,n,log) then
+                    -- Assigned work replaces spontaneous production.
+                elseif fed and roll(25+n.skill*5) then
                     if n.job=='Agricultor' or n.job=='Cozinheiro' then s.food=s.food+2; log(s,n.name..' conseguiu 2 alimentos.')
                     elseif n.job=='Enfermeiro' then s.medicine=s.medicine+1; log(s,n.name..' conseguiu um medicamento.')
                     elseif n.job=='Mecânico' then s.materials=s.materials+2; log(s,n.name..' trouxe materiais.')
