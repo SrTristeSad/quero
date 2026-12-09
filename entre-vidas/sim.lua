@@ -206,7 +206,8 @@ function M.advance(s)
    remove(s,r)
   end
  end
- if health.tick(s,s.week,log,true) then
+ local function healthLog(msg) log(s,msg) end
+ if health.tick(s,s.week,healthLog,true) then
   s.energy=0;bereavement(0)
   for i=#s.plans,1,-1 do
    economy.credit(s,"Devolução da reserva familiar",1000);table.remove(s.plans,i)
@@ -214,7 +215,7 @@ function M.advance(s)
   log(s,"Fim desta vida. Seu histórico e patrimônio foram preservados.")
   return true
  end
- for i,n in ipairs(s.people) do if health.tick(n,s.week,log,false) then bereavement(i) end end
+ for i,n in ipairs(s.people) do if health.tick(n,s.week,healthLog,false) then bereavement(i) end end
  for i,n in ipairs(s.people) do
   if n.vitals.alive then
    n.cooldown=math.max(0,n.cooldown-1)
