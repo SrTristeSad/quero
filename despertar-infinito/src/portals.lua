@@ -98,6 +98,8 @@ function M.finish(w,b,rng)
             member.inventory[d.loot]=(member.inventory[d.loot] or 0)+share(d.count,index)
             P.gain(member,math.floor(share(d.xp,index)*(member.talentFactor or 1)))
         end
+        d.participantIds={}
+        for _,member in ipairs(people) do if member.socialId then d.participantIds[#d.participantIds+1]=member.socialId end end
         close(w,i,"cleared",p.name)
         return true,string.format("Portal #%d concluido: sua parte +%d creditos, %d %s.",d.id,share(d.reward,1),share(d.count,1),d.loot)
     end

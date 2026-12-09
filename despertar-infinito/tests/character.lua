@@ -17,7 +17,7 @@ assert(#j==150 and j[1].month==51 and j[150].month==200)
 for _,w in ipairs({960,1020,1600}) do
  local l=D.layout(w)
  assert(l.center.w>0 and l.right.x+l.right.w<=w)
- assert(#l.buttons==15)
+ assert(#l.buttons==16)
  for _,b in ipairs(l.buttons) do assert(D.inside(b,b.x,b.y) and not D.inside(b,b.x+b.w,b.y));assert(b.y+b.h<=645) end
 end
 print("OK: character validation, journal bounds and dashboard hit regions")

@@ -15,6 +15,8 @@ local Character=require("src.character")
 local Dashboard=require("src.dashboard")
 local Events=require("src.events")
 local Population=require("src.population")
+local Q=require("src.contracts")
+local contracts,contractScreen,contractIndex,contractOffset=nil,false,1,0
 local narrative,eventError,eventChoice
 local utf8=require("utf8")
 local draft,draftSlot,draftError,draftFocus
@@ -50,17 +52,23 @@ local function tick(used)
         if not used[npc] and not npc.fatalCause then
             if not npc.awakened and love.math.random(1,100)<=15 then P.awaken(npc,love.math.random) end
             F.bestJob(npc)
+            Q.autoAccept(contracts,npc,world,love.math.random)
+            local accepted=Q.active(contracts,npc)
             City.auto(cities,npc)
             if npc.awakened then E.auto(npc) end
-            F.tradeNPC(market,npc)
+            if not accepted or accepted.kind~="materials" then F.tradeNPC(market,npc) end
             if npc.awakened and npc.rank and not npc.guildId and love.math.random(1,100)<=25 then
                 G.join(guilds,npc,love.math.random(1,2),people())
             end
-            local portal=D.choose(world,npc)
-            if portal and love.math.random(1,100)<=50 then
+            local portal=accepted and accepted.kind=="portal" and D.find(world,accepted.portalId) or D.choose(world,npc)
+            local delivered=accepted and accepted.kind~="portal" and Q.deliver(contracts,npc,world,City.find(cities,npc.cityId))
+            if delivered then P.act(npc,"wait")
+            elseif portal and D.allowed(npc,portal) and love.math.random(1,100)<=50 then
                 local allies=G.team(npc,npcs,function(a) return D.allowed(a,portal) end,used)
                 local ok=D.raid(world,npc,portal.id,love.math.random,allies)
                 if ok then
+                    local owner,notice=Q.onClear(contracts,world,people(),portal.id)
+                    if owner==player then Character.record(journal,world.month,player.name,"Contrato",notice) end
                     for _,a in ipairs(allies) do P.act(a,"wait");used[a]=true end
                 end
                 P.act(npc,"wait")
@@ -109,6 +117,8 @@ local function tick(used)
     local romanceId=npcs[romanceTarget] and npcs[romanceTarget].socialId
     for i=#npcs,1,-1 do if npcs[i].dead then table.remove(npcs,i) end end
     for i,p in ipairs(npcs) do if p.socialId==socialId then socialTarget=i end;if p.socialId==romanceId then romanceTarget=i end end
+    Q.tick(contracts,world,people())
+    Q.refresh(contracts,cities,world,love.math.random)
     local moved=Population.migrate(player,npcs,cities,love.math.random)
     for _,move in ipairs(moved) do
         if move.from==player.cityId or move.to==player.cityId then
@@ -136,6 +146,8 @@ local function combatAction(action)
     if battle.status~="active" then
         local _,result=D.finish(world,battle,love.math.random)
         message=result
+        local owner,notice=Q.onClear(contracts,world,people(),battle.portalId)
+        if owner==player then Character.record(journal,world.month,player.name,"Contrato",notice);message=message.." "..notice end
         local used={}
         for _,ally in ipairs(battle.team) do P.act(ally.person,"wait");used[ally.person]=true end
         battle=nil
@@ -146,7 +158,8 @@ end
 local function advance(action)
     if succession then return end
     if (action=="social" or action=="romance") and #npcs==0 then message="Nao ha outros adultos disponiveis.";return end
-    if action=="journal" then journalScreen=true;journalOffset=0;return
+    if action=="contracts" then contractScreen=true;contractIndex=1;contractOffset=0;return
+    elseif action=="journal" then journalScreen=true;journalOffset=0;return
     elseif action=="family" then familyScreen=true;familyIndex=1;return
     elseif action=="romance" then romanceScreen=true;romanceTarget=1;romanceIndex=1;return
     elseif action=="social" then socialScreen=true;socialTarget=1;socialIndex=1;return
@@ -192,6 +205,7 @@ local function advance(action)
     tick()
 end
 local function resetScreens()
+    contractScreen=false;contractIndex=1;contractOffset=0
     shop=false;guildScreen=false;careerScreen=false;cityScreen=false;socialScreen=false;romanceScreen=false;familyScreen=false;journalScreen=false;journalOffset=0
     shopIndex=1;guildIndex=1;careerIndex=1;cityIndex=1;socialTarget=1;socialIndex=1;romanceTarget=1;romanceIndex=1;familyIndex=1
 end
@@ -219,6 +233,7 @@ local function newGame(profile)
     world.mortality=true
     D.spawn(world,love.math.random,1).cityId=player.cityId
     D.spawn(world,love.math.random,2)
+    contracts=Q.new();Q.refresh(contracts,cities,world,love.math.random)
     selected=1
     message="Sua vida comeca antes do despertar."
     journal={};Character.record(journal,0,player.name,"Vida","Inicio da vida adulta em "..City.find(cities,player.cityId).name..".")
@@ -226,7 +241,7 @@ end
 local function snapshot()
     return {version=Save.version,player=player,npcs=npcs,world=world,market=market,cities=cities,guilds=guilds,families=families,
         generation=generation,succession=succession,battle=battle,teamMode=teamMode,selected=selected,lifeEvent=lifeEvent,
-        familyEvent=familyEvent,message=message,journal=journal,narrative=narrative,rng=love.math.getRandomState()}
+        familyEvent=familyEvent,message=message,journal=journal,narrative=narrative,contracts=contracts,rng=love.math.getRandomState()}
 end
 local function persist()
     if not slot or slotMenu then return true end
@@ -254,6 +269,8 @@ local function openSlot(i)
         lifeEvent,familyEvent,message=state.lifeEvent,state.familyEvent,state.message or "Partida carregada."
         journal=state.journal or {}
         narrative=state.narrative or Events.new();eventError=nil;eventChoice=1
+        contracts=state.contracts or Q.new()
+        if not state.contracts then Q.refresh(contracts,cities,world,love.math.random) end
     elseif reason=="Vazio" then
         draft=Character.draft();draftSlot=i;draftError=nil;draftFocus=1
         love.keyboard.setTextInput(true);return
@@ -623,6 +640,7 @@ local function inherit()
     local heir=succession.heir
     for i,p in ipairs(npcs) do if p==heir then table.remove(npcs,i);break end end
     player=heir;generation=generation+1;succession=nil
+    contractScreen=false
     narrative.pending=nil;eventError=nil;eventChoice=1
     battle=nil;shop=false;guildScreen=false;careerScreen=false;cityScreen=false;socialScreen=false;romanceScreen=false;familyScreen=false
     teamMode=false;socialTarget=1;romanceTarget=1;guildIndex=1;journalScreen=false;journalOffset=0
@@ -705,7 +723,7 @@ end
 local function drawDashboard(g)
     local l=Dashboard.layout(g.getWidth())
     g.clear(0.07,0.09,0.13)
-    g.setColor(0.64,0.78,1);g.print("DESPERTAR INFINITO  /  Geracao "..generation.."  /  0.16",20,18)
+    g.setColor(0.64,0.78,1);g.print("DESPERTAR INFINITO  /  Geracao "..generation.."  /  0.17",20,18)
     g.setColor(0.94,0.96,1);g.print(player.name.."  |  "..player.age.." anos  |  "..status(player),20,54)
     local city=City.find(cities,player.cityId)
     g.print(city.name.."  |  Mes "..world.month.."  |  "..R.status(player),20,82)
@@ -784,6 +802,51 @@ local function drawEvent(g)
     g.print("Setas / Enter, teclas numericas ou clique.",30,565)
     if eventError then g.setColor(1,0.55,0.5);g.printf(eventError,30,600,g.getWidth()-60) end
 end
+local function contractRows()
+    local rows={}
+    local active=Q.active(contracts,player)
+    if active then
+        rows[#rows+1]={label="Executar / entregar contrato ativo",run=function()
+            local ok,msg=Q.deliver(contracts,player,world,City.find(cities,player.cityId))
+            if ok then P.act(player,"wait");tick() end
+            return ok,msg
+        end}
+        rows[#rows+1]={label="Abandonar contrato ativo",run=function() return Q.abandon(contracts,player,world) end}
+    end
+    for _,c in ipairs(contracts.list) do
+        if c.cityId==player.cityId and c.status=="open" then
+            local item=c
+            rows[#rows+1]={label=item.title.." | +"..item.reward.." cr | Prazo: mes "..item.expires,
+                detail=item.issuer..(item.material and (" | "..item.count.." x "..item.material) or (item.rank and (" | Rank "..item.rank) or "")),
+                run=function() return Q.accept(contracts,player,item,world) end}
+        end
+    end
+    rows[#rows+1]={label="Voltar",run=function() contractScreen=false;return true,"" end}
+    return rows
+end
+local function contractAction(i)
+    local row=contractRows()[i]
+    if row then local _,msg=row.run();message=msg;contractIndex=math.max(1,math.min(contractIndex,#contractRows())) end
+end
+local function drawContracts(g)
+    g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
+    g.print("CONTRATOS | "..City.find(cities,player.cityId).name.." | Esc: voltar",24,25)
+    g.print("Concluidos no mundo: "..contracts.completed.." | Encerrados sem sucesso: "..contracts.failed,24,60)
+    local active=Q.active(contracts,player)
+    g.printf(active and ("Ativo: "..active.title.." | Prazo: mes "..active.expires.." | Recompensa: "..active.reward.." cr") or "Nenhum contrato ativo.",24,95,g.getWidth()-48)
+    if active and active.kind=="portal" then g.print("Feche o portal indicado pela tela de expedicoes.",24,125) end
+    local rows=contractRows()
+    contractIndex=math.max(1,math.min(contractIndex,#rows))
+    local first=math.floor((contractIndex-1)/7)*7+1
+    for i=first,math.min(first+6,#rows) do
+        local row=rows[i];local y=160+(i-first)*56
+        g.setColor(contractIndex==i and 0.24 or 0.14,0.24,0.36);g.rectangle("fill",24,y,g.getWidth()-48,50,5,5)
+        g.setColor(1,1,1);g.print(row.label,36,y+5)
+        if row.detail then g.setColor(0.65,0.78,1);g.print(row.detail,36,y+27) end
+    end
+    g.setColor(0.9,0.94,1);g.printf(message or "",24,575,g.getWidth()-48)
+    g.print("Setas / Enter ou clique. Servicos e entregas consomem um mes.",24,645)
+end
 local function drawGame()
     local g=love.graphics
     if draft then drawDraft(g);return end
@@ -799,6 +862,7 @@ local function drawGame()
     if romanceScreen then drawRomance(g);return end
     if familyScreen then drawFamily(g);return end
     if journalScreen then drawJournal(g);return end
+    if contractScreen then drawContracts(g);return end
     drawDashboard(g)
 end
 local function gameKey(key)
@@ -823,6 +887,13 @@ local function gameKey(key)
         elseif key=="down" then eventChoice=math.min(count,eventChoice+1)
         elseif key=="return" or key=="kpenter" then eventAction(eventChoice)
         else local i=tonumber(key);if i and i>=1 and i<=count then eventAction(i) end end
+        return
+    end
+    if contractScreen then
+        if key=="escape" then contractScreen=false
+        elseif key=="up" then contractIndex=math.max(1,contractIndex-1)
+        elseif key=="down" then contractIndex=math.min(#contractRows(),contractIndex+1)
+        elseif key=="return" or key=="kpenter" then contractAction(contractIndex) end
         return
     end
     if journalScreen then
@@ -891,6 +962,7 @@ local function gameKey(key)
     if key=="f4" then advance("romance");return end
     if key=="f5" then advance("family");return end
     if key=="f7" then advance("journal");return end
+    if key=="f8" then advance("contracts");return end
     if key=="left" then selected=math.max(1,selected-1);return end
     if key=="right" then selected=math.max(1,math.min(#world.open,selected+1));return end
     local i=key=="0" and 10 or tonumber(key)
@@ -912,6 +984,10 @@ local function gameMouse(x,y,button)
         if x>=30 and x<=love.graphics.getWidth()-30 then
             for i=1,#narrative.pending.choices do local top=245+(i-1)*82;if y>=top and y<top+68 then eventChoice=i;eventAction(i);return end end
         end
+        return
+    end
+    if contractScreen then
+        if x>=24 and x<=love.graphics.getWidth()-24 then local first=math.floor((contractIndex-1)/7)*7+1;for i=first,math.min(first+6,#contractRows()) do local top=160+(i-first)*56;if y>=top and y<top+50 then contractIndex=i;contractAction(i);return end end end
         return
     end
     if journalScreen then return end

@@ -139,3 +139,10 @@ Toda alteração deste projeto deve permanecer dentro de `despertar-infinito/`. 
 - Descendentes existentes nunca são removidos para respeitar limites. Planejamento familiar autônomo desacelera ao atingir 48 habitantes/planos no conjunto; decisões familiares do jogador preservadas.
 - Contagem local na tela principal e cidades; navegação de páginas de NPCs por clique ou teclado. Liderança de guilda por ID, com compatibilidade para saves antigos.
 - Teste adicional: `lua tests/population.lua`. Limites provisórios, não representam a população total das cidades. Sem simulação demográfica de larga escala; arquivos de save continuam compatíveis.
+
+## Protótipo 0.17
+- Quadro de contratos (F8) por cidade: serviços comunitários/reconstrução, entrega de materiais e fechamento de portais específicos.
+- Contratos têm emissor, recompensa, prazo e requisitos; cada adulto pode aceitar um por vez. NPCs disputam os mesmos contratos.
+- Serviços e entregas consomem um mês, pagam créditos e experiência profissional; entregas removem materiais. Portais concedem bônus somente ao contratante que participou de uma vitória válida.
+- Expiração, abandono, fechamento por terceiros e morte encerram contratos; progresso e histórico limitado são persistidos. Saves antigos recebem quadro novo.
+- Teste adicional: `lua tests/contracts.lua`. Emissores e recompensas são abstrações do sistema, sem orçamento individual ou criação manual de contratos. Valores provisórios.
