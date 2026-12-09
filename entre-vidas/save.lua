@@ -6,6 +6,7 @@ local health=require("health")
 local legacy=require("legacy")
 local social=require("social")
 local events=require("events")
+local preferences=require("preferences")
 local MAX=1024*1024
 local function encode(v,depth)
  assert(depth<20,"depth")
@@ -151,6 +152,9 @@ function S.unpack(raw)
    if type(e)~="table" or not integer(e.week,1,state.week) or type(e.kind)~="string" or not social.kinds[e.kind] then return nil end
   end
  end
+ preferences.ensure(state)
+ if not preferences.valid(state.preferences) or not state.preferences.known then return nil end
+ for _,n in ipairs(state.people) do if not preferences.valid(n.preferences) then return nil end end
  return state,v.seq
 end
 function S.load(fs)
