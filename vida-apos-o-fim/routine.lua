@@ -51,6 +51,7 @@ function R.run(s,days,advance,stopTrade,stopTerritory)
         local regional=s.territory and s.territory.events or 0
         local political=s.politics and s.politics.events or 0
         local livestock=s.animals and s.animals.events or 0
+        local outages=s.tech and s.tech.outages or 0
         before.pendingHealth=s.family.pending and s.family.pending.health or 0
         if eat then s.food=s.food-1; s.hunger=clamp(s.hunger+35); result.food=result.food+1 end
         if drink then s.water=s.water-1; s.thirst=clamp(s.thirst+45); result.water=result.water+1 end
@@ -66,6 +67,7 @@ function R.run(s,days,advance,stopTrade,stopTerritory)
         if reason then result.reason=reason; break end
         if s.climate and s.climate.illness>illness then result.reason='Você ficou doente.'; break end
         if s.settlement and s.settlement.raids>raids then result.reason='O assentamento enfrentou um ataque de infectados.'; break end
+        if s.tech and s.tech.outages>outages then result.reason='A rede elétrica ficou sem energia.'; break end
         if s.animals and s.animals.events>livestock then result.reason='Os animais precisam de suprimentos.'; break end
         if s.politics and s.politics.events>political then result.reason='A liderança ou a eleição do assentamento mudou.'; break end
         if stopTerritory and s.territory and s.territory.events>regional then result.reason='A situação territorial da região mudou.'; break end
