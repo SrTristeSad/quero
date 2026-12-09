@@ -1,6 +1,9 @@
 local C=require("src.catalog")
 local Avatar=require("src.avatar")
-local avatar
+local Rig=require("src.rig")
+local Pose=require("src.pose")
+local avatar,rig
+local rigMode=false
 local focus=1
 local buttons={}
 local status=""
@@ -14,8 +17,10 @@ local function mount()
 end
 function love.load()
     love.graphics.setBackgroundColor(0.94,0.95,0.97)
-    avatar=Avatar.new();mount()
+    avatar=Avatar.new();rig=Rig.new(avatar);mount()
 end
+function love.update(dt) if rigMode then rig:update(dt) end end
+local function render(x,y,h) if rigMode then return rig:draw(x,y,h) end return avatar:draw(x,y,h) end
 local function button(x,y,w,h,label,fn,selected)
     love.graphics.setColor(selected and 0.25 or 1,selected and 0.40 or 1,selected and 0.66 or 1)
     love.graphics.rectangle("fill",x,y,w,h,7,7)
@@ -24,12 +29,15 @@ local function button(x,y,w,h,label,fn,selected)
     buttons[#buttons+1]={x=x,y=y,w=w,h=h,fn=fn}
 end
 local function export()
-    if not avatar:sprite(avatar:part("body")) then status="Importe o pacote primeiro.";return end
+    if not avatar.mounted then status="Importe o pacote primeiro.";return end
     local canvas=love.graphics.newCanvas(1200,1400)
     love.graphics.push("all");love.graphics.setCanvas(canvas);love.graphics.clear(0,0,0,0)
     -- Preserve the calibrated preview scale and offsets.
-    love.graphics.origin();love.graphics.scale(2,2);avatar:draw(300,650,previewH)
+    love.graphics.origin();love.graphics.scale(2,2)
+    local debug=rig.debug;rig.debug=false
+    local drawn=render(300,650,previewH);rig.debug=debug
     love.graphics.setCanvas();love.graphics.pop()
+    if not drawn then status="Sprite indisponivel.";return end
     local ok,err=pcall(function() local image=canvas:newImageData();image:mapPixel(function(x,y,r,g,b,a) if a>0 then return math.min(1,r/a),math.min(1,g/a),math.min(1,b/a),a end return 0,0,0,0 end);image:encode("png","avatar.png") end)
     setStatus(ok,ok and "PNG salvo em "..love.filesystem.getSaveDirectory() or err)
 end
@@ -37,7 +45,7 @@ function love.draw()
     local w,h=love.graphics.getDimensions()
     buttons={}
     love.graphics.setColor(0.12,0.17,0.25)
-    love.graphics.print("AVATAR STUDIO  |  ALPHA 0.2",24,20)
+    love.graphics.print("AVATAR STUDIO  |  ALPHA 0.3",24,20)
     love.graphics.print(status,24,h-28)
     local panelW=310;local right=w-panelW-20
     love.graphics.setColor(0.88,0.90,0.94)
@@ -46,11 +54,18 @@ function love.draw()
     love.graphics.push("all")
     love.graphics.translate((220+right-20)/2,h-78)
     love.graphics.scale(scale,scale)
-    local drawn=avatar:draw(0,0,previewH)
+    local drawn=render(0,0,previewH)
     love.graphics.pop()
     if not drawn then
         love.graphics.setColor(0.2,0.25,0.35)
         love.graphics.printf("Pacote de sprites necessario",230,h/2,right-260,"center")
+    end
+    button(20,485,180,38,rigMode and "Modo: animacao" or "Modo: avatar",function() rigMode=not rigMode;status=rigMode and "Rig masculino de teste; roupas nao integradas." or "Modo avatar estatico." end,rigMode)
+    if rigMode then
+        button(20,530,180,38,Pose.names[rig.mode],function() rig:step() end)
+        button(20,575,86,38,rig.playing and "Pausar" or "Tocar",function() rig.playing=not rig.playing end)
+        button(114,575,86,38,"Ossos",function() rig.debug=not rig.debug end,rig.debug)
+        button(20,620,180,32,"Reiniciar pose",function() rig.time=0 end)
     end
     for i,k in ipairs(C.order) do
         button(20,65+(i-1)*45,180,38,C.labels[k],function() focus=i end,focus==i)
