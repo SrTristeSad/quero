@@ -1,4 +1,4 @@
-VIDA APÓS O FIM — Protótipo 0.14
+VIDA APÓS O FIM — Protótipo 0.15
 
 Como jogar no Windows:
 1. Instale LÖVE 11.5: https://love2d.org/
@@ -14,6 +14,7 @@ main.lua: interface e integração com LÖVE.
 character.lua: criação, atributos, XP, níveis e especializações por profissão.
 family.lua: planejamento familiar, chegada de filhos, cuidados, educação e atributos herdáveis.
 people.lua: sobreviventes procedurais, necessidades, confiança, amizade e atividades diárias.
+story.lua: acontecimentos, escolhas, efeitos futuros e histórico.
 animals.lua: pecuária, alimentação, reprodução e produção.
 politics.lua: aprovação, eleições, regras políticas e sucessão de liderança.
 territory.lua: regiões, disputas, mediação e administração territorial.
@@ -56,3 +57,5 @@ A administração regional é revogada na atualização diária se uma das duas 
 Novidades 0.13: governo eletivo do assentamento próprio. Mandatos de 30 dias; moradores adultos votam conforme aprovação, confiança, personalidade e carisma. Aprovação varia diariamente com suprimentos e confiança. Reuniões permitem recuperar apoio. Baixa aprovação pode antecipar eleições. O jogador derrotado continua vivendo, mas não pode controlar moradias, atribuições, políticas do assentamento, recrutamento, alianças ou administração territorial. As tarefas existentes continuam. Renúncia convoca eleição no dia seguinte. O cargo não é hereditário; após morte do líder o conselho assume e a sucessão familiar exige nova eleição. Assembleia aberta e conselho de emergência são regras políticas iniciais; o conselho reduz aprovação quando há abundância. V12 lê V1–V11. A oposição é um candidato NPC selecionado automaticamente; não há partidos, votação de cada lei, IA governamental autônoma ou campanhas complexas.
 
 Novidades 0.14: instalações de criação com até cinco níveis, galinhas e cabras, aquisição de um casal de cada espécie por visita de caravana, reprodução e maturação simplificadas. Cada nível comporta seis galinhas e três cabras. Animais consomem alimento e água; a horta fornece forragem abstrata e reservas humanas têm prioridade. Fêmeas adultas produzem ovos/leite diariamente quando saudáveis; abate de adulto fornece carne. Os produtos viram unidades do estoque comum, com contadores de produção por espécie. Escassez reduz saúde e interrompe o avanço automático; cinco dias consecutivos sem suprimentos podem eliminar uma criação saudável. V13 lê V1–V12. Não há genética animal, gestação individual, estoque separado de produtos ou preço de animais negociável.
+
+Novidades 0.15: cinco acontecimentos contextuais com duas decisões cada, incluindo pedidos de ajuda, vazamento, discussão, exploração narrativa e doença de um morador. Os eventos começam após cinco dias e reaparecem em intervalos de 5–7 dias; aguardam a conclusão de encontros existentes. Decisões alteram recursos, moral, saúde ou confiança. A ajuda à viajante gera um retorno cinco dias depois. O avanço automático para diante de escolhas pendentes e as demais ações ficam bloqueadas até resolução. Histórico dos últimos 24 acontecimentos e persistência V14 com leitura V1–V13. Os eventos usam modelos de texto e seleção determinística, não IA generativa. As consequências e o histórico permanecem na sucessão.
