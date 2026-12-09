@@ -1,5 +1,6 @@
 -- Data-only save format. No load/loadstring or executable save content.
 local S={}
+local city=require("city")
 local MAX=1024*1024
 local function encode(v,depth)
  assert(depth<20,"depth")
@@ -75,7 +76,16 @@ end
 function S.unpack(raw)
  local ok,v=pcall(decode,raw)
  if not ok or type(v)~="table" or not integer(v.seq,1,1e11) or not validate(v.state) then return nil end
- return v.state,v.seq
+ -- Older 0.4 saves have no city data; preserve their financial and social state.
+ local state=v.state
+ if state.city==nil then city.init(state) end
+ local c=state.city
+ if type(c)~="table" or not integer(c.home,1,#city.homes) or not array(c.owned,#city.homes) or #c.owned~=#city.homes or not integer(c.visits,0,1e11) or not integer(c.lastPlace,0,#city.places) then return nil end
+ for _,owned in ipairs(c.owned) do if type(owned)~="boolean" then return nil end end
+ for _,person in ipairs(state.people) do
+  if type(person.district)~="string" or not integer(person.place,0,#city.places) then return nil end
+ end
+ return state,v.seq
 end
 function S.load(fs)
  local best,seq=nil,0
