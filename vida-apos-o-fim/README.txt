@@ -1,4 +1,4 @@
-VIDA APÓS O FIM — Protótipo 0.11
+VIDA APÓS O FIM — Protótipo 0.12
 
 Como jogar no Windows:
 1. Instale LÖVE 11.5: https://love2d.org/
@@ -14,6 +14,7 @@ main.lua: interface e integração com LÖVE.
 character.lua: criação, atributos, XP, níveis e especializações por profissão.
 family.lua: planejamento familiar, chegada de filhos, cuidados, educação e atributos herdáveis.
 people.lua: sobreviventes procedurais, necessidades, confiança, amizade e atividades diárias.
+territory.lua: regiões, disputas, mediação e administração territorial.
 settlement.lua: administração do assentamento do jogador, moradias, funções e defesa.
 factions.lua: assentamentos, produção, população, liderança e diplomacia.
 trade.lua: caravanas, escambo, estoque e preços por escassez.
@@ -46,3 +47,5 @@ Novidades 0.9: caravanas itinerantes com estoque próprio chegam pela primeira v
 Novidades 0.10: três assentamentos regionais independentes, com especialidades, estoques, consumo, crescimento populacional, ataques abstratos de infectados, defesa e renovação anual de liderança. A interface Comunidades permite estabelecer contato, doar recursos, reforçar defesas e negociar alianças; há limite de uma interação diária por assentamento. Alianças oferecem dois alimentos e duas águas por semana se houver excedente. Reputação e alianças pertencem ao abrigo e persistem na sucessão. V9 aceita V1–V8, inicializando assentamentos ausentes. Populações são agregadas, não NPCs individuais; não existem ainda guerras entre comunidades, mapa territorial ou fundação de novos assentamentos.
 
 Novidades 0.11: fundação do assentamento com abrigo nível 3, dois moradores e oito materiais. Moradias adicionais aumentam a capacidade em duas vagas por nível. Recrutamento abre o encontro normal e respeita a disponibilidade de espaço e a decisão do NPC. Funções de agricultura, captação, oficina, enfermaria e vigia substituem a produção profissional espontânea dos moradores alimentados e saudáveis. Regra de reserva de emergência suspende tarefas não essenciais quando os estoques estão baixos; a regra cooperativa mantém tarefas regulares. Ataques abstratos de infectados a cada 14 dias, mitigados por defesas e vigias, interrompem a rotina automática. V10 lê V1–V9 e mantém o assentamento entre gerações. Ainda não existem mapa territorial, eleição, leis detalhadas nem conflitos entre facções.
+
+Novidades 0.12: três regiões disputadas por pares de comunidades, tensão semanal, trégua e resolução abstrata de disputas conforme população, defesa e produção. Disputas reduzem estoques dos envolvidos; não há combate tático. Mediação exige reputação 20 com ambas e transfere quatro alimentos e quatro águas, reduzindo tensão e estabelecendo 14 dias de trégua. Assentamento próprio com duas alianças pode negociar administração de uma região de baixa tensão por dez materiais; gera três unidades do recurso regional por semana. O jogador pode devolver a administração. Interface Territórios e opção de pausa na rotina ao ocorrer mudança territorial conhecida. V11 lê V1–V10. Regiões são abstratas, sem mapa navegável, deslocamento físico ou guerras do jogador.
