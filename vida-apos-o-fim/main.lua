@@ -107,7 +107,7 @@ local function menu()
         sound.set((sound.mode+1)%3); love.filesystem.write('audio.txt',tostring(sound.mode))
     end)
     text(saveWarning~='' and saveWarning or notice,22,760,16,palette.danger,676)
-    text('VERSÃO 0.27  •  LÖVE 2D',22,850,12,palette.muted,676,'center')
+    text('VERSÃO 0.28  •  LÖVE 2D',22,850,12,palette.muted,676,'center')
 end
 local function newconfirmScreen()
     text('NOVA HISTÓRIA',22,100,30,palette.accent,676,'center')
@@ -714,9 +714,37 @@ local function tradeScreen()
         text('Não há comerciantes no abrigo.',22,120,22,palette.muted,676,'center')
         text('Próxima caravana prevista no dia '..s.trade.nextDay..'.',22,175,18,palette.text,676,'center')
     end
+    button(22,650,676,48,'Rotas comerciais permanentes',nil,function() screen='routes'; notice='' end)
     text('Trocas realizadas: '..s.trade.deals..' • Caravanas recebidas: '..s.trade.visits,22,710,14,palette.muted,676)
     text(saveWarning~='' and saveWarning or notice,22,760,14,palette.accent,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
+end
+local function routesScreen()
+    local s=state; local R=sim.routes
+    local labels={food='alimentos',water='águas'}
+    text('ROTAS COMERCIAIS',22,22,30,palette.accent,676)
+    text('Alimentos: '..s.food..' • Água: '..s.water..' • Materiais: '..s.materials,22,75,16,palette.text,676)
+    text('Requer assentamento e aliança. Abertura: 4 materiais; cada viagem: 1 material.',22,106,14,palette.muted,676)
+    for i,d in ipairs(R.defs) do
+        local id=i; local q=s.routes.links[id]; local f=s.factions[id]
+        local y=160+(i-1)*195
+        rect(palette.panel,22,y,676,182,8)
+        local title=f.known==1 and sim.factions.defs[id].name or 'Comunidade desconhecida'
+        text(title,36,y+12,22,palette.accent,648)
+        text('Enviar '..d.cost..' '..labels[d.give]..' • Receber '..d.amount..' '..labels[d.take],36,y+48,16,palette.text,648)
+        local status=q.active==0 and (R.allowed(s,id) and 'Disponível' or 'Aliança necessária') or q.due>0 and ('Carga em trânsito • chegada dia '..q.due) or ('Próxima partida dia '..q.nextDay)
+        text(status,36,y+76,14,palette.muted,648)
+        if f.known==1 then text('Risco: '..R.risk(s,id)..' • Entregas: '..q.deliveries..' • Interrupções: '..q.failures,36,y+100,14,palette.muted,648) end
+        button(36,y+128,648,42,q.active==1 and 'Encerrar rota' or 'Abrir rota',nil,function()
+            local ok,msg=sim.routeAction(s,id,q.active==1 and 'close' or 'open')
+            notice=msg or (ok and 'Ação concluída.' or '')
+            if ok then save() end
+            if s.dead==1 or s.pending~=0 then screen='game' end
+        end)
+    end
+    text('As rotas respeitam reservas de ambos os lados. Tensão elevada pode atrasar a entrega.',22,754,14,palette.muted,676)
+    text(saveWarning~='' and saveWarning or notice,22,803,14,palette.danger,676)
+    button(22,850,180,39,'Voltar',nil,function() screen='trade'; notice='' end)
 end
 local function routineScreen()
     local s=state
@@ -737,7 +765,7 @@ local function routineScreen()
             if s.dead==1 or s.pending~=0 then screen='game' end
         end)
     end
-    button(22,598,676,40,'Pausar ao chegar caravana: '..(stopTrade and 'SIM' or 'NÃO'),nil,function() stopTrade=not stopTrade end)
+    button(22,598,676,40,'Pausar em eventos comerciais: '..(stopTrade and 'SIM' or 'NÃO'),nil,function() stopTrade=not stopTrade end)
     button(22,647,676,40,'Pausar em mudanças territoriais: '..(stopTerritory and 'SIM' or 'NÃO'),nil,function() stopTerritory=not stopTerritory end)
     text(saveWarning~='' and saveWarning or notice,22,705,18,palette.accent,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
@@ -855,7 +883,7 @@ function love.draw()
     local sw,sh=g.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2
     g.clear(palette.bg); buttons={}; g.push(); g.translate(ox,oy); g.scale(scale)
     if type(state)=='table' and sim.story.pending(state) and screen~='menu' and screen~='create' and screen~='newconfirm' and screen~='storylog' then screen='game' end
-    if screen=='menu' then menu() elseif screen=='newconfirm' then newconfirmScreen() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() elseif screen=='settlement' then settlementScreen() elseif screen=='territory' then territoryScreen() elseif screen=='politics' then politicsScreen() elseif screen=='resign' then resignScreen() elseif screen=='animals' then animalsScreen() elseif screen=='storylog' then storylogScreen() elseif screen=='gear' then gearScreen() elseif screen=='health' then healthScreen() elseif screen=='tech' then techScreen() elseif screen=='school' then schoolScreen() elseif screen=='urban' then urbanScreen() else game() end
+    if screen=='menu' then menu() elseif screen=='newconfirm' then newconfirmScreen() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() elseif screen=='settlement' then settlementScreen() elseif screen=='territory' then territoryScreen() elseif screen=='politics' then politicsScreen() elseif screen=='resign' then resignScreen() elseif screen=='animals' then animalsScreen() elseif screen=='storylog' then storylogScreen() elseif screen=='gear' then gearScreen() elseif screen=='health' then healthScreen() elseif screen=='tech' then techScreen() elseif screen=='school' then schoolScreen() elseif screen=='urban' then urbanScreen() elseif screen=='routes' then routesScreen() else game() end
     g.pop()
 end
 function love.mousepressed(x,y,b,istouch)
@@ -883,6 +911,7 @@ function love.keypressed(k)
         local b=utf8.offset(draft.name,-1); if b then draft.name=draft.name:sub(1,b-1) end
     elseif k=='escape' then
         if screen=='storylog' or screen=='gear' or screen=='health' or screen=='school' then screen='game'; notice=''
+        elseif screen=='routes' then screen='trade'; notice=''
         elseif screen=='animals' or screen=='tech' then screen='farm'; notice=''
         elseif screen=='resign' then screen='politics'; notice=''
         elseif screen=='politics' or screen=='urban' then screen='settlement'; notice=''
