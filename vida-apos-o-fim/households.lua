@@ -109,6 +109,7 @@ end
 function H.decode(lines,pos,s)
     local header=ints(lines[pos],3)
     if not header or header[2]>20 or header[3]>#s.people then return nil end
+    if s.settlement.founded~=1 and (header[2]>0 or header[3]>0) then return nil end
     local h=H.new(); h.events=header[1]; pos=pos+1
     local used={}
     for i=1,header[2] do
@@ -129,6 +130,9 @@ function H.decode(lines,pos,s)
         local n=s.people[t[1]]
         if n.status~='dead' and n.age~=math.floor((s.day-t[4])/365) then return nil end
         h.parents[t[1]]={a=t[2],b=t[3],born=t[4]}; previous=t[1]
+    end
+    for id,n in ipairs(s.people) do
+        if n.age<18 and (not h.parents[id] or n.status=='away') then return nil end
     end
     for _,q in ipairs(h.pairs) do
         local one,two=ancestors(h,q.a),ancestors(h,q.b)
