@@ -8,6 +8,8 @@ local buttons,fonts={},{}
 local selected,page=1,1
 local childSelected,childPage=1,1
 local historyPage=1
+local tradeGive,tradeTake,tradeQty=1,3,1
+local stopTrade=true
 local scale,ox,oy=1,0,0
 local palette={bg={.075,.09,.10},panel={.12,.145,.155},border={.23,.27,.28},text={.91,.93,.90},muted={.60,.66,.65},accent={.69,.79,.53},danger={.9,.48,.40}}
 local function col(c) g.setColor(c) end
@@ -63,7 +65,7 @@ local function menu()
             local s=sim.decode(love.filesystem.read('save.txt')); if s then state=s; screen='game'; notice='' else notice='Não foi possível ler o salvamento.' end
         end)
     end
-    text('PROTÓTIPO 0.8  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
+    text('PROTÓTIPO 0.9  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
     text(notice,36,690,16,palette.danger,648,'center')
 end
 local function game()
@@ -99,8 +101,9 @@ local function game()
         button(36,552,648,50,'Seguir sozinho',nil,function() action('leave',true) end)
     else
         text('O QUE VOCÊ VAI FAZER?',22,323,18,palette.accent)
-        button(320,322,175,28,'Produção',nil,function() screen='farm'; notice='' end)
-        button(505,322,193,28,'Avançar tempo',nil,function() screen='routine'; notice='' end)
+        button(275,320,130,31,'Produção',nil,function() screen='farm'; notice='' end)
+        button(413,320,125,31,sim.trade.active(s) and 'Escambo *' or 'Escambo',nil,function() screen='trade'; notice='' end)
+        button(546,320,152,31,'Avançar tempo',nil,function() screen='routine'; notice='' end)
         for i,a in ipairs(sim.actions) do
             local x=22+((i-1)%2)*344; local y=352+math.floor((i-1)/2)*55; local id=a[1]
             button(x,y,332,50,a[2],a[3],function() action(id,false) end)
@@ -283,6 +286,45 @@ local function farmScreen()
     text(notice,22,735,16,palette.danger,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
 end
+local function tradeScreen()
+    local s=state; local T=sim.trade; local active=T.active(s)
+    text('ESCAMBO',22,22,30,palette.accent)
+    if active then
+        text(T.name(s)..' • partida no dia '..s.trade.untilDay,22,75,18,palette.text,676)
+        text('Os valores mudam conforme o estoque da caravana.',22,105,14,palette.muted,676)
+        for i,g in ipairs(T.goods) do
+            local y=145+(i-1)*47; local ask,bid=T.prices(s,g.id)
+            rect(palette.panel,22,y,676,42,5)
+            text(g.label,34,y+10,16,palette.text)
+            text('Seu estoque: '..s[g.id]..'   Caravana: '..s.trade.stock[g.id]..'   Compra/Venda: '..ask..'/'..bid,205,y+12,12,palette.muted,480)
+        end
+        local give,take=T.goods[tradeGive],T.goods[tradeTake]
+        text('ENTREGAR',22,350,14,palette.accent); text('RECEBER',370,350,14,palette.accent)
+        button(22,376,328,55,give.label,'Clique para trocar o recurso',function() tradeGive=tradeGive%4+1; notice='' end)
+        button(370,376,328,55,take.label,'Clique para trocar o recurso',function() tradeTake=tradeTake%4+1; notice='' end)
+        button(22,452,100,42,'-1',nil,function() tradeQty=math.max(1,tradeQty-1) end)
+        button(598,452,100,42,'+1',nil,function() tradeQty=math.min(10,tradeQty+1) end)
+        text('Receber '..tradeQty..' unidade(s)',130,464,16,palette.text,460,'center')
+        local cost,msg=T.quote(s,give.id,take.id,tradeQty)
+        if cost then
+            text('Entregue '..cost..' '..give.label..' e receba '..tradeQty..' '..take.label..'.',22,528,18,palette.accent,676,'center')
+            if s[give.id]>=cost and s.dead==0 and s.pending==0 then
+                button(22,590,676,60,'Confirmar escambo','A troca leva 1 hora.',function()
+                    local ok,err=sim.tradeAction(s,give.id,take.id,tradeQty)
+                    notice=err or (ok and 'Troca concluída.' or '')
+                    if ok then save() end
+                    if s.dead==1 then screen='game' end
+                end)
+            else text('Você não pode concluir esta troca.',22,590,16,palette.danger,676,'center') end
+        else text(msg,22,528,16,palette.danger,676,'center') end
+    else
+        text('Não há comerciantes no abrigo.',22,120,22,palette.muted,676,'center')
+        text('Próxima caravana prevista no dia '..s.trade.nextDay..'.',22,175,18,palette.text,676,'center')
+    end
+    text('Trocas realizadas: '..s.trade.deals..' • Caravanas recebidas: '..s.trade.visits,22,710,14,palette.muted,676)
+    text(notice,22,760,14,palette.accent,676)
+    button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
+end
 local function routineScreen()
     local s=state
     text('AVANÇAR TEMPO',22,22,30,palette.accent)
@@ -294,7 +336,7 @@ local function routineScreen()
     for i,v in ipairs(periods) do
         local days=v[1]
         button(22,330+(i-1)*65,676,55,v[2],'Avançar até '..days..' dias, com interrupções',function()
-            local result,msg=sim.fastForward(s,days)
+            local result,msg=sim.fastForward(s,days,stopTrade)
             if result then
                 notice='Passaram '..math.floor(result.hours/24)..'d '..result.hours%24..'h. '..result.reason
                 if result.hours>0 then save() end
@@ -302,7 +344,8 @@ local function routineScreen()
             if s.dead==1 or s.pending~=0 then screen='game' end
         end)
     end
-    text(notice,22,620,18,palette.accent,676)
+    button(22,598,676,40,'Pausar ao chegar caravana: '..(stopTrade and 'SIM' or 'NÃO'),nil,function() stopTrade=not stopTrade end)
+    text(notice,22,655,18,palette.accent,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
 end
 local function historyScreen()
@@ -344,7 +387,7 @@ end
 function love.draw()
     local sw,sh=g.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2
     g.clear(palette.bg); buttons={}; g.push(); g.translate(ox,oy); g.scale(scale)
-    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() else game() end
+    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() else game() end
     g.pop()
 end
 function love.mousepressed(x,y,b)
@@ -358,7 +401,7 @@ function love.keypressed(k)
     elseif k=='escape' then
         if screen=='history' or screen=='inherit' then screen='family'; notice=''
         elseif screen=='breakup' then screen='people'; notice=''
-        elseif screen=='people' or screen=='profile' or screen=='family' or screen=='routine' or screen=='farm' then screen='game'; notice=''
+        elseif screen=='people' or screen=='profile' or screen=='family' or screen=='routine' or screen=='farm' or screen=='trade' then screen='game'; notice=''
         elseif screen=='create' then screen='menu'; notice=''
         elseif screen=='game' then save(); screen='menu'; notice='' end
     end
