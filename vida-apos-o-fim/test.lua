@@ -91,6 +91,23 @@ local newborn=sim.new(1); local parent=P.meet(newborn); parent.trait='Corajoso';
 newborn.food=100; newborn.water=100; newborn.family.pending={parent=parent.id,due=2,mode='birth',health=100}
 local arrival=assert(sim.fastForward(newborn,7))
 assert(arrival.hours==15 and #newborn.family.children==1 and newborn.day==2)
+-- Produção: custos, água, crescimento, sazonalidade e salvamento.
+local base=sim.new(1)
+base.materials=20; base.food=20; base.water=20
+assert(sim.farmAction(base,'collector') and base.materials==16 and base.farm.collector==1)
+assert(sim.farmAction(base,'garden') and base.materials==13 and base.food==18 and base.water==19)
+assert(not sim.farmAction(base,'garden'))
+local production=assert(sim.fastForward(base,8))
+assert(production.hours==192 and base.farm.harvests==2)
+assert(base.water>19 and base.food>=18)
+local loaded=assert(sim.decode(sim.encode(base)))
+assert(loaded.farm.harvests==2 and loaded.farm.garden==1 and loaded.farm.collector==1)
+local dry=sim.new(1); dry.farm.garden=1; dry.water=0
+sim.farm.daily(dry,function() end); assert(dry.farm.growth==0 and dry.water==0)
+dry.day=100; dry.farm.collector=1
+sim.farm.daily(dry,function() end); assert(dry.water==2 and dry.farm.growth==1)
+assert(not sim.farm.decode('2|1|0|0',1))
+assert(old.farm.garden==0)
 for seed=1,100 do
     math.randomseed(seed); local x=sim.new(seed%3+1)
     for i=1,100 do
