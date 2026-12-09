@@ -5,6 +5,7 @@ local character=require('character')
 M.character=character
 local family=require('family')
 M.family=family
+local routine=require('routine')
 local clamp = function(v,a,b) return math.max(a,math.min(b,v)) end
 local function log(s,t)
     table.insert(s.log,1,t)
@@ -47,6 +48,14 @@ local function advance(s,h)
     if s.thirst==0 then stat(s,'health',-h*3) end
     if s.infected==1 then stat(s,'health',-h*2); log(s,'A infecção está se agravando.') end
     if s.health<=0 then s.dead=1; s.pending=0; s.encounter=0; log(s,'Sua história terminou.') end
+end
+function M.fastForward(s,days)
+    local result,msg=routine.run(s,days,advance)
+    if not result then return nil,msg end
+    if result.hours>0 then
+        log(s,'Rotina: '..result.hours..' h, '..result.food..' alimentos e '..result.water..' águas para você. '..result.reason)
+    end
+    return result
 end
 M.actions={
     {'market','Mercado','Buscar comida e água'}, {'pharmacy','Farmácia','Buscar medicamentos'},
