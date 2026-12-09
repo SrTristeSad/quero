@@ -7,6 +7,8 @@ local legacy=require("legacy")
 local social=require("social")
 M.memoryKinds=social.kinds
 local events=require("events")
+local preferences=require("preferences")
+M.preferences=preferences
 M.eventSpec=events.spec;M.eventDescription=events.describe
 M.estate=legacy.estate
 M.npcJob=life.job;M.npcProperty=life.property;M.present=life.present
@@ -51,7 +53,7 @@ local function bonus(a,b) return compatible(a,b) and 12 or (a.curiosity-70)*.35 
 function M.new(gender,orientation)
  local s={gender=gender,orientation=orientation,age=18,week=1,money=500,energy=3,reputation=70,log={"Sua vida adulta começa."},links={},children={},plans={},people={
  npc("Rafael","Homem",26,"Vizinho"),npc("Helena","Mulher",25,"Vizinha"),npc("Lia","Mulher",22,"Amiga"),npc("Dante","Homem",23,"Amigo")}}
- economy.init(s);city.init(s);life.ensure(s);health.ensure(s);legacy.ensure(s);social.ensure(s);add(s,1,2,"Casamento",75);return s
+ economy.init(s);city.init(s);life.ensure(s);health.ensure(s);legacy.ensure(s);social.ensure(s);preferences.ensure(s);add(s,1,2,"Casamento",75);return s
 end
 function M.status(s,i)
  if not actor(s,i).vitals.alive then return "Falecido(a)" end
@@ -98,14 +100,16 @@ local function meet(s,place)
   n.relation=venue.relation; s.city.visits=s.city.visits+1;s.city.lastPlace=place
   if venue.cost>0 then economy.charge(s,"Visita: "..venue.name,venue.cost) end
  end
- s.people[#s.people+1]=n;life.init(n,#s.people);health.init(n);social.init(n);social.remember(s,#s.people,"met");if venue then n.life.encounters=1 end;s.energy=s.energy-1
+ s.people[#s.people+1]=n;life.init(n,#s.people);health.init(n);social.init(n);preferences.init(n,#s.people);social.remember(s,#s.people,"met");if venue then n.life.encounters=1 end;s.energy=s.energy-1
  log(s,"Você conheceu "..n.name..".")
  return true,n.name.." foi adicionado aos contatos.",#s.people
 end
 function M.act(s,id,i)
- if id=="inherit" then local ok,msg=legacy.successor(s,i,log);if ok then social.reset(s) end;return ok,msg end
+ if id=="inherit" then local ok,msg=legacy.successor(s,i,log);if ok then social.reset(s);preferences.init(s,0) end;return ok,msg end
  if id=="will" then return legacy.setWill(s,i) end
  if not s.vitals.alive then return false,"Esta vida chegou ao fim." end
+ if id=="discover" then return preferences.discover(s,i) end
+ if id=="hobby" or id=="goal" or id=="style" or id=="initiative" then return preferences.set(s,id,i) end
  local handledSocial,socialMsg=social.act(s,id,i,log)
  if handledSocial~=nil then return handledSocial,socialMsg end
  local h,msg=health.act(s,id,log)
@@ -159,8 +163,7 @@ function M.act(s,id,i)
  if n.cooldown>0 then return false,"Respeite a recusa anterior." end
  if id=="date" and not n.interest and not r then return false,"É necessário interesse mútuo." end
  s.energy=s.energy-1
- local score=n.attraction*.55+n.trust*.45+bonus(n,s)+math.min(0,n.social.impression)*.15+(n.personality=="Romântico(a)" and 5 or 0)
- if conflict(s,i,r) then score=score-n.loyalty*.35 end
+ local score=preferences.score(n,s,conflict(s,i,r))
  if score<n.boundary then n.cooldown=3;n.interest=false;social.remember(s,i,"refusal");log(s,n.name.." recusou a proposta.");return true end
  n.interest=true;n.attraction=clamp(n.attraction+8);n.trust=clamp(n.trust+4)
  if id=="date" then
