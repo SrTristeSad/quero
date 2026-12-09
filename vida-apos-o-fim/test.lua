@@ -241,7 +241,7 @@ pol.politics.approval=100
 sim.politics.elect(pol,function() end)
 assert(sim.politics.isLeader(pol) and pol.politics.votes==2)
 assert(sim.politicsAction(pol,'law',2))
-assert(sim.politicsAction(pol,'resign') and pol.politics.leader==41)
+assert(sim.politicsAction(pol,'resign') and pol.politics.leader==sim.politics.COUNCIL)
 assert(old.politics.election==0)
 -- Pecuária: capacidade, compra, alimentação, reprodução e persistência.
 local ranch=quietNew(1); ranch.food=500; ranch.water=500; ranch.materials=100
@@ -365,6 +365,24 @@ for origin=1,3 do
     assert(survivor.hour==12 and survivor.dead==0)
     assert(sim.decode(sim.encode(survivor)))
 end
+-- Population: a lifetime archive must not block new survivors.
+local renewed=quietNew(1)
+for i=1,40 do
+    local person=assert(P.meet(renewed)); assert(person.id==i)
+    person.status='dead'; person.health=0
+    renewed.pending=0; renewed.encounter=0
+end
+local visitor=assert(P.meet(renewed)); assert(visitor.id==41)
+assert(P.living(renewed.people)==1 and #renewed.people==41)
+visitor.trait='Corajoso'; assert(sim.choose(renewed,'invite'))
+renewed.settlement.founded=1; renewed.shelter=3
+renewed.politics.leader=41; sim.politics.start(renewed)
+local extended=assert(sim.decode(sim.encode(renewed)))
+assert(extended.politics.leader==41 and extended.people[1].status=='dead')
+assert(sim.politics.leaderName(extended)==visitor.name)
+local oldCouncil=assert(sim.politics.decode('41|60|31|0|0|0|0|0|1',renewed,true))
+assert(oldCouncil.leader==sim.politics.COUNCIL)
+assert(#P.list(extended.people,'dead')==40)
 for seed=1,100 do
     math.randomseed(seed); local x=sim.new(seed%3+1)
     for i=1,100 do
