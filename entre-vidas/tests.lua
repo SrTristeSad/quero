@@ -237,6 +237,7 @@ n.life.debt=75
 local cash=neighborhood.money
 assert(sim.act(neighborhood,"help",1) and n.life.debt==0 and neighborhood.money==cash-75)
 assert(n.social.memories[1].kind=="help")
+neighborhood.people[2].trust=65
 neighborhood.social.event={host=2,cost=30,expires=neighborhood.week+2}
 cash=neighborhood.money
 assert(sim.act(neighborhood,"event_accept"))
@@ -252,3 +253,41 @@ assert(save.unpack(save.pack(oldSocial,1)).social.nextId==1)
 social.reset(neighborhood)
 assert(#neighborhood.social.rumors==0 and #n.social.memories==0 and n.social.impression==0)
 print("OK: social memory, rumors, help, apology, events and save migration")
+
+-- Events 0.10: choices, adult eligibility, consent, reconciliation, costs and migration.
+local events=require("events")
+local scene=sim.new("Homem","Heterossexual")
+local guest=scene.people[3]
+interested(guest)
+guest.trust=100;guest.attraction=100
+scene.social.event={kind="invitation",host=3,cost=25,expires=scene.week+2}
+local cash=scene.money
+assert(sim.act(scene,"event_accept"))
+assert(scene.money==cash-25 and scene.energy==2 and guest.interest)
+assert(not sim.link(scene,0,3) and scene.social.event==false)
+assert(sim.act(scene,"date",3) and sim.link(scene,0,3))
+local bond=sim.link(scene,0,3)
+bond.quality=45
+scene.social.event={kind="reconcile",host=3,cost=0,expires=scene.week+2}
+assert(sim.act(scene,"event_accept") and bond.quality==57)
+scene.social.event={kind="dinner",host=3,cost=65,expires=scene.week+2}
+cash=scene.money
+assert(sim.act(scene,"event_decline") and scene.money==cash and scene.energy==0)
+scene.energy=3
+scene.legacy.kin[1]=true
+interested(scene.people[1])
+assert(not events.available(scene,1,"invitation"))
+scene.social.event={kind="invitation",host=1,cost=25,expires=scene.week+2}
+assert(not sim.act(scene,"event_accept") and scene.energy==3 and scene.money==cash)
+assert(sim.act(scene,"event_decline"))
+scene.people[1].trust=90
+scene.social.event={kind="party",host=1,cost=45,expires=scene.week+2}
+local trust=scene.people[2].trust
+assert(sim.act(scene,"event_accept") and scene.people[2].trust==math.min(100,trust+2))
+scene.social.event={host=1,cost=30,expires=scene.week+2}
+assert(sim.eventSpec(scene.social.event).cost==30 and save.unpack(save.pack(scene,1)))
+scene.social.event={kind="dinner",host=3,cost=65,expires=scene.week+2}
+local restored=assert(save.unpack(save.pack(scene,2)))
+assert(restored.social.event.kind=="dinner")
+restored.social.event.cost=0;assert(not save.unpack(save.pack(restored,3)))
+print("OK: event variety, consent, reconciliation, costs, family exclusion and migration")
