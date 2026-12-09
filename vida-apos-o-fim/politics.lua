@@ -1,9 +1,11 @@
 local G={}
 local P=require('people')
+local population=require('population')
+G.COUNCIL=population.COUNCIL
 local S=require('settlement')
 local function clamp(v,a,b) return math.max(a,math.min(b,v)) end
 local function int(v,a,b) return type(v)=='number' and v>=a and v<=b and v%1==0 end
--- 0 = jogador; 1..40 = identificador do morador; 41 = conselho provisório.
+-- 0 = jogador; IDs de NPCs são permanentes; COUNCIL é reservado.
 function G.new()
     return {leader=0,approval=60,election=0,elections=0,lastMeeting=0,events=0,votes=0,total=0,law=1}
 end
@@ -41,9 +43,9 @@ function G.elect(s,log)
         if support>=55 and s.dead==0 and s.health>0 then votes=votes+1 end
     end
     local old=g.leader
-    if s.dead==1 or s.health<=0 then g.leader=rival and rival.id or 41
+    if s.dead==1 or s.health<=0 then g.leader=rival and rival.id or G.COUNCIL
     elseif #voters==0 or votes*2>#voters or (votes*2==#voters and old==0) then g.leader=0
-    else g.leader=rival and rival.id or 41 end
+    else g.leader=rival and rival.id or G.COUNCIL end
     g.votes=votes; g.total=#voters; g.elections=g.elections+1; g.election=s.day+30
     event(s,'Eleição: '..votes..' de '..#voters..' moradores apoiaram você. Liderança: '..G.leaderName(s)..'.',log)
 end
@@ -59,10 +61,10 @@ function G.daily(s,log)
     if average<40 then change=change-2 elseif average>=75 then change=change+1 end
     if g.law==2 and s.food>=needs*3 and s.water>=needs*3 then change=change-2 end
     g.approval=clamp(g.approval+change,0,100)
-    if g.leader~=0 and g.leader~=41 then
+    if g.leader~=0 and g.leader~=G.COUNCIL then
         local n=P.get(s,g.leader)
         if not n or n.status~='camp' or n.health<=0 then
-            g.leader=41; g.election=math.min(g.election,s.day+1)
+            g.leader=G.COUNCIL; g.election=math.min(g.election,s.day+1)
             event(s,'O líder deixou o cargo. O conselho convocou uma eleição.',log)
         end
     end
@@ -85,34 +87,35 @@ function G.action(s,action,value,log)
         log(s,'Regra política: '..G.laws[value]..'.')
     elseif action=='resign' then
         if not G.isLeader(s) then return false,'Você não ocupa a liderança.' end
-        g.leader=41; g.election=s.day+1
+        g.leader=G.COUNCIL; g.election=s.day+1
         event(s,'Você renunciou à liderança. Uma eleição foi convocada.',log)
     else return false,'Ação desconhecida.' end
     return true
 end
 function G.death(s,log)
     if s.settlement.founded==1 and G.isLeader(s) then
-        s.politics.leader=41; s.politics.election=s.day+1
+        s.politics.leader=G.COUNCIL; s.politics.election=s.day+1
         event(s,'O conselho assumiu a liderança provisória.',log)
     end
 end
 function G.succession(s,log)
     if s.settlement.founded~=1 then return end
     local g=s.politics
-    if g.leader==0 then g.leader=41 end
+    if g.leader==0 then g.leader=G.COUNCIL end
     g.approval=50; g.election=s.day+1; g.lastMeeting=0
     event(s,'Uma nova eleição decidirá a liderança. O cargo não é hereditário.',log)
 end
 function G.encode(g)
     return table.concat({g.leader,g.approval,g.election,g.elections,g.lastMeeting,g.events,g.votes,g.total,g.law},'|')
 end
-function G.decode(line,s)
+function G.decode(line,s,legacy)
     local a={}
     for v in (line or ''):gmatch('[^|]+') do a[#a+1]=tonumber(v) end
     if #a~=9 then return nil end
-    local limits={{0,41},{0,100},{0,s.day+30},{0,1000000000},{0,s.day},{0,1000000000},{0,40},{0,40},{1,2}}
+    a[1]=population.leader(a[1],legacy)
+    local limits={{0,G.COUNCIL},{0,100},{0,s.day+30},{0,1000000000},{0,s.day},{0,1000000000},{0,40},{0,40},{1,2}}
     for i,b in ipairs(limits) do if not int(a[i],b[1],b[2]) then return nil end end
-    if a[7]>a[8] or (a[1]>0 and a[1]~=41 and not P.get(s,a[1])) then return nil end
+    if a[7]>a[8] or (a[1]>0 and a[1]~=G.COUNCIL and not P.get(s,a[1])) then return nil end
     if s.settlement.founded==0 and (a[1]~=0 or a[3]~=0 or a[4]~=0 or a[9]~=1) then return nil end
     return {leader=a[1],approval=a[2],election=a[3],elections=a[4],lastMeeting=a[5],events=a[6],votes=a[7],total=a[8],law=a[9]}
 end
