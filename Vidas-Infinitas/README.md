@@ -1,4 +1,4 @@
-# Vidas Infinitas 0.5
+# Vidas Infinitas 0.6
 
 Simulador de vida com elementos de RPG, em Lua e LÖVE2D.
 
@@ -36,3 +36,9 @@ A aba Saúde agora tem Cuidados, Rotina e Hábitos. Quatro rotinas persistentes 
 - wellness.lua: extensão de rotina e saúde.
 - test_wellness.lua: regressões; execute `lua test_wellness.lua` e as suítes anteriores.
 - Testes de execução e validação gráfica ainda pendentes.
+
+## Relações e personalidade (0.6)
+Perfis com dois interesses, objetivo pessoal e progresso. Afinidade, confiança, tensão e até oito memórias por vínculo, identificados por pares de IDs familiares estáveis. A aba Pessoas tem lista de contatos, interações e perfil próprio. Conversas, atividades, presentes, discussões e reconciliação alteram relações. Confiança e tensão influenciam o início do namoro; crises de confiança podem ocorrer. NPCs criam vínculos de amizade ou conflito em interações anuais limitadas, além da simulação familiar anterior. Na sucessão, o perfil do herdeiro e vínculos já registrados são preservados. Partidas anteriores recebem os campos sociais na carga. Não há diálogo livre ou IA generativa; rivalidade é um estado de vínculo, não uma simulação de combate. A personalidade e os objetivos são simplificados.
+- social.lua: extensão social.
+- test_social.lua: testes de regressão; execute `lua test_social.lua`.
+- Testes de execução desta versão ainda não realizados; a validação gráfica permanece pendente.
