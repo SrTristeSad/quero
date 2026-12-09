@@ -315,7 +315,7 @@ assert(CL.weather(1,12).season=='Primavera')
 assert(CL.weather(300,1).season=='Inverno')
 assert(CL.weather(17,12).rain==2)
 climateState.day=300; climateState.hour=0; climateState.gear.armor=0
-CL.tick(climateState,8,true,silent)
+CL.tick(climateState,4,true,silent)
 assert(climateState.climate.body<=355 and climateState.health<100)
 CL.tick(climateState,8,false,silent); assert(climateState.climate.body>=365)
 climateState.climate.hygiene=20; climateState.hour=23
