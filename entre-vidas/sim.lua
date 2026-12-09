@@ -1,4 +1,6 @@
 local M={}
+local economy=require("economy")
+M.jobs=economy.jobs
 M.orientations={"Heterossexual","Homossexual","Bissexual","Pansexual","Indefinida"}
 local function clamp(x) return math.max(0,math.min(100,x)) end
 local function pick(t) return t[math.random(#t)] end
@@ -38,7 +40,7 @@ local function bonus(a,b) return compatible(a,b) and 12 or (a.curiosity-70)*.35 
 function M.new(gender,orientation)
  local s={gender=gender,orientation=orientation,age=18,week=1,money=500,energy=3,reputation=70,log={"Sua vida adulta começa."},links={},children={},plans={},people={
  npc("Rafael","Homem",26,"Vizinho"),npc("Helena","Mulher",25,"Vizinha"),npc("Lia","Mulher",22,"Amiga"),npc("Dante","Homem",23,"Amigo")}}
- add(s,1,2,"Casamento",75);return s
+ economy.init(s);add(s,1,2,"Casamento",75);return s
 end
 function M.status(s,i)
  local out={};for _,r in ipairs(M.connections(s,i)) do if not r.secret or other(r,i)==0 or i==0 then out[#out+1]=r.kind.." com "..name(s,other(r,i))..(r.secret and " (secreto)" or "") end end
@@ -65,7 +67,8 @@ local function meet(s)
 end
 function M.act(s,id,i)
  if id=="meet" then if s.energy<=0 then return false,"Avance a semana." end;return meet(s) end
- if id=="work" then if s.energy<=0 then return false,"Avance a semana." end;s.energy=s.energy-1;s.money=s.money+250;log(s,"Você recebeu R$ 250.");return true end
+ local handled,msg=economy.act(s,id,i,log)
+ if handled~=nil then return handled,msg end
  local n=s.people[i]; if not n or n.age<18 or s.age<18 then return false,"Contato indisponível." end
  local r=M.link(s,0,i)
  if id=="stop" then if not r and not n.interest then return false,"Não há romance." end;if r then remove(s,r) end;n.interest=false;log(s,"Você encerrou o romance com "..n.name..".");return true end
@@ -82,7 +85,7 @@ function M.act(s,id,i)
   if n.cooldown>0 then return false,"Respeite a recusa anterior." end
   s.energy=s.energy-1
   if n.marriageDesire<55 then n.cooldown=3;log(s,n.name.." não deseja casar agora.");return true end
-  s.money=s.money-500;r.kind="Casamento";log(s,"Você e "..n.name.." se casaram.");return true
+  economy.charge(s,"Casamento",500);r.kind="Casamento";log(s,"Você e "..n.name.." se casaram.");return true
  end
  if id=="family" then
   if not r or r.secret or conflict(s,0,r) or conflict(s,i,r) or r.quality<75 or n.trust<75 then return false,"Requer vínculo estável, conhecido e sem conflito de exclusividade." end
@@ -92,7 +95,7 @@ function M.act(s,id,i)
   if s.money<1000 then return false,"Reserve R$ 1.000 para preparar a chegada." end
   s.energy=s.energy-1
   if n.familyDesire<60 then n.cooldown=3;log(s,n.name.." não deseja aumentar a família agora.");return true end
-  s.money=s.money-1000;s.plans[#s.plans+1]={partner=i,due=s.week+4}
+  economy.charge(s,"Reserva familiar",1000);s.plans[#s.plans+1]={partner=i,due=s.week+4}
   log(s,"Vocês decidiram planejar a chegada de uma criança.");return true
  end
  if id=="open" then
@@ -138,6 +141,7 @@ end
 function M.childAge(s,c) return math.floor((s.week-c.born)/52) end
 function M.advance(s)
  s.week=s.week+1;s.energy=3
+ economy.week(s,log)
  if (s.week-1)%52==0 then s.age=s.age+1;for _,n in ipairs(s.people) do n.age=n.age+1 end end
  for _,n in ipairs(s.people) do n.cooldown=math.max(0,n.cooldown-1);n.trust=clamp(n.trust-math.random(0,2)) end
  local snapshot={};for _,r in ipairs(s.links) do snapshot[#snapshot+1]=r end
@@ -159,7 +163,7 @@ function M.advance(s)
   local p=s.plans[i]
   local r=M.link(s,0,p.partner)
   if not r then
-   table.remove(s.plans,i);s.money=s.money+1000;log(s,"O planejamento familiar foi cancelado após a separação; reserva devolvida.")
+   table.remove(s.plans,i);economy.credit(s,"Devolução da reserva familiar",1000);log(s,"O planejamento familiar foi cancelado após a separação; reserva devolvida.")
   elseif s.week>=p.due then
    local gender=pick({"Homem","Mulher"})
    local child={id=#s.children+1,name=pick(names[gender]),gender=gender,born=s.week,parents={0,p.partner},care=100}
@@ -169,8 +173,8 @@ function M.advance(s)
  local cost=0
  for _,c in ipairs(s.children) do
   if M.childAge(s,c)<18 then
-   if s.money>=60 then s.money=s.money-60;cost=cost+60;c.care=clamp(c.care+2)
-   else c.care=clamp(c.care-5) end
+   local paid=economy.charge(s,"Cuidados: "..c.name,60);cost=cost+60
+   if paid==60 then c.care=clamp(c.care+2) else c.care=clamp(c.care-5) end
   end
  end
  if cost>0 then log(s,"Despesas familiares: R$ "..cost..".") end
