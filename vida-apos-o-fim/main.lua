@@ -70,7 +70,7 @@ local function menu()
             local s=sim.decode(love.filesystem.read('save.txt')); if s then state=s; screen='game'; notice='' else notice='Não foi possível ler o salvamento.' end
         end)
     end
-    text('PROTÓTIPO 0.17  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
+    text('PROTÓTIPO 0.18  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
     text(notice,36,690,16,palette.danger,648,'center')
 end
 local function game()
@@ -281,6 +281,7 @@ local function farmScreen()
     local season,rain=F.season(s.day)
     text('PRODUÇÃO DO ABRIGO',22,22,30,palette.accent)
     button(475,20,223,42,'Criação de animais',nil,function() screen='animals'; notice='' end)
+    button(460,68,238,36,'Tecnologia',nil,function() screen='tech'; notice='' end)
     text(season..' • Abrigo nível '..s.shelter..' • Dia '..s.day,22,76,18,palette.muted)
     text('Alimento: '..s.food..'   Água: '..s.water..'   Materiais: '..s.materials,22,114,18,palette.text)
     local function build(id)
@@ -306,6 +307,39 @@ local function farmScreen()
     text('A captação e a irrigação acontecem antes do consumo diário dos moradores. A horta pausa se faltar água. A produção continua no avanço automático do tempo.',22,625,16,palette.muted,676)
     text(notice,22,735,16,palette.danger,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
+end
+local function techScreen()
+    local s=state; local T=sim.tech; local t=s.tech
+    text('RECONSTRUÇÃO TECNOLÓGICA',22,22,30,palette.accent,676)
+    text('Materiais: '..s.materials..' • Combustível: '..t.fuel..' • Energia: '..t.energy..'/20',22,76,16,palette.muted,676)
+    for i,d in ipairs(T.stages) do
+        local y=110+(i-1)*46
+        rect(palette.panel,22,y,676,40,6)
+        text(i..'. '..d.name,34,y+10,16,palette.text)
+        text(i<=t.level and 'Instalado' or i==t.level+1 and 'Próxima tecnologia' or 'Bloqueado',380,y+11,14,i<=t.level and palette.accent or palette.muted,306,'right')
+    end
+    local function act(id)
+        local ok,msg=sim.techAction(s,id); notice=msg or (ok and 'Ação concluída.' or '')
+        if ok then save() end
+        if s.dead==1 then screen='game' end
+    end
+    local d=T.next(s)
+    if d then
+        text(d.name..' • Abrigo '..d.shelter..' • Pesquisa '..t.research..'/'..d.points,22,355,16,palette.text,676)
+        button(22,385,330,55,'Pesquisar','2 horas • requer oficina',function() act('research') end)
+        button(366,385,332,55,'Instalar',d.cost..' materiais • 4 horas',function() act('build') end)
+    else text('Todas as tecnologias recuperadas.',22,375,18,palette.accent) end
+    if t.level>=2 then
+        button(22,460,676,55,'Rede elétrica: '..(t.mode==1 and 'LIGADA' or 'DESLIGADA'),'Clique para alternar. Combustível sustenta a geração.',function() act('toggle') end)
+    end
+    if t.level>=1 then
+        button(22,535,330,55,'Confeccionar casaco','3 materiais • 2 horas',function() act('coat') end)
+        if t.level>=2 then button(366,535,332,55,'Recuperar colete','5 materiais + 2 energia',function() act('vest') end) end
+    end
+    text('Dias de geração: '..t.powered..' • Falhas: '..t.outages..' • Equipamentos: '..t.crafted,22,625,14,palette.muted,676)
+    text('Combustível é encontrado em casas e mercados. A estação de água e a enfermaria utilizam energia diariamente. Painéis solares reduzem a dependência de combustível.',22,662,16,palette.muted,676)
+    text(notice,22,775,14,palette.danger,676)
+    button(22,850,180,39,'Voltar',nil,function() screen='farm'; notice='' end)
 end
 local function animalsScreen()
     local s=state; local A=sim.animals; local a=s.animals
@@ -650,7 +684,7 @@ function love.draw()
     local sw,sh=g.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2
     g.clear(palette.bg); buttons={}; g.push(); g.translate(ox,oy); g.scale(scale)
     if type(state)=='table' and sim.story.pending(state) and screen~='menu' and screen~='create' and screen~='storylog' then screen='game' end
-    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() elseif screen=='settlement' then settlementScreen() elseif screen=='territory' then territoryScreen() elseif screen=='politics' then politicsScreen() elseif screen=='resign' then resignScreen() elseif screen=='animals' then animalsScreen() elseif screen=='storylog' then storylogScreen() elseif screen=='gear' then gearScreen() elseif screen=='health' then healthScreen() else game() end
+    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() elseif screen=='settlement' then settlementScreen() elseif screen=='territory' then territoryScreen() elseif screen=='politics' then politicsScreen() elseif screen=='resign' then resignScreen() elseif screen=='animals' then animalsScreen() elseif screen=='storylog' then storylogScreen() elseif screen=='gear' then gearScreen() elseif screen=='health' then healthScreen() elseif screen=='tech' then techScreen() else game() end
     g.pop()
 end
 function love.mousepressed(x,y,b)
@@ -663,7 +697,7 @@ function love.keypressed(k)
         local b=utf8.offset(draft.name,-1); if b then draft.name=draft.name:sub(1,b-1) end
     elseif k=='escape' then
         if screen=='storylog' or screen=='gear' or screen=='health' then screen='game'; notice=''
-        elseif screen=='animals' then screen='farm'; notice=''
+        elseif screen=='animals' or screen=='tech' then screen='farm'; notice=''
         elseif screen=='resign' then screen='politics'; notice=''
         elseif screen=='politics' then screen='settlement'; notice=''
         elseif screen=='settlement' or screen=='territory' then screen='factions'; notice=''
