@@ -5,7 +5,7 @@ local function encode(v,depth)
  assert(depth<20,"depth")
  local t=type(v)
  if t=="boolean" then return v and "T" or "F" end
- if t=="number" then assert(v==math.floor(v) and math.abs(v)<1e12);return "N"..tostring(v)..";" end
+ if t=="number" then assert(v==math.floor(v) and math.abs(v)<1e12);return "N"..string.format("%.0f",v)..";" end
  if t=="string" then return "S"..#v..":"..v end
  assert(t=="table","type")
  local out={"{"}
@@ -46,6 +46,7 @@ local function integer(v,lo,hi) return type(v)=="number" and v==math.floor(v) an
 local function array(v,max)
  if type(v)~="table" or #v>max then return false end
  for k in pairs(v) do if not integer(k,1,#v) then return false end end
+ for i=1,#v do if v[i]==nil then return false end end
  return true
 end
 local function validate(s)
