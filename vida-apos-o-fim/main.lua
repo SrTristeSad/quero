@@ -10,6 +10,8 @@ local childSelected,childPage=1,1
 local historyPage=1
 local tradeGive,tradeTake,tradeQty=1,3,1
 local stopTrade=true
+local stopTerritory=true
+local regionSelected=1
 local factionSelected=1
 local campPage=1
 local scale,ox,oy=1,0,0
@@ -67,7 +69,7 @@ local function menu()
             local s=sim.decode(love.filesystem.read('save.txt')); if s then state=s; screen='game'; notice='' else notice='Não foi possível ler o salvamento.' end
         end)
     end
-    text('PROTÓTIPO 0.11  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
+    text('PROTÓTIPO 0.12  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
     text(notice,36,690,16,palette.danger,648,'center')
 end
 local function game()
@@ -324,8 +326,9 @@ end
 local function factionsScreen()
     local s=state; local F=sim.factions
     text('COMUNIDADES',22,22,30,palette.accent)
-    text('Assentamentos da região • Dia '..s.day,22,75,18,palette.muted)
-    button(455,60,243,42,'Meu assentamento',nil,function() screen='settlement'; campPage=1; notice='' end)
+    text('Dia '..s.day,22,75,18,palette.muted)
+    button(220,60,218,42,'Territórios',nil,function() screen='territory'; notice='' end)
+    button(450,60,248,42,'Meu assentamento',nil,function() screen='settlement'; campPage=1; notice='' end)
     for i,d in ipairs(F.defs) do
         local id=i; local n=s.factions[i]
         button(22,118+(i-1)*65,676,58,d.name,n.known==1 and (F.status(n)..' • População '..n.population) or 'Contato não estabelecido',function() factionSelected=id; notice='' end)
@@ -359,6 +362,39 @@ local function factionsScreen()
     end
     text(notice,22,770,16,palette.accent,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
+end
+local function territoryScreen()
+    local s=state; local T=sim.territory
+    text('TERRITÓRIOS',22,22,30,palette.accent)
+    text('Regiões de interesse das comunidades',22,75,16,palette.muted)
+    for i,d in ipairs(T.defs) do
+        local id=i; local n=s.territory.regions[i]
+        local subtitle=T.visible(s,i) and (T.ownerName(n)..' • Tensão '..n.tension..'/100') or 'Estabeleça contato com uma comunidade vizinha.'
+        button(22,115+(i-1)*65,676,58,d.name,subtitle,function() regionSelected=id; notice='' end)
+    end
+    local d=T.defs[regionSelected]; local n=s.territory.regions[regionSelected]
+    rect(palette.panel,22,330,676,410,8)
+    text(d.name,36,350,22,palette.accent,648)
+    if T.visible(s,regionSelected) then
+        text('Administração: '..T.ownerName(n),36,390,16,palette.text,648)
+        text('Recurso: '..d.label..' • Tensão: '..n.tension..'/100',36,425,16,palette.text,648)
+        text('Trégua: '..math.max(0,n.truce-s.day)..' dias • Disputas: '..n.disputes,36,460,16,palette.muted,648)
+        local function act(action)
+            local ok,msg=sim.territoryAction(s,regionSelected,action); notice=msg or (ok and 'Ação concluída.' or '')
+            if ok then save() end
+            if s.dead==1 then screen='game' end
+        end
+        if n.owner==4 then
+            text('Rendimento: 3 unidades por semana.',36,505,16,palette.accent)
+            button(36,550,648,55,'Devolver administração',nil,function() act('release') end)
+        else
+            button(36,510,648,55,'Mediar disputa','Reputação 20 com ambas • 4 alimentos + 4 águas',function() act('mediate') end)
+            button(36,575,648,55,'Negociar administração','Duas alianças • tensão até 30 • 10 materiais',function() act('steward') end)
+        end
+        text('As disputas são resolvidas pela simulação regional.',36,680,14,palette.muted,648)
+    else text('Ainda não há informações sobre esta região.',36,405,16,palette.muted,648) end
+    text(notice,22,770,16,palette.accent,676)
+    button(22,850,180,39,'Voltar',nil,function() screen='factions'; notice='' end)
 end
 local function tradeScreen()
     local s=state; local T=sim.trade; local active=T.active(s)
@@ -410,7 +446,7 @@ local function routineScreen()
     for i,v in ipairs(periods) do
         local days=v[1]
         button(22,330+(i-1)*65,676,55,v[2],'Avançar até '..days..' dias, com interrupções',function()
-            local result,msg=sim.fastForward(s,days,stopTrade)
+            local result,msg=sim.fastForward(s,days,stopTrade,stopTerritory)
             if result then
                 notice='Passaram '..math.floor(result.hours/24)..'d '..result.hours%24..'h. '..result.reason
                 if result.hours>0 then save() end
@@ -419,7 +455,8 @@ local function routineScreen()
         end)
     end
     button(22,598,676,40,'Pausar ao chegar caravana: '..(stopTrade and 'SIM' or 'NÃO'),nil,function() stopTrade=not stopTrade end)
-    text(notice,22,655,18,palette.accent,676)
+    button(22,647,676,40,'Pausar em mudanças territoriais: '..(stopTerritory and 'SIM' or 'NÃO'),nil,function() stopTerritory=not stopTerritory end)
+    text(notice,22,705,18,palette.accent,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
 end
 local function historyScreen()
@@ -461,7 +498,7 @@ end
 function love.draw()
     local sw,sh=g.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2
     g.clear(palette.bg); buttons={}; g.push(); g.translate(ox,oy); g.scale(scale)
-    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() elseif screen=='settlement' then settlementScreen() else game() end
+    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() elseif screen=='settlement' then settlementScreen() elseif screen=='territory' then territoryScreen() else game() end
     g.pop()
 end
 function love.mousepressed(x,y,b)
@@ -473,7 +510,7 @@ function love.keypressed(k)
     if screen=='create' and k=='backspace' then
         local b=utf8.offset(draft.name,-1); if b then draft.name=draft.name:sub(1,b-1) end
     elseif k=='escape' then
-        if screen=='settlement' then screen='factions'; notice=''
+        if screen=='settlement' or screen=='territory' then screen='factions'; notice=''
         elseif screen=='history' or screen=='inherit' then screen='family'; notice=''
         elseif screen=='breakup' then screen='people'; notice=''
         elseif screen=='people' or screen=='profile' or screen=='family' or screen=='routine' or screen=='farm' or screen=='trade' or screen=='factions' then screen='game'; notice=''
