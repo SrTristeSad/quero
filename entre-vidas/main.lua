@@ -10,6 +10,7 @@ end
 local s,selected,gender,orientation,notice=nil,1,"Homem",1,""
 local buttons={}
 local page,view=1,"people"
+local property=1
 local f
 local function text(v,x,y,w)
  love.graphics.setColor(.12,.16,.21);love.graphics.printf(tostring(v),x,y,w or 450)
@@ -31,7 +32,7 @@ end
 function love.draw()
  love.graphics.clear(.96,.96,.98);buttons={}
  local w,h=love.graphics.getDimensions()
- text("ENTRE VIDAS | Protótipo 0.4",24,20,500)
+ text("ENTRE VIDAS | Protótipo 0.5",24,20,500)
  if not s then
   text("Crie seu personagem adulto",24,70)
   button(24,110,240,"Gênero: "..gender,function() gender=gender=="Homem" and "Mulher" or "Homem" end)
@@ -52,7 +53,37 @@ function love.draw()
   if ok then selected=#s.people;page=math.ceil(selected/5);view="people";persist(s) end
  end)
  button(584,120,135,view=="family" and "Pessoas" or "Família",function() view=view=="family" and "people" or "family" end)
- if view=="economy" then
+ button(729,120,135,view=="city" and "Pessoas" or "Cidade",function() view=view=="city" and "people" or "city" end)
+ if view=="city" then
+  local home=sim.homes[s.city.home]
+  text("Moradia: "..home.name.." | "..home.district,24,178,460)
+  text("Custo semanal: R$ "..sim.housingCost(s).." | Imóveis: R$ "..sim.assets(s),24,200,460)
+  for i,h in ipairs(sim.homes) do
+   local idx=i
+   button(24,230+(i-1)*39,215,(property==i and "> " or "")..h.name,function() property=idx end)
+   text(h.district.." | "..(s.city.owned[i] and "Próprio" or "R$ "..h.rent.."/sem"),248,238+(i-1)*39,242)
+  end
+  local h=sim.homes[property]
+  text(h.name.." | "..h.rooms.." quarto(s) | Compra: R$ "..h.price,24,394,460)
+  button(24,423,140,"Mudar",function()
+   local ok,msg=sim.act(s,"move",property);notice=msg or "";if ok then persist(s) end
+  end)
+  button(174,423,140,"Comprar",function()
+   local ok,msg=sim.act(s,"buyhome",property);notice=msg or "";if ok then persist(s) end
+  end)
+  button(324,423,140,"Vender",function()
+   local ok,msg=sim.act(s,"sellhome",property);notice=msg or "";if ok then persist(s) end
+  end)
+  text("Locais sociais | Visitas: "..s.city.visits,24,476,460)
+  for i,place in ipairs(sim.places) do
+   local idx=i
+   local col=(i-1)%2;local row=math.floor((i-1)/2)
+   button(24+col*230,502+row*39,220,place.name.." | R$ "..place.cost,function()
+    local ok,msg=sim.act(s,"visit",idx);notice=msg or ""
+    if ok then selected=#s.people;page=math.ceil(selected/5);view="people";persist(s) end
+   end)
+  end
+ elseif view=="economy" then
   local fin=s.finance
   text("Carreira | XP: "..fin.xp,24,178,450)
   text("Emprego: "..(sim.jobs[fin.job] and sim.jobs[fin.job].name or "Sem emprego"),24,201,450)
@@ -68,7 +99,7 @@ function love.draw()
   button(24,480,220,"Pedir demissão",function() action("resign") end)
   button(254,480,220,"Pagar dívida",function() action("repay") end)
   text("Receitas: R$ "..fin.earned.." | Despesas: R$ "..fin.spent,24,527,460)
-  text("Custo básico semanal: R$ 200. Emprego usa uma ação/semana.",24,549,460)
+  text("Custo básico semanal: R$ "..sim.livingCost(s)..". Emprego usa uma ação.",24,549,460)
  elseif view=="family" then
   text("Família | "..#s.children.." filho(s)",24,180,450)
   if #s.plans>0 then text("Chegada prevista: semana "..s.plans[1].due,24,212,450) end
@@ -88,6 +119,7 @@ function love.draw()
  local n=s.people[selected]
  text(n.name.." | "..n.age.." anos",246,178,242)
  text(n.relation.." | "..n.personality,246,198,242)
+ text(n.district,24,516,210)
  text("Confiança: "..n.trust.." | Atração: "..n.attraction,246,220,242)
  local status=sim.status(s,selected)
  if #status>75 then status="Vários vínculos; consulte os contatos." end
@@ -100,8 +132,8 @@ function love.draw()
  button(246,490,220,"Pedir em casamento",function() action("marry") end)
  button(246,530,220,"Planejar família",function() action("family") end)
  end
- text("Vínculos: "..#sim.connections(s,0),24,577,210)
- text(notice,24,602,450)
+ if view~="city" then text("Vínculos: "..#sim.connections(s,0),24,577,210) end
+ text(notice,24,view=="city" and 625 or 602,450)
  text(saveError~="" and saveError or "Salvamento automático ativo.",24,h-30,w-48)
  local x=500; text(view=="economy" and "Extrato financeiro" or "Diário",x,178,w-x-20)
  local y=208
