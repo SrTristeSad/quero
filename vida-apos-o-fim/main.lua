@@ -3,6 +3,7 @@ local g=love.graphics
 local W,H=720,900
 local state,screen,notice='','menu',''
 local buttons,fonts={},{}
+local selected,page=1,1
 local scale,ox,oy=1,0,0
 local palette={bg={.075,.09,.10},panel={.12,.145,.155},border={.23,.27,.28},text={.91,.93,.90},muted={.60,.66,.65},accent={.69,.79,.53},danger={.9,.48,.40}}
 local function col(c) g.setColor(c) end
@@ -54,7 +55,7 @@ local function menu()
             local s=sim.decode(love.filesystem.read('save.txt')); if s then state=s; screen='game'; notice='' else notice='Não foi possível ler o salvamento.' end
         end)
     end
-    text('PROTÓTIPO 0.1  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
+    text('PROTÓTIPO 0.2  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
     text(notice,36,690,16,palette.danger,648,'center')
 end
 local function game()
@@ -69,15 +70,17 @@ local function game()
     if s.infected==1 then text('INFECTADO',478,185,12,palette.danger) end
     local resources={{'Alimento',s.food},{'Água',s.water},{'Remédio',s.medicine},{'Materiais',s.materials}}
     for i,v in ipairs(resources) do local x=22+(i-1)*171; rect(palette.panel,x,221,163,58,6); text(v[1],x+10,229,12,palette.muted); text(tostring(v[2]),x+10,245,22,palette.text) end
-    text(s.companion==1 and ('Companheira: Lia  •  Confiança '..s.trust..'%') or 'Companhia: você está sozinho',22,292,14,palette.muted)
+    text('Moradores: '..sim.people.count(s)..' / '..sim.people.capacity(s),22,292,14,palette.muted)
+    button(430,284,268,35,'Sobreviventes ('..#s.people..')',nil,function() screen='people'; page=1; notice='' end)
     if s.dead==1 then
         rect(palette.panel,22,326,676,300,8); text('FIM DA SUA HISTÓRIA',38,363,30,palette.danger,644,'center')
         text('Você sobreviveu até o dia '..s.day..'.',38,420,18,palette.text,644,'center')
         button(120,489,480,58,'Voltar ao início',nil,function() screen='menu'; notice='' end)
     elseif s.pending==1 then
         rect(palette.panel,22,326,676,300,8); text('ENCONTRO INESPERADO',36,340,22,palette.accent)
-        text('Lia, uma sobrevivente solitária, pede ajuda. Ela está cansada e não tem muitos recursos.',36,378,16,palette.text,648)
-        button(36,438,648,50,'Convidar para o abrigo','Uma companheira, mais consumo diário',function() action('invite',true) end)
+        local n=sim.people.get(s,s.encounter)
+        text(n.name..', '..n.age..' anos • '..n.job..' • '..n.trait..'\nConfiança: '..n.trust..'%. Você encontra essa pessoa durante a exploração.',36,378,16,palette.text,648)
+        button(36,438,648,50,'Convidar para o abrigo','Consumo diário de alimento e água',function() action('invite',true) end)
         button(36,495,648,50,'Compartilhar alimento','Consome 1 alimento',function() action('share',true) end)
         button(36,552,648,50,'Seguir sozinho',nil,function() action('leave',true) end)
     else
@@ -98,10 +101,40 @@ local function game()
     button(22,850,160,39,'Menu',nil,function() save(); screen='menu'; notice='' end)
     text('Salvamento automático após cada ação',195,861,12,palette.muted,503,'right')
 end
+local function peopleScreen()
+    local s=state
+    text('SOBREVIVENTES',22,20,30,palette.accent)
+    text('Moradores: '..sim.people.count(s)..' / '..sim.people.capacity(s)..'   •   Conhecidos: '..#s.people,22,65,16,palette.muted)
+    local count=#s.people
+    local maxpage=math.max(1,math.ceil(count/6)); page=math.min(page,maxpage)
+    for i=(page-1)*6+1,math.min(page*6,count) do
+        local n=s.people[i]; local id=n.id
+        local status=({camp='Abrigo',away='Fora do abrigo',dead='Falecido'})[n.status]
+        button(22,105+((i-1)%6)*58,676,53,n.name..' • '..n.age..' anos',n.job..' / '..status..' / Confiança '..n.trust..'%',function() selected=id; notice='' end)
+    end
+    button(22,460,160,36,'Anterior',nil,function() page=math.max(1,page-1) end)
+    button(538,460,160,36,'Próxima',nil,function() page=math.min(maxpage,page+1) end)
+    text(page..' / '..maxpage,200,469,14,palette.muted,320,'center')
+    local n=sim.people.get(s,selected)
+    if n then
+        rect(palette.panel,22,511,676,278,8)
+        text(n.name..' • '..n.job,36,524,22,palette.accent)
+        text('Personalidade: '..n.trait..'  /  Saúde: '..n.health..'%  /  Habilidade: '..n.skill,36,558,14,palette.text,648)
+        text('Relação: '..(n.bond==1 and 'Amizade' or 'Conhecido'),36,582,16,palette.muted)
+        if n.status=='camp' and s.dead==0 and s.pending==0 then
+            local function interact(a) local ok,msg=sim.interact(s,n.id,a); notice=msg or ''; if ok then save() end end
+            button(36,620,314,55,'Conversar','2 horas',function() interact('talk') end)
+            button(368,620,316,55,'Cuidar','1 medicamento',function() interact('help') end)
+            button(36,685,648,55,'Construir amizade','Requer 65% de confiança',function() interact('friend') end)
+        end
+    else text('Explore para encontrar outros sobreviventes.',22,540,16,palette.muted,676,'center') end
+    text(notice,22,803,14,palette.danger,676)
+    button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
+end
 function love.draw()
     local sw,sh=g.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2
     g.clear(palette.bg); buttons={}; g.push(); g.translate(ox,oy); g.scale(scale)
-    if screen=='menu' then menu() else game() end
+    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() else game() end
     g.pop()
 end
 function love.mousepressed(x,y,b)
@@ -109,4 +142,4 @@ function love.mousepressed(x,y,b)
     x=(x-ox)/scale; y=(y-oy)/scale
     for _,v in ipairs(buttons) do if x>=v.x and x<=v.x+v.w and y>=v.y and y<=v.y+v.h then v.fn(); return end end
 end
-function love.keypressed(k) if k=='escape' and screen=='game' then save(); screen='menu'; notice='' end end
+function love.keypressed(k) if k=='escape' then if screen=='people' then screen='game'; notice='' elseif screen=='game' then save(); screen='menu'; notice='' end end end
