@@ -49,6 +49,7 @@ function R.run(s,days,advance,stopTrade,stopTerritory)
         local visits=s.trade and s.trade.visits or 0
         local raids=s.settlement and s.settlement.raids or 0
         local regional=s.territory and s.territory.events or 0
+        local routeEvents=s.routes and s.routes.events or 0
         local political=s.politics and s.politics.events or 0
         local livestock=s.animals and s.animals.events or 0
         local outages=s.tech and s.tech.outages or 0
@@ -73,6 +74,7 @@ function R.run(s,days,advance,stopTrade,stopTerritory)
         if s.animals and s.animals.events>livestock then result.reason='Os animais precisam de suprimentos.'; break end
         if s.politics and s.politics.events>political then result.reason='A liderança ou a eleição do assentamento mudou.'; break end
         if stopTerritory and s.territory and s.territory.events>regional then result.reason='A situação territorial da região mudou.'; break end
+        if stopTrade and s.routes and s.routes.events>routeEvents then result.reason='Uma rota comercial precisa de atenção.'; break end
         if stopTrade and s.trade and s.trade.visits>visits then result.reason='Uma caravana chegou ao abrigo.'; break end
     end
     return result
