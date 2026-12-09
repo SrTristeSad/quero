@@ -65,7 +65,8 @@ end
 function P.meet(s)
     P.init(s)
     if s.pending==1 then return P.get(s,s.encounter) end
-    local n,id=population.visit(s.people,math.random)
+    local reserved=s.households and require('households').reserved(s) or 0
+    local n,id=population.visit(s.people,math.random,reserved)
     if id then n=new(id); s.people[id]=n end
     if n then s.encounter=n.id; s.pending=1 end
     return n
