@@ -13,8 +13,11 @@ C.places={
  {name="Bar",district="Centro",cost=50,relation="Conhecido(a)"},
  {name="Clube social",district="Mirante",cost=90,relation="Conhecido(a)"}
 }
-function C.init(s)
+function C.resetPlayer(s)
  s.city={home=1,owned={false,false,false,false},visits=0,lastPlace=0}
+end
+function C.init(s)
+ C.resetPlayer(s)
  for i,n in ipairs(s.people) do n.district=i<=2 and "Vila Nova" or "Centro";n.place=0 end
 end
 function C.housingCost(s)
