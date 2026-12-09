@@ -1,4 +1,4 @@
-# Vidas Infinitas 0.10
+# Vidas Infinitas 0.10.1
 
 Simulador de vida com elementos de RPG, em Lua e LÖVE2D.
 
@@ -68,3 +68,8 @@ Modo retrato para proporções estreitas, com navegação entre conteúdo, diár
 - presentation.lua: aparência, conquistas e família.
 - avatar.lua: desenho vetorial dos retratos.
 - test_presentation.lua: regressões.
+
+## Estabilização (0.10.1)
+O salvamento usa um codec de dados limitado, sem execução de código, que rejeita conteúdo excedente, chaves duplicadas, números inválidos e campos básicos ausentes. A partida anterior válida é mantida em life.backup; um arquivo principal corrompido é preservado em life.corrupt (ou nome numerado) antes de ser substituído. A recuperação tenta o backup automaticamente. O carregamento está protegido contra erros de decodificação. A validação estrutural é básica, não cobre todos os campos das extensões. Corrigido o destaque de botões no modo retrato e o isolamento do estado gráfico dos avatares.
+
+Para executar todas as suítes: `lua run_tests.lua` (ou `texlua run_tests.lua`). Para empacotar o jogo no formato .love, use `python build.py` e abra Vidas-Infinitas.love com LÖVE 11.5. O empacotador inclui somente módulos de execução; não inclui dados pessoais nem partidas. Não há APK. Testes locais isolados de codec e armazenamento realizados; a suíte completa da versão publicada e a validação gráfica continuam pendentes.

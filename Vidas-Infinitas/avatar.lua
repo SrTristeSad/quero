@@ -6,7 +6,7 @@ local shirts={{.23,.43,.67},{.34,.60,.48},{.68,.34,.37},{.54,.38,.69},{.82,.58,.
 function M.draw(person,x,y,size)
  local g=love.graphics; local a=person.appearance or {skin=1,hair=1,style=1,shirt=1}
  local skin=skins[a.skin] or skins[1]; local hair=hairs[a.hair] or hairs[1]
- g.push(); g.translate(x,y); g.scale(size/100)
+ g.push('all'); g.translate(x,y); g.scale(size/100)
  g.setColor(.89,.92,.96); g.rectangle('fill',0,0,100,100,15,15)
  g.setColor(shirts[a.shirt] or shirts[1]); g.ellipse('fill',50,100,37,28)
  g.setColor(skin); g.rectangle('fill',42,62,16,20,5,5)

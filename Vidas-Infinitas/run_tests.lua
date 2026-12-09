@@ -1,0 +1,10 @@
+-- Run from the project directory with Lua 5.1+ or texlua.
+local files={'tests.lua','test_family.lua','test_economy.lua','test_career.lua','test_wellness.lua','test_social.lua','test_events.lua','test_world.lua','test_enterprise.lua','test_presentation.lua','test_stability.lua'}
+local failed=0
+for _,file in ipairs(files) do
+ print('=== '..file..' ===')
+ local ok,err=pcall(dofile,file)
+ if not ok then failed=failed+1; print('FAIL: '..tostring(err)) end
+end
+print('Suites: '..#files..' | Failed: '..failed)
+if failed>0 then os.exit(1) end

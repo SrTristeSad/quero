@@ -1,5 +1,6 @@
 local sim=require('presentation')
 local avatar=require('avatar')
+local store=require('save_store')
 local s,tab,selected,notice,offset='','Vida',1,'',0
 local buttons,fonts={},{}
 local careerPage,jobPage=1,1
@@ -13,15 +14,16 @@ local mobile=false
 local mobileScreen='Conteúdo'
 local legacyPage,childPage,historyPage=1,1,1
 local scale,ox,oy=1,0,0
+local hoverDx,hoverDy=0,0
 local C={bg={.94,.95,.97},white={1,1,1},ink={.12,.17,.23},muted={.38,.44,.51},line={.86,.89,.92},accent={.13,.38,.72},pale={.89,.93,.99},green={.13,.57,.39},red={.78,.25,.29},gold={.84,.57,.18}}
 local function color(c) love.graphics.setColor(c) end
 local function rect(x,y,w,h,c,r) color(c); love.graphics.rectangle('fill',x,y,w,h,r or 0,r or 0) end
 local function text(t,x,y,size,c,w,align) love.graphics.setFont(fonts[size] or fonts[14]); color(c or C.ink); if w then love.graphics.printf(tostring(t),x,y,w,align or 'left') else love.graphics.print(tostring(t),x,y) end end
-local function save() local ok=love.filesystem.write('life.save',sim.encode(s)); if not ok then notice='Não foi possível salvar.' end return ok end
+local function save() local ok,msg=store.save(love.filesystem,sim,s); if not ok then notice=msg end; return ok end
 local function act(id,arg) local ok,msg=sim.act(s,id,arg); notice=msg; if ok then save() end end
 local function btn(x,y,w,h,title,fn,enabled,primary)
  if enabled==nil then enabled=true end
- local mx,my=love.mouse.getPosition(); mx,my=(mx-ox)/scale,(my-oy)/scale
+ local mx,my=love.mouse.getPosition(); mx,my=(mx-ox)/scale-hoverDx,(my-oy)/scale-hoverDy
  local hover=enabled and mx>=x and mx<=x+w and my>=y and my<=y+h
  rect(x,y,w,h,not enabled and C.line or primary and (hover and {.10,.31,.60} or C.accent) or hover and C.pale or {.96,.97,.98},8)
  text(title,x+8,y+(h-17)/2,14,not enabled and C.muted or primary and C.white or C.ink,w-16,'center')
@@ -33,7 +35,13 @@ local function bar(x,y,w,label,v,c) text(label,x,y,14); text(v..'/100',x,y,12,C.
 local function newlife() s=sim.new(); tab='Vida'; selected=1; offset=0; notice='Uma nova vida começou.'; save() end
 function love.load()
  math.randomseed(os.time()); for _,i in ipairs({12,14,16,20,24,32,44}) do fonts[i]=love.graphics.newFont(i) end
- local saved=love.filesystem.read('life.save'); s=saved and sim.decode(saved) or nil; if not s then newlife() end
+ local loaded,source=store.load(love.filesystem,sim)
+ if loaded then
+  s=loaded
+  if source=='backup' then notice='Partida recuperada da cópia de segurança.' end
+ elseif source=='corrupt' then
+  s=sim.new(); notice='Salvamento danificado. Nova sessão sem sobrescrever os dados originais.'
+ else newlife() end
 end
 local function home()
  text('Seu personagem',302,180,24); text('Cada ano traz novas possibilidades.',302,214,14,C.muted)
@@ -357,11 +365,11 @@ local function desktopDraw()
  if tab=='Vida' then home() elseif tab=='Carreira' then career() elseif tab=='Pessoas' then social() elseif tab=='Saúde' then health() elseif tab=='Finanças' then finance() elseif tab=='Moradia' then residence() elseif tab=='Legado' then legacy() else text('Começar outra vida?',302,190,24); text('A partida atual será substituída. Esta ação não pode ser desfeita.',302,240,16,C.muted,430); btn(302,310,208,42,'Confirmar',newlife,true,true); btn(520,310,212,42,'Cancelar',function() tab='Vida' end,true) end
  panel(762,92,314,565); text('Diário de vida',780,114,24); text('Os acontecimentos mais recentes',780,150,12,C.muted)
  local y=183; for i,e in ipairs(s.log) do local _,lines=fonts[14]:getWrap(e.text,278); local h=#lines*18+39; if y+h>642 then break end; text(e.age..' anos',780,y,12,C.accent); text(e.text,780,y+19,14,C.ink,278); rect(780,y+h-8,278,1,C.line); y=y+h end
- text(notice~='' and notice or 'Protótipo 0.10 • Salvamento automático',24,674,14,C.muted,1052)
+ text(notice~='' and notice or 'Protótipo 0.10.1 • Salvamento automático',24,674,14,C.muted,1052)
 end
 local function shifted(dx,dy,draw)
  local first=#buttons+1
- love.graphics.push(); love.graphics.translate(dx,dy); draw(); love.graphics.pop()
+ love.graphics.push(); love.graphics.translate(dx,dy); hoverDx,hoverDy=dx,dy; draw(); hoverDx,hoverDy=0,0; love.graphics.pop()
  for i=first,#buttons do local b=buttons[i]; b.x=b.x+dx; b.y=b.y+dy end
 end
 local function phoneDraw()

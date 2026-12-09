@@ -93,26 +93,10 @@ function M.advance(s)
  if s.health<=0 or s.age>=105 or (s.age>=80 and chance((s.age-79)/180)) then s.alive=false; s.actions=0; log(s,'Sua vida chegou ao fim aos '..s.age..' anos.') else log(s,'Você completou '..s.age..' anos.') end
  return true
 end
-function M.encode(v)
- if type(v)=='table' then local p={'{'}; for k,x in pairs(v) do p[#p+1]='['..M.encode(k)..']='..M.encode(x)..',' end; p[#p+1]='}'; return table.concat(p) end
- if type(v)=='string' then return string.format('%q',v) end
- if type(v)=='boolean' or type(v)=='number' then return tostring(v) end
- error('Tipo inválido')
-end
--- Save uses a limited data parser, never executes a save file as Lua code.
-function M.decode(str)
- local pos=1
- local function ws() local _,e=str:find('^%s*',pos); pos=(e or pos-1)+1 end
- local function token(c) ws(); assert(str:sub(pos,pos)==c,'token'); pos=pos+1 end
- local parse
- parse=function(depth)
-  assert(depth<40,'depth'); ws(); local c=str:sub(pos,pos)
-  if c=='{' then local t={}; token('{'); ws(); while str:sub(pos,pos)~='}' do token('['); local k=parse(depth+1); token(']'); token('='); t[k]=parse(depth+1); token(','); ws() end; token('}'); return t
-  elseif c=='"' then pos=pos+1; local out={}; while true do local x=str:sub(pos,pos); assert(x~='','string'); pos=pos+1; if x=='"' then break end; if x=='\\' then local y=str:sub(pos,pos); pos=pos+1; local map={n='\n',r='\r',t='\t',['\\']='\\',['"']='"'}; assert(map[y],'escape'); x=map[y] end; out[#out+1]=x end; return table.concat(out)
-  elseif str:sub(pos,pos+3)=='true' then pos=pos+4; return true
-  elseif str:sub(pos,pos+4)=='false' then pos=pos+5; return false
-  else local a,b=str:find('^%-?%d+',pos); assert(a,'number'); local n=tonumber(str:sub(a,b)); pos=b+1; return n end
- end
- local ok,v=pcall(parse,0); if ok and type(v)=='table' and v.version==1 and type(v.npcs)=='table' and type(v.log)=='table' and type(v.age)=='number' and type(v.name)=='string' and type(v.actions)=='number' then return v end
+local codec=require('save_codec')
+M.encode=codec.encode
+function M.decode(raw)
+ local value=codec.decode(raw)
+ if codec.validLife(value,#jobs) then return value end
 end
 return M
