@@ -106,7 +106,7 @@ local function menu()
         sound.set((sound.mode+1)%3); love.filesystem.write('audio.txt',tostring(sound.mode))
     end)
     text(saveWarning~='' and saveWarning or notice,22,760,16,palette.danger,676)
-    text('VERSÃO 0.23  •  LÖVE 2D',22,850,12,palette.muted,676,'center')
+    text('VERSÃO 0.24  •  LÖVE 2D',22,850,12,palette.muted,676,'center')
 end
 local function newconfirmScreen()
     text('NOVA HISTÓRIA',22,100,30,palette.accent,676,'center')
@@ -216,7 +216,7 @@ local function peopleScreen()
         local n=roster[i]; local id=n.id
         local status=({camp='Abrigo',away='Fora do abrigo',dead='Falecido'})[n.status]
         local y=105+((i-1)%6)*58
-        button(22,y,676,53,n.name..' • '..n.age..' anos',n.job..' / '..status..' / Confiança '..n.trust..'%',function() selected=id; notice='' end)
+        button(22,y,676,53,n.name..' • '..n.age..' anos',(n.age<18 and 'Menor de idade' or n.job)..' / '..status..' / Confiança '..n.trust..'%',function() selected=id; notice='' end)
         art.portrait(g,npcKey(n),648,y+4,45,n.age,n.status=='dead')
     end
     button(22,460,160,36,'Anterior',nil,function() page=math.max(1,page-1) end)
@@ -228,14 +228,23 @@ local function peopleScreen()
     end
     if n then
         rect(palette.panel,22,511,676,278,8)
-        text(n.name..' • '..n.job,36,524,22,palette.accent)
+        text(n.name..' • '..(n.age<18 and 'Em crescimento' or n.job),36,524,22,palette.accent)
         text('Personalidade: '..n.trait..'  /  Saúde: '..n.health..'%  /  Habilidade: '..n.skill,36,558,14,palette.text,648)
-        text('Relação: '..sim.people.relation(n)..'  •  Afinidade: '..n.affinity..'%  •  '..(n.interest==1 and 'Aberto a romance' or 'Só amizade'),36,582,14,palette.muted,648)
+        local partnerId,pair=sim.households.partner(s,n.id)
+        local parents=s.households.parents[n.id]
+        local relation=n.age<18 and 'Em crescimento' or sim.people.relation(n)
+        if partnerId then relation='União com '..P.get(s,partnerId).name..(pair.due>0 and (' • Nascimento em '..math.max(0,pair.due-s.day)..' dias') or '') end
+        if parents then relation=relation..' • Pais: '..P.get(s,parents.a).name..' e '..P.get(s,parents.b).name end
+        text(relation,36,582,14,palette.muted,648)
         if n.status=='camp' and s.dead==0 and s.pending==0 then
             local function interact(a) local ok,msg=sim.interact(s,n.id,a); notice=msg or ''; if ok then save() end end
             button(36,620,314,55,'Conversar','2 horas',function() interact('talk') end)
             button(368,620,316,55,'Cuidar','1 medicamento',function() interact('help') end)
-            if n.kin==1 then
+            if n.age<18 then
+                text('Este morador ainda está crescendo.',36,690,16,palette.muted,648)
+            elseif partnerId then
+                text('Este morador tem sua própria união.',36,690,16,palette.muted,648)
+            elseif n.kin==1 then
                 text('Este sobrevivente faz parte da família.',36,690,16,palette.muted,648)
             elseif n.bond~=1 then
                 button(36,680,648,52,'Construir amizade','Requer 65% de confiança',function() interact('friend') end)
@@ -460,9 +469,9 @@ local function settlementScreen()
         button(366,146,332,55,'Reforçar defesas', (4+c.defense)..' materiais • +1 defesa',function() act('defense') end)
         button(22,213,676,52,'Regra: '..S.policies[c.policy],'Clique para alternar. Reserva prioriza alimentos e água.',function() act('policy',nil,c.policy%#S.policies+1) end)
         button(22,277,676,52,'Procurar novos moradores','Abre um encontro se houver vaga.',function() act('recruit') end)
-        text('DIVISÃO DE TAREFAS',22,350,18,palette.accent)
+        text('DIVISÃO DE TAREFAS • ADULTOS',22,350,18,palette.accent)
         local residents={}
-        for _,n in ipairs(s.people) do if n.status=='camp' then residents[#residents+1]=n end end
+        for _,n in ipairs(s.people) do if n.status=='camp' and n.age>=18 then residents[#residents+1]=n end end
         local maxpage=math.max(1,math.ceil(#residents/5)); campPage=math.min(campPage,maxpage)
         for i=(campPage-1)*5+1,math.min(campPage*5,#residents) do
             local n=residents[i]; local id=n.id; local y=385+((i-1)%5)*59
