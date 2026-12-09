@@ -1,4 +1,4 @@
-VIDA APÓS O FIM — Protótipo 0.9
+VIDA APÓS O FIM — Protótipo 0.10
 
 Como jogar no Windows:
 1. Instale LÖVE 11.5: https://love2d.org/
@@ -14,6 +14,7 @@ main.lua: interface e integração com LÖVE.
 character.lua: criação, atributos, XP, níveis e especializações por profissão.
 family.lua: planejamento familiar, chegada de filhos, cuidados, educação e atributos herdáveis.
 people.lua: sobreviventes procedurais, necessidades, confiança, amizade e atividades diárias.
+factions.lua: assentamentos, produção, população, liderança e diplomacia.
 trade.lua: caravanas, escambo, estoque e preços por escassez.
 legacy.lua: sucessão, parentescos e histórico das gerações.
 farm.lua: produção diária, horta, captação de água e sazonalidade.
@@ -40,3 +41,5 @@ Novidades 0.7: menu Produção, horta e captação de água com níveis 1–5 li
 Novidades 0.8: ao morrer, é possível continuar como filho adulto (18+) vivo da geração atual. O calendário, recursos, construções e NPCs são mantidos; atributos e educação do sucessor determinam a nova ficha. Os vínculos românticos anteriores não são herdados; os pais registrados e parceiros ativos anteriores são identificados como familiares, sem romance. Irmãos permanecem no abrigo. Antecessores deixam de consumir recursos como dependentes e ficam no registro familiar. O histórico registra nome, idade e dia de falecimento. A morte por velhice aos 95 anos é uma regra simplificada e provisória. V7 lê V1–V6. Ainda não há sucessão por menores, filhos de NPCs independentes ou árvore genealógica gráfica; registros limitados a 1000.
 
 Novidades 0.9: caravanas itinerantes com estoque próprio chegam pela primeira vez dois dias após o início (ou migração de uma partida antiga), permanecem dois dias e retornam após 5–7 dias. Escambo sem moeda entre alimento, água, medicamentos e materiais, com quantidades de 1–10, preços marginais por escassez, margem comercial e influência do carisma. Cada troca leva uma hora e transfere recursos reais entre os estoques. O avanço de tempo tem opção de parar na chegada da caravana. V8 lê V1–V7, inicializando o comércio ausente. Ainda não há facções, rotas físicas ou moeda; as caravanas são entidades comerciais abstratas.
+
+Novidades 0.10: três assentamentos regionais independentes, com especialidades, estoques, consumo, crescimento populacional, ataques abstratos de infectados, defesa e renovação anual de liderança. A interface Comunidades permite estabelecer contato, doar recursos, reforçar defesas e negociar alianças; há limite de uma interação diária por assentamento. Alianças oferecem dois alimentos e duas águas por semana se houver excedente. Reputação e alianças pertencem ao abrigo e persistem na sucessão. V9 aceita V1–V8, inicializando assentamentos ausentes. Populações são agregadas, não NPCs individuais; não existem ainda guerras entre comunidades, mapa territorial ou fundação de novos assentamentos.
