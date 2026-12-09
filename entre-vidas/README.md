@@ -59,3 +59,10 @@ Próximas etapas: preferências românticas individuais, compatibilidade, interf
 Limitações: preferências iniciais dos NPCs são distribuídas deterministicamente por índice, não por biografia. O perfil não simula gostos em múltiplos hobbies nem mudança espontânea das preferências. Testes de integração acrescentados; execução completa e validação visual ainda pendentes.
 
 Próxima etapa: reformular a interface, navegação, legibilidade, responsividade e feedback das escolhas.
+
+
+0.12: interface redesenhada em tema claro, menu lateral persistente, indicadores de semana, saldo, dívida e ações, painel inicial da vida, oito áreas de navegação, fichas de contatos com abas de perfil/memórias/gostos, diário, barras de atributos, feedback de ações, confirmação de nova vida e áreas com rolagem. Em janelas largas, o diário aparece em uma coluna independente; em janelas menores, fica no final do conteúdo. A escala visual preserva o layout mínimo virtual de 900 x 620. Espaço avança a semana; Escape cancela a confirmação de nova vida. O formato de save não foi alterado nesta etapa.
+
+Validação: o módulo ui.lua foi copiado para o ambiente local e seu hash Git corresponde ao blob publicado. A sintaxe foi verificada com texluac e um teste com funções gráficas simuladas em texlua passou em cinco tamanhos, cobrindo escala, áreas de clique recortadas, controles desativados e limites de rolagem. O arquivo tests_ui.lua contém um teste de navegação integrado, ainda não executado porque o ambiente local não resolve github.com. A interface real não foi renderizada no LÖVE nesta sessão. A adaptação de layout por escala não equivale a uma interface móvel nativa.
+
+Próxima etapa: executar a suíte integrada, corrigir regressões e balancear economia, progressão e relacionamentos antes da adaptação móvel.
