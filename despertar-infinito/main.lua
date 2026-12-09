@@ -11,6 +11,11 @@ local R=require("src.romance")
 local Family=require("src.family")
 local Life=require("src.lifecycle")
 local Save=require("src.save")
+local Character=require("src.character")
+local Dashboard=require("src.dashboard")
+local utf8=require("utf8")
+local draft,draftSlot,draftError,draftFocus
+local journal,journalScreen,journalOffset={},false,0
 local slot,slotMenu,slotRows,saveError=nil,true,{},nil
 local succession,lifeEvent,generation=nil,nil,1
 local families,familyScreen,familyIndex,familyEvent
@@ -92,7 +97,10 @@ local function tick(used)
     end
     for _,adult in ipairs(grown) do F.init(adult);City.init(adult);npcs[#npcs+1]=adult end
     F.tick(market,love.math.random)
+    for _,event in ipairs(events) do Character.record(journal,world.month,player.name,"Familia",event) end
     local deaths=Life.sweep(families,guilds,people(),world.month,love.math.random)
+    for _,event in ipairs(deaths) do Character.record(journal,world.month,player.name,"Mundo",event) end
+    for _,event in ipairs(world.history) do if event.status=="rupture" and event.closedMonth==world.month then Character.record(journal,world.month,player.name,"Mundo","Ruptura rank "..event.rank.." em "..City.find(cities,event.cityId).name) end end
     if #deaths>0 then lifeEvent=deaths[#deaths] end
     for i=#npcs,1,-1 do if npcs[i].dead then table.remove(npcs,i) end end
     socialTarget=math.max(1,math.min(socialTarget,#npcs))
@@ -120,7 +128,8 @@ end
 local function advance(action)
     if succession then return end
     if (action=="social" or action=="romance") and #npcs==0 then message="Nao ha outros adultos disponiveis.";return end
-    if action=="family" then familyScreen=true;familyIndex=1;return
+    if action=="journal" then journalScreen=true;journalOffset=0;return
+    elseif action=="family" then familyScreen=true;familyIndex=1;return
     elseif action=="romance" then romanceScreen=true;romanceTarget=1;romanceIndex=1;return
     elseif action=="social" then socialScreen=true;socialTarget=1;socialIndex=1;return
     elseif action=="city" then cityScreen=true;cityIndex=1;return
@@ -165,18 +174,21 @@ local function advance(action)
     tick()
 end
 local function resetScreens()
-    shop=false;guildScreen=false;careerScreen=false;cityScreen=false;socialScreen=false;romanceScreen=false;familyScreen=false
+    shop=false;guildScreen=false;careerScreen=false;cityScreen=false;socialScreen=false;romanceScreen=false;familyScreen=false;journalScreen=false;journalOffset=0
     shopIndex=1;guildIndex=1;careerIndex=1;cityIndex=1;socialTarget=1;socialIndex=1;romanceTarget=1;romanceIndex=1;familyIndex=1
 end
-local function newGame()
+local function newGame(profile)
     resetScreens();succession=nil;battle=nil;lifeEvent=nil;familyEvent=nil;generation=1;teamMode=false
-    player=P.new("Jogador",{civilian=true})
+    player=P.new(profile.name,{civilian=true})
+    R.init(player,profile.gender,profile.preference)
+    player.cityId=profile.cityId
     npcs={P.new("Lia",{civilian=true}),P.new("Caio",{civilian=true}),P.new("Nina",{civilian=true})}
     P.awaken(npcs[2],love.math.random)
     guilds=G.new()
     market=F.new()
     cities=City.new()
     for i,person in ipairs(people()) do F.init(person);City.init(person);S.init(person,i,love.math.random);Family.init(person) end
+    player.interests=profile.interests
     families=Family.new(#npcs+2)
     npcs[2].cityId=2;npcs[3].cityId=3
     R.init(npcs[1],"Feminino","Todos")
@@ -185,15 +197,16 @@ local function newGame()
     world=D.new(love.math.random)
     world.cityIds={1,2,3}
     world.mortality=true
-    D.spawn(world,love.math.random,1).cityId=1
+    D.spawn(world,love.math.random,1).cityId=player.cityId
     D.spawn(world,love.math.random,2)
     selected=1
     message="Sua vida comeca antes do despertar."
+    journal={};Character.record(journal,0,player.name,"Vida","Inicio da vida adulta em "..City.find(cities,player.cityId).name..".")
 end
 local function snapshot()
     return {version=Save.version,player=player,npcs=npcs,world=world,market=market,cities=cities,guilds=guilds,families=families,
         generation=generation,succession=succession,battle=battle,teamMode=teamMode,selected=selected,lifeEvent=lifeEvent,
-        familyEvent=familyEvent,message=message,rng=love.math.getRandomState()}
+        familyEvent=familyEvent,message=message,journal=journal,rng=love.math.getRandomState()}
 end
 local function persist()
     if not slot or slotMenu then return true end
@@ -219,9 +232,20 @@ local function openSlot(i)
         teamMode=state.teamMode or false
         selected=math.max(1,math.min(state.selected or 1,#world.open))
         lifeEvent,familyEvent,message=state.lifeEvent,state.familyEvent,state.message or "Partida carregada."
-    elseif reason=="Vazio" then newGame()
+        journal=state.journal or {}
+    elseif reason=="Vazio" then
+        draft=Character.draft();draftSlot=i;draftError=nil;draftFocus=1
+        love.keyboard.setTextInput(true);return
     else saveError=reason;return end
     slot=i;slotMenu=false;saveError=nil;persist()
+end
+local function startDraft()
+    local profile,err=Character.validate(draft,S.interests)
+    if not profile then draftError=err;return end
+    local existing,reason=Save.load(love.filesystem,draftSlot)
+    if existing or reason~="Vazio" then draftError="Este espaco nao esta mais vazio.";return end
+    newGame(profile);slot=draftSlot;slotMenu=false;draft=nil;draftSlot=nil;draftError=nil;saveError=nil
+    love.keyboard.setTextInput(false);persist()
 end
 local function openMenu()
     if not persist() then return end
@@ -575,8 +599,9 @@ local function inherit()
     for i,p in ipairs(npcs) do if p==heir then table.remove(npcs,i);break end end
     player=heir;generation=generation+1;succession=nil
     battle=nil;shop=false;guildScreen=false;careerScreen=false;cityScreen=false;socialScreen=false;romanceScreen=false;familyScreen=false
-    teamMode=false;socialTarget=1;romanceTarget=1;guildIndex=1
+    teamMode=false;socialTarget=1;romanceTarget=1;guildIndex=1;journalScreen=false;journalOffset=0
     message="Nova geracao: "..player.name..". Seus niveis e habilidades foram preservados."
+    Character.record(journal,world.month,player.name,"Vida",message)
 end
 local function drawSuccession(g)
     g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
@@ -605,8 +630,114 @@ local function drawSlots(g)
     end
     g.print("Cada partida possui duas copias alternadas de seguranca.",30,460)
 end
+local function drawDraft(g)
+    g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
+    g.print("NOVA VIDA | Crie seu personagem",30,30)
+    g.print("Comece aos 18 anos, como civil. Seus poderes serao descobertos no jogo.",30,65)
+    local cityNames={"Nova Aurora","Porto Arcano","Vale Cinzento"}
+    local rows={"Nome: "..draft.name..(draftFocus==1 and "|" or ""),"Identidade: "..draft.gender,
+        "Preferencia romantica: "..draft.preference,"Cidade inicial: "..cityNames[draft.cityId],
+        "Interesse 1: "..S.interests[draft.interest1],"Interesse 2: "..S.interests[draft.interest2],"Iniciar vida","Cancelar"}
+    for i,label in ipairs(rows) do
+        local y=110+(i-1)*48
+        g.setColor(draftFocus==i and 0.24 or 0.14,0.22,0.34);g.rectangle("fill",30,y,math.min(700,g.getWidth()-60),42,5,5)
+        g.setColor(1,1,1);g.print(label,44,y+11)
+    end
+    g.setColor(0.9,0.94,1);g.print("Digite o nome. Setas selecionam e alteram; Enter confirma.",30,520)
+    if draftError then g.setColor(1,0.55,0.5);g.printf(draftError,30,555,g.getWidth()-60) end
+end
+local function draftChange(delta)
+    if draftFocus==2 then draft.gender=Character.cycle(Character.genders,draft.gender,delta)
+    elseif draftFocus==3 then draft.preference=Character.cycle(Character.preferences,draft.preference,delta)
+    elseif draftFocus==4 then draft.cityId=(draft.cityId-1+delta)%3+1
+    elseif draftFocus==5 or draftFocus==6 then
+        local key=draftFocus==5 and "interest1" or "interest2"
+        local other=draftFocus==5 and draft.interest2 or draft.interest1
+        repeat draft[key]=(draft[key]-1+delta)%#S.interests+1 until draft[key]~=other
+    end
+end
+local function cancelDraft()
+    draft=nil;draftSlot=nil;draftError=nil;love.keyboard.setTextInput(false)
+end
+local function drawJournal(g)
+    g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
+    g.print("DIARIO DE VIDA | "..#journal.." registros | Esc: voltar",24,25)
+    g.print("Setas cima/baixo para navegar. Historico mais recente primeiro.",24,57)
+    for i=1,8 do
+        local e=journal[#journal-journalOffset-i+1]
+        if e then
+            local y=90+(i-1)*69
+            g.setColor(0.12,0.17,0.25);g.rectangle("fill",24,y,g.getWidth()-48,62,5,5)
+            g.setColor(0.65,0.78,1);g.print("Mes "..e.month.." | "..e.name.." | "..e.kind,36,y+5)
+            g.setColor(0.9,0.94,1);g.printf(e.text,36,y+26,g.getWidth()-72)
+        end
+    end
+end
+local function panel(g,p)
+    g.setColor(0.12,0.16,0.23);g.rectangle("fill",p.x,p.y,p.w,p.h,8,8)
+end
+local function drawDashboard(g)
+    local l=Dashboard.layout(g.getWidth())
+    g.clear(0.07,0.09,0.13)
+    g.setColor(0.64,0.78,1);g.print("DESPERTAR INFINITO  /  Geracao "..generation,20,18)
+    g.setColor(0.94,0.96,1);g.print(player.name.."  |  "..player.age.." anos  |  "..status(player),20,54)
+    local city=City.find(cities,player.cityId)
+    g.print(city.name.."  |  Mes "..world.month.."  |  "..R.status(player),20,82)
+    g.print("Creditos "..player.money.."  |  Divida "..player.debt.."  |  "..F.job(player.job).name,20,110)
+    panel(g,l.left);panel(g,l.center);panel(g,l.right)
+    g.setColor(0.65,0.78,1);g.print("ATIVIDADES",l.left.x+12,163)
+    for _,b in ipairs(l.buttons) do
+        g.setColor(b.action.id=="wait" and 0.24 or 0.17,0.25,0.36);g.rectangle("fill",b.x,b.y,b.w,b.h,4,4)
+        g.setColor(1,1,1);g.print(b.action.key.."  "..b.action.label,b.x+8,b.y+4)
+    end
+    local x,w=l.center.x+12,l.center.w-24
+    g.setColor(0.65,0.78,1);g.print("SUA HISTORIA",x,165)
+    g.setColor(0.93,0.95,1)
+    g.printf(message or "",x,195,w)
+    local skill=player.activeAbility and player.abilities[player.activeAbility]
+    g.setColor(0.65,0.78,1);g.print("PERFIL",x,265)
+    g.setColor(0.93,0.95,1)
+    g.printf("Classe: "..(player.class or "Civil").." | Afinidade: "..(player.affinity or "-").." | Talento: "..(player.talent or "-"),x,290,w)
+    g.printf("FOR "..player.strength.."   MANA "..player.mana.."   RES "..player.endurance,x,342,w)
+    g.printf("XP: "..player.xp.."/"..(player.awakened and P.required(player.level) or 0).." | "..(skill and player.activeAbility.." Nv. "..skill.level or "Sem habilidade"),x,369,w)
+    g.setColor(0.65,0.78,1);g.print("ULTIMOS REGISTROS",x,413)
+    for i=1,3 do
+        local e=journal[#journal-i+1]
+        if e then
+            g.setColor(0.54,0.69,0.91);g.print("Mes "..e.month.." | "..e.kind,x,438+(i-1)*60)
+            g.setColor(0.93,0.95,1);g.printf(e.text,x,459+(i-1)*60,w)
+        end
+    end
+    local rx=l.right.x+12
+    g.setColor(0.65,0.78,1);g.print("PORTAIS",rx,165)
+    g.setColor(0.93,0.95,1)
+    local d=world.open[selected]
+    if d then
+        g.print("#"..d.id.."  | Rank "..d.rank.."  | "..selected.."/"..#world.open,rx,195)
+        g.printf(d.biome,rx,222,276)
+        g.printf("Cidade: "..City.find(cities,d.cityId).name,rx,250,276)
+        g.printf("Chefe: "..d.boss,rx,278,276)
+        g.print("Prazo: "..(d.expires-world.month).." meses",rx,309)
+        g.print("Recompensa: "..d.reward.." cr",rx,334)
+        local ok,reason=D.allowed(player,d)
+        g.printf(ok and "Entrada autorizada" or reason,rx,359,276)
+    else g.print("Nenhum portal ativo.",rx,195) end
+    for i,b in ipairs({l.previous,l.next}) do g.setColor(0.17,0.25,0.36);g.rectangle("fill",b.x,b.y,b.w,b.h,4,4);g.setColor(1,1,1);g.print(i==1 and "< Anterior" or "Proximo >",b.x+10,b.y+7) end
+    g.setColor(0.65,0.78,1);g.print("MUNDO",rx,445)
+    g.setColor(0.93,0.95,1)
+    g.print("Adultos: "..(#npcs+1).." | Menores: "..#families.minors,rx,470)
+    g.print("Fechados: "..world.cleared.." | Rupturas: "..world.ruptures,rx,496)
+    g.print("Infraestrutura local: "..city.condition.."%",rx,522)
+    g.print("Recuperacao: "..(player.recovery or 0).." meses",rx,548)
+    g.print("Expedicao: "..(teamMode and "Equipe" or "Solo"),rx,574)
+    local items={}
+    for name,count in pairs(player.inventory or {}) do if count>0 then items[#items+1]=name..": "..count end end
+    table.sort(items)
+    g.setColor(0.72,0.8,0.92);g.printf("Inventario: "..(#items>0 and table.concat(items," | ") or "Vazio"),20,660,g.getWidth()-40)
+end
 local function drawGame()
     local g=love.graphics
+    if draft then drawDraft(g);return end
     if slotMenu then drawSlots(g);return end
     if succession then drawSuccession(g);return end
     if battle then drawBattle(g);return end
@@ -617,64 +748,31 @@ local function drawGame()
     if socialScreen then drawSocial(g);return end
     if romanceScreen then drawRomance(g);return end
     if familyScreen then drawFamily(g);return end
-    g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
-    g.print("DESPERTAR INFINITO | Prototipo 0.13 | Geracao "..generation,20,18)
-    g.print(string.format("%s | %d anos | %s",player.name,player.age,status(player)),20,52)
-    g.print(string.format("Creditos: %d | XP: %d/%d",player.money,player.xp,player.awakened and P.required(player.level) or 0),20,78)
-    g.print(string.format("Forca: %d | Mana: %d | Resistencia: %d",player.strength,player.mana,player.endurance),20,104)
-    g.print(string.format("Classe: %s | Afinidade: %s | Talento: %s",player.class or "-",player.affinity or "-",player.talent or "-"),20,130)
-    local skill=player.activeAbility and player.abilities[player.activeAbility]
-    g.print(skill and string.format("Habilidade ativa: %s (Nv. %d)",player.activeAbility,skill.level) or "Habilidade ativa: nenhuma",20,156)
-    local w=280
-    for i,c in ipairs(choices) do
-        local y=190+(i-1)*34
-        g.setColor(0.17,0.23,0.34);g.rectangle("fill",20,y,w,30,5,5)
-        g.setColor(1,1,1);g.print((i==10 and "0" or tostring(i))..". "..c[1],30,y+7)
-    end
-    g.setColor(0.65,0.78,1);g.print("Outros habitantes:",330,190)
-    for i=1,math.min(3,#npcs) do
-        local npc=npcs[i]
-        g.print(npc.name.." | "..status(npc),330,190+i*42)
-        g.print(npc.class or "Sem poderes",330,208+i*42)
-    end
-    g.setColor(0.17,0.23,0.34);g.rectangle("fill",330,365,270,36,5,5)
-    g.setColor(1,1,1);g.print("F2. Cidades e patrimonio",340,375)
-    g.print(City.find(cities,player.cityId).name,330,420)
-    g.setColor(0.17,0.23,0.34);g.rectangle("fill",330,450,270,36,5,5)
-    g.setColor(1,1,1);g.print("F3. Vida social",340,460)
-    g.setColor(0.17,0.23,0.34);g.rectangle("fill",330,490,270,36,5,5)
-    g.setColor(1,1,1);g.print("F4. Relacionamentos",340,500)
-    g.setColor(0.17,0.23,0.34);g.rectangle("fill",625,490,300,36,5,5)
-    g.setColor(1,1,1);g.print("F5. Familia e geracoes",635,500)
-    g.setColor(0.65,0.78,1)
-    g.print("Portais ativos | setas esquerda/direita",625,190)
-    local d=world.open[selected]
-    if d then
-        g.setColor(0.9,0.94,1)
-        g.print(string.format("%d/%d | #%d | Rank %s",selected,#world.open,d.id,d.rank),625,220)
-        g.print(d.biome,625,248)
-        g.printf(d.count.." x "..d.monster,625,276,320)
-        g.printf("Chefe: "..d.boss,625,316,320)
-        g.print("Prazo: "..(d.expires-world.month).." meses",625,356)
-        g.print("Recompensa: "..d.reward.." creditos",625,384)
-        local ok,reason=D.allowed(player,d)
-        g.printf(ok and ("Estimativa de poder: "..D.chance(player,d).."/100") or reason,625,412,320)
-        g.print("Cidade: "..(d.cityId and City.find(cities,d.cityId).name or "-"),625,460)
-    else g.print("Nenhum portal aberto.",625,220) end
-    g.setColor(0.9,0.94,1)
-    g.print(string.format("Mes %d | Fechados: %d | Rupturas: %d",world.month,world.cleared,world.ruptures),20,536)
-    g.print("Recuperacao: "..(player.recovery or 0).." meses | Emprego: "..F.job(player.job).name.." | Divida: "..player.debt,20,562)
-    local items={}
-    for name,count in pairs(player.inventory or {}) do items[#items+1]=name..": "..count end
-    table.sort(items)
-    g.printf("Inventario: "..(#items>0 and table.concat(items," | ") or "Vazio"),20,588,g.getWidth()-40)
-    g.printf(message,20,630,g.getWidth()-40)
-    g.print("Equipe: "..(teamMode and "Guilda" or "Solo").." | Cada acao mensal atualiza os NPCs.",20,680)
+    if journalScreen then drawJournal(g);return end
+    drawDashboard(g)
 end
 local function gameKey(key)
+    if draft then
+        if key=="escape" then cancelDraft()
+        elseif key=="up" then draftFocus=math.max(1,draftFocus-1)
+        elseif key=="down" or key=="tab" then draftFocus=math.min(8,draftFocus+1)
+        elseif key=="left" then draftChange(-1)
+        elseif key=="right" then draftChange(1)
+        elseif key=="backspace" and draftFocus==1 then local pos=utf8.offset(draft.name,-1);if pos then draft.name=draft.name:sub(1,pos-1) end
+        elseif key=="return" or key=="kpenter" then
+            if draftFocus==7 then startDraft() elseif draftFocus==8 then cancelDraft() elseif draftFocus==1 then draftFocus=2 else draftChange(1) end
+        end
+        return
+    end
     if slotMenu then local i=tonumber(key);if i and i>=1 and i<=Save.slots then openSlot(i) end;return end
     if key=="f6" then openMenu();return end
     if key=="f9" then if persist() then message="Partida salva." end;return end
+    if journalScreen then
+        if key=="escape" or key=="f7" then journalScreen=false
+        elseif key=="up" then journalOffset=math.min(math.max(0,#journal-8),journalOffset+1)
+        elseif key=="down" then journalOffset=math.max(0,journalOffset-1) end
+        return
+    end
     if succession then if key=="return" or key=="kpenter" then inherit() end;return end
     if familyScreen then
         if key=="escape" then familyScreen=false
@@ -734,6 +832,7 @@ local function gameKey(key)
     if key=="f3" then advance("social");return end
     if key=="f4" then advance("romance");return end
     if key=="f5" then advance("family");return end
+    if key=="f7" then advance("journal");return end
     if key=="left" then selected=math.max(1,selected-1);return end
     if key=="right" then selected=math.max(1,math.min(#world.open,selected+1));return end
     local i=key=="0" and 10 or tonumber(key)
@@ -741,10 +840,17 @@ local function gameKey(key)
 end
 local function gameMouse(x,y,button)
     if button~=1 then return end
+    if draft then
+        if x>=30 and x<=math.min(730,love.graphics.getWidth()-30) then
+            for i=1,8 do local top=110+(i-1)*48;if y>=top and y<top+42 then draftFocus=i;if i==7 then startDraft() elseif i==8 then cancelDraft() elseif i>1 then draftChange(1) end;return end end
+        end
+        return
+    end
     if slotMenu then
         if x>=30 and x<=love.graphics.getWidth()-30 then for i=1,Save.slots do local top=135+(i-1)*95;if y>=top and y<top+75 then openSlot(i);return end end end
         return
     end
+    if journalScreen then return end
     if succession then if x>=30 and x<=470 and y>=300 and y<=345 then inherit() end;return end
     if familyScreen then
         if x>=20 and x<=470 then for i=1,3 do local y0=95+(i-1)*42;if y>=y0 and y<y0+36 then familyIndex=i;familyAction(i);return end end end
@@ -791,18 +897,10 @@ local function gameMouse(x,y,button)
         end
         return
     end
-    if x>=330 and x<=600 and y>=365 and y<401 then advance("city");return end
-    if x>=330 and x<=600 and y>=450 and y<486 then advance("social");return end
-    if x>=330 and x<=600 and y>=490 and y<526 then advance("romance");return end
-    if x>=625 and x<=925 and y>=490 and y<526 then advance("family");return end
-    if x>=625 and y>=190 and y<248 and #world.open>0 then
-        selected=selected%#world.open+1;return
-    end
-    if x<20 or x>300 then return end
-    for i,c in ipairs(choices) do
-        local top=190+(i-1)*34
-        if y>=top and y<top+30 then advance(c[2]);return end
-    end
+    local layout=Dashboard.layout(love.graphics.getWidth())
+    for _,b in ipairs(layout.buttons) do if Dashboard.inside(b,x,y) then advance(b.action.id);return end end
+    if Dashboard.inside(layout.previous,x,y) then selected=math.max(1,selected-1)
+    elseif Dashboard.inside(layout.next,x,y) then selected=math.max(1,math.min(#world.open,selected+1)) end
 end
 
 function love.draw()
@@ -815,13 +913,24 @@ function love.draw()
         g.setColor(1,1,1);g.printf("Falha no save: "..saveError,10,g.getHeight()-38,g.getWidth()-20)
     end
 end
-function love.keypressed(key)
-    gameKey(key)
-    if not slotMenu then persist() end
+local function handleInput(fn,...)
+    local beforeMonth=not slotMenu and world.month or nil
+    local beforeMessage=message
+    fn(...)
+    if not slotMenu then
+        if beforeMonth~=nil and (world.month~=beforeMonth or message~=beforeMessage) and message and message~="Partida salva." then
+            Character.record(journal,world.month,player.name,"Vida",message)
+        end
+        persist()
+    end
 end
-function love.mousepressed(x,y,button)
-    gameMouse(x,y,button)
-    if not slotMenu then persist() end
+function love.keypressed(key) handleInput(gameKey,key) end
+function love.mousepressed(x,y,button) handleInput(gameMouse,x,y,button) end
+function love.textinput(t)
+    if draft and draftFocus==1 and not t:match("[%c]") and #draft.name+#t<=72 then draft.name=draft.name..t end
+end
+function love.wheelmoved(x,y)
+    if journalScreen then journalOffset=math.max(0,math.min(math.max(0,#journal-8),journalOffset+math.floor(y))) end
 end
 function love.quit()
     if not slotMenu and not persist() then return true end

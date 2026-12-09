@@ -118,3 +118,9 @@ Toda alteração deste projeto deve permanecer dentro de `despertar-infinito/`. 
 - Duas cópias alternadas por partida, verificação de checksum e leitura após escrita. Se uma cópia estiver corrompida, usa a outra válida. Se ambas estiverem inválidas, não sobrescreve.
 - Sem exclusão de slots pela interface neste momento; os arquivos ficam no diretório de save do LÖVE com identidade `despertar-infinito`.
 - Teste: `lua tests/save.lua`. Limite provisório de 8 MiB por payload; sem migração de versões futuras, sincronização em nuvem ou criptografia.
+
+## Protótipo 0.14
+- Novos slots abrem criação de personagem: nome, identidade, preferência romântica, cidade inicial e dois interesses distintos. Nenhum poder inicial, idade de 18 anos preservada. Cancelar não cria save.
+- Painel principal reorganizado em atividades, história pessoal e estado dos portais/mundo; teclas antigas mantidas, F7 abre diário. Botões compartilham geometria de desenho e clique.
+- Diário persistente de até 150 registros recentes, com ações, rupturas, eventos familiares e falecimentos; leitura de saves 0.13 sem diário permanece compatível.
+- Teste adicional: `lua tests/character.lua`. Layout desktop provisório; ainda sem retratos, interface mobile definitiva ou eventos narrativos com escolhas.
