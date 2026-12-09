@@ -15,6 +15,8 @@ assert(old==people[41] and id==nil)
 people[41].status='dead'
 old,id=N.visit(people,high)
 assert(old==nil and id==81)
+old,id=N.visit(people,high,1)
+assert(old==nil and id==nil)
 assert(#N.list(people,'dead')==41 and #N.list(people,'living')==39)
 assert(#N.list(people,'all')==80)
 for i=81,N.MAX_RECORDS do people[i]={id=i,status='dead'} end
