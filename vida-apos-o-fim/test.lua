@@ -211,6 +211,8 @@ assert(regionalSave.territory.regions[1].owner==4)
 region.day=6; local yield=region.food; R.daily(region,function() end)
 assert(region.food==yield+3)
 assert(sim.territoryAction(region,1,'release') and z.owner==1)
+z.owner=4; region.factions[2].pact=0; region.day=7
+R.daily(region,function() end); assert(z.owner==1 and z.truce==21)
 local dispute=sim.new(1); dispute.factions[1].known=1
 dispute.day=6; dispute.territory.regions[1].tension=80
 R.daily(dispute,function() end)
