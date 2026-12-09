@@ -62,7 +62,7 @@ local function menu()
             local s=sim.decode(love.filesystem.read('save.txt')); if s then state=s; screen='game'; notice='' else notice='Não foi possível ler o salvamento.' end
         end)
     end
-    text('PROTÓTIPO 0.6  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
+    text('PROTÓTIPO 0.7  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
     text(notice,36,690,16,palette.danger,648,'center')
 end
 local function game()
@@ -94,7 +94,8 @@ local function game()
         button(36,552,648,50,'Seguir sozinho',nil,function() action('leave',true) end)
     else
         text('O QUE VOCÊ VAI FAZER?',22,323,18,palette.accent)
-        button(450,322,248,28,'Avançar tempo',nil,function() screen='routine'; notice='' end)
+        button(320,322,175,28,'Produção',nil,function() screen='farm'; notice='' end)
+        button(505,322,193,28,'Avançar tempo',nil,function() screen='routine'; notice='' end)
         for i,a in ipairs(sim.actions) do
             local x=22+((i-1)%2)*344; local y=352+math.floor((i-1)/2)*55; local id=a[1]
             button(x,y,332,50,a[2],a[3],function() action(id,false) end)
@@ -241,12 +242,42 @@ local function familyScreen()
     text(notice,22,803,14,palette.danger,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
 end
+local function farmScreen()
+    local s=state; local f=s.farm; local F=sim.farm
+    local season,rain=F.season(s.day)
+    text('PRODUÇÃO DO ABRIGO',22,22,30,palette.accent)
+    text(season..' • Abrigo nível '..s.shelter..' • Dia '..s.day,22,76,18,palette.muted)
+    text('Alimento: '..s.food..'   Água: '..s.water..'   Materiais: '..s.materials,22,114,18,palette.text)
+    local function build(id)
+        local ok,msg=sim.farmAction(s,id); notice=msg or ''; if ok then save() end
+        if s.dead==1 then screen='game' end
+    end
+    rect(palette.panel,22,170,676,216,8)
+    text('HORTA • Nível '..f.garden,36,185,22,palette.accent)
+    text('Colheita: '..8*f.garden..' alimentos a cada 4 dias irrigados.',36,225,16,palette.text,648)
+    text('Irrigação: '..f.garden..' águas/dia  •  Crescimento: '..f.growth..'/4',36,255,14,palette.muted)
+    text('Colheitas concluídas: '..f.harvests,36,282,14,palette.muted)
+    local gm,gf,gw=F.cost(s,'garden')
+    if f.garden<s.shelter and f.garden<5 then
+        button(36,316,648,55,'Construir / ampliar horta',gm..' materiais + '..gf..' alimentos + '..gw..' água | 4h',function() build('garden') end)
+    else text('Limite atual do abrigo atingido.',36,335,14,palette.muted) end
+    rect(palette.panel,22,405,676,185,8)
+    text('CAPTAÇÃO • Nível '..f.collector,36,420,22,palette.accent)
+    text('Produção nesta estação: '..rain*f.collector..' águas/dia.',36,461,16,palette.text)
+    local cm=F.cost(s,'collector')
+    if f.collector<s.shelter and f.collector<5 then
+        button(36,519,648,55,'Construir / ampliar captação',cm..' materiais | 4h',function() build('collector') end)
+    else text('Limite atual do abrigo atingido.',36,540,14,palette.muted) end
+    text('A captação e a irrigação acontecem antes do consumo diário dos moradores. A horta pausa se faltar água. A produção continua no avanço automático do tempo.',22,625,16,palette.muted,676)
+    text(notice,22,735,16,palette.danger,676)
+    button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
+end
 local function routineScreen()
     local s=state
     text('AVANÇAR TEMPO',22,22,30,palette.accent)
     text('Dia '..s.day..' • '..string.format('%02d:00',s.hour),22,75,18,palette.muted)
     text('O personagem vai comer, beber e dormir automaticamente. Moradores e filhos continuam vivendo normalmente.',22,130,18,palette.text,676)
-    text('Não há coleta automática pelo jogador. A rotina para se faltar reserva, a saúde piorar ou surgir um evento familiar importante.',22,210,16,palette.muted,676)
+    text('A produção do abrigo continua diariamente. A rotina para se faltar reserva, a saúde piorar ou surgir um evento familiar importante.',22,210,16,palette.muted,676)
     text('Estoque: '..s.food..' alimentos / '..s.water..' águas',22,290,18,palette.accent)
     local periods={{1,'1 dia'},{7,'1 semana'},{30,'1 mês (30 dias)'},{365,'1 ano (365 dias)'}}
     for i,v in ipairs(periods) do
@@ -275,7 +306,7 @@ end
 function love.draw()
     local sw,sh=g.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2
     g.clear(palette.bg); buttons={}; g.push(); g.translate(ox,oy); g.scale(scale)
-    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() else game() end
+    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() else game() end
     g.pop()
 end
 function love.mousepressed(x,y,b)
@@ -288,7 +319,7 @@ function love.keypressed(k)
         local b=utf8.offset(draft.name,-1); if b then draft.name=draft.name:sub(1,b-1) end
     elseif k=='escape' then
         if screen=='breakup' then screen='people'; notice=''
-        elseif screen=='people' or screen=='profile' or screen=='family' or screen=='routine' then screen='game'; notice=''
+        elseif screen=='people' or screen=='profile' or screen=='family' or screen=='routine' or screen=='farm' then screen='game'; notice=''
         elseif screen=='create' then screen='menu'; notice=''
         elseif screen=='game' then save(); screen='menu'; notice='' end
     end
