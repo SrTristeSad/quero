@@ -62,7 +62,7 @@ function H.daily(s,log,random)
                 q.due=0; q.lastBirth=s.day
                 event(s,log,child.name..' nasceu na família de '..a.name..' e '..b.name..'.')
             else q.due=s.day+1 end
-        elseif q.due==0 and s.day%30==0 and s.day-q.since>=90 and s.day-q.lastBirth>=730
+        elseif q.due==0 and s.day%30==0 and s.day-q.since>=90 and (q.lastBirth==0 or s.day-q.lastBirth>=730)
             and a.age<=50 and b.age<=50 and a.health>=70 and b.health>=70
             and require('family').occupied(s)<P.capacity(s)
             and P.living(s.people)+H.reserved(s)<P.MAX_LIVING
