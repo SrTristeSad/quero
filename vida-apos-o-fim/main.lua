@@ -62,7 +62,7 @@ local function menu()
             local s=sim.decode(love.filesystem.read('save.txt')); if s then state=s; screen='game'; notice='' else notice='Não foi possível ler o salvamento.' end
         end)
     end
-    text('PROTÓTIPO 0.5  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
+    text('PROTÓTIPO 0.6  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
     text(notice,36,690,16,palette.danger,648,'center')
 end
 local function game()
@@ -94,6 +94,7 @@ local function game()
         button(36,552,648,50,'Seguir sozinho',nil,function() action('leave',true) end)
     else
         text('O QUE VOCÊ VAI FAZER?',22,323,18,palette.accent)
+        button(450,322,248,28,'Avançar tempo',nil,function() screen='routine'; notice='' end)
         for i,a in ipairs(sim.actions) do
             local x=22+((i-1)%2)*344; local y=352+math.floor((i-1)/2)*55; local id=a[1]
             button(x,y,332,50,a[2],a[3],function() action(id,false) end)
@@ -240,6 +241,28 @@ local function familyScreen()
     text(notice,22,803,14,palette.danger,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
 end
+local function routineScreen()
+    local s=state
+    text('AVANÇAR TEMPO',22,22,30,palette.accent)
+    text('Dia '..s.day..' • '..string.format('%02d:00',s.hour),22,75,18,palette.muted)
+    text('O personagem vai comer, beber e dormir automaticamente. Moradores e filhos continuam vivendo normalmente.',22,130,18,palette.text,676)
+    text('Não há coleta automática pelo jogador. A rotina para se faltar reserva, a saúde piorar ou surgir um evento familiar importante.',22,210,16,palette.muted,676)
+    text('Estoque: '..s.food..' alimentos / '..s.water..' águas',22,290,18,palette.accent)
+    local periods={{1,'1 dia'},{7,'1 semana'},{30,'1 mês (30 dias)'},{365,'1 ano (365 dias)'}}
+    for i,v in ipairs(periods) do
+        local days=v[1]
+        button(22,330+(i-1)*65,676,55,v[2],'Avançar até '..days..' dias, com interrupções',function()
+            local result,msg=sim.fastForward(s,days)
+            if result then
+                notice='Passaram '..math.floor(result.hours/24)..'d '..result.hours%24..'h. '..result.reason
+                if result.hours>0 then save() end
+            else notice=msg or '' end
+            if s.dead==1 or s.pending~=0 then screen='game' end
+        end)
+    end
+    text(notice,22,620,18,palette.accent,676)
+    button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
+end
 local function breakupScreen()
     local n=sim.people.get(state,selected)
     text('ENCERRAR RELACIONAMENTO?',22,100,30,palette.danger,676,'center')
@@ -252,7 +275,7 @@ end
 function love.draw()
     local sw,sh=g.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2
     g.clear(palette.bg); buttons={}; g.push(); g.translate(ox,oy); g.scale(scale)
-    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() else game() end
+    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() else game() end
     g.pop()
 end
 function love.mousepressed(x,y,b)
@@ -265,7 +288,7 @@ function love.keypressed(k)
         local b=utf8.offset(draft.name,-1); if b then draft.name=draft.name:sub(1,b-1) end
     elseif k=='escape' then
         if screen=='breakup' then screen='people'; notice=''
-        elseif screen=='people' or screen=='profile' or screen=='family' then screen='game'; notice=''
+        elseif screen=='people' or screen=='profile' or screen=='family' or screen=='routine' then screen='game'; notice=''
         elseif screen=='create' then screen='menu'; notice=''
         elseif screen=='game' then save(); screen='menu'; notice='' end
     end
