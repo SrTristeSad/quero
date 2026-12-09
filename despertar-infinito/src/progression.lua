@@ -54,14 +54,14 @@ function M.act(person, action)
         person.money=person.money+80
         M.gain(person,math.floor(20*factor))
     elseif action=="raid" then
-        person.money=person.money+120
-        M.gain(person,math.floor(55*factor))
-        A.practice(person,person.activeAbility,15)
+        -- Expeditions now require a real portal (src.portals).
+        return false
     elseif action=="wait" then
         -- O tempo passa mesmo sem atividades.
     else
         return false
     end
+    person.recovery=math.max(0,(person.recovery or 0)-1)
     person.months=person.months+1
     person.age=18+math.floor(person.months/12)
     return true

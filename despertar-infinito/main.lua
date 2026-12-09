@@ -1,18 +1,27 @@
 local P=require("src.progression")
 local A=require("src.awakening")
-local player,npcs,message
+local D=require("src.portals")
+local player,npcs,message,world,selected
 local choices={
     {"Tentar despertar","awaken"},{"Treinar","train"},{"Trabalhar","work"},
-    {"Expedicao simulada","raid"},{"Reavaliar rank","evaluate"},
+    {"Entrar no portal","raid"},{"Reavaliar rank","evaluate"},
     {"Aprender habilidade","learn"},{"Avancar um mes","wait"}
 }
 local function tick()
     for _,npc in ipairs(npcs) do
         if not npc.awakened and love.math.random(1,100)<=15 then P.awaken(npc,love.math.random) end
-        local acts=npc.awakened and {"train","work","raid"} or {"work","wait"}
-        P.act(npc,acts[love.math.random(1,#acts)])
+        local portal=D.choose(world,npc)
+        if portal and love.math.random(1,100)<=50 then
+            D.raid(world,npc,portal.id,love.math.random)
+            P.act(npc,"wait")
+        else
+            local acts=npc.awakened and {"train","work"} or {"work","wait"}
+            P.act(npc,acts[love.math.random(1,#acts)])
+        end
         if npc.awakened and npc.months%6==0 then P.evaluate(npc) end
     end
+    D.tick(world,love.math.random)
+    selected=math.max(1,math.min(selected,#world.open))
 end
 local function advance(action)
     if action=="evaluate" then
@@ -24,6 +33,12 @@ local function advance(action)
         if love.math.random(1,100)<=35 then
             local _,msg=P.awaken(player,love.math.random);message=msg
         else message="O despertar nao aconteceu neste mes." end
+        P.act(player,"wait")
+    elseif action=="raid" then
+        local d=world.open[selected]
+        local ok,msg=D.raid(world,player,d and d.id,love.math.random)
+        message=msg
+        if not ok then return end
         P.act(player,"wait")
     elseif action=="learn" then
         if not player.awakened then message="Desperte primeiro.";return end
@@ -43,11 +58,15 @@ local function advance(action)
     tick()
 end
 function love.load()
-    love.window.setMode(820,660,{resizable=true,minwidth=700,minheight=640})
+    love.window.setMode(1020,720,{resizable=true,minwidth=960,minheight=700})
     love.window.setTitle("Despertar Infinito")
     player=P.new("Jogador",{civilian=true})
     npcs={P.new("Lia",{civilian=true}),P.new("Caio",{civilian=true}),P.new("Nina",{civilian=true})}
     P.awaken(npcs[2],love.math.random)
+    world=D.new(love.math.random)
+    D.spawn(world,love.math.random,1)
+    D.spawn(world,love.math.random,2)
+    selected=1
     message="Sua vida comeca antes do despertar."
     love.graphics.setFont(love.graphics.newFont(16))
 end
@@ -57,7 +76,7 @@ end
 function love.draw()
     local g=love.graphics
     g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
-    g.print("DESPERTAR INFINITO | Prototipo 0.2",20,18)
+    g.print("DESPERTAR INFINITO | Prototipo 0.3",20,18)
     g.print(string.format("%s | %d anos | %s",player.name,player.age,status(player)),20,52)
     g.print(string.format("Creditos: %d | XP: %d/%d",player.money,player.xp,player.awakened and P.required(player.level) or 0),20,78)
     g.print(string.format("Forca: %d | Mana: %d | Resistencia: %d",player.strength,player.mana,player.endurance),20,104)
@@ -75,15 +94,42 @@ function love.draw()
         g.print(npc.name.." | "..status(npc),330,190+i*42)
         g.print(npc.class or "Sem poderes",330,208+i*42)
     end
-    g.setColor(0.9,0.94,1);g.printf(message,20,510,g.getWidth()-40)
-    g.print("Cada acao mensal tambem atualiza os NPCs.",20,570)
+    g.setColor(0.65,0.78,1)
+    g.print("Portais ativos | setas esquerda/direita",625,190)
+    local d=world.open[selected]
+    if d then
+        g.setColor(0.9,0.94,1)
+        g.print(string.format("%d/%d | #%d | Rank %s",selected,#world.open,d.id,d.rank),625,220)
+        g.print(d.biome,625,248)
+        g.printf(d.count.." x "..d.monster,625,276,320)
+        g.printf("Chefe: "..d.boss,625,316,320)
+        g.print("Prazo: "..(d.expires-world.month).." meses",625,356)
+        g.print("Recompensa: "..d.reward.." creditos",625,384)
+        local ok,reason=D.allowed(player,d)
+        g.printf(ok and ("Chance: "..D.chance(player,d).."%") or reason,625,412,320)
+    else g.print("Nenhum portal aberto.",625,220) end
+    g.setColor(0.9,0.94,1)
+    g.print(string.format("Mes %d | Fechados: %d | Rupturas: %d",world.month,world.cleared,world.ruptures),20,500)
+    g.print("Recuperacao: "..(player.recovery or 0).." meses",20,526)
+    local items={}
+    for name,count in pairs(player.inventory or {}) do items[#items+1]=name..": "..count end
+    table.sort(items)
+    g.printf("Inventario: "..(#items>0 and table.concat(items," | ") or "Vazio"),20,552,g.getWidth()-40)
+    g.printf(message,20,604,g.getWidth()-40)
+    g.print("Cada acao mensal tambem atualiza os NPCs.",20,660)
 end
 function love.keypressed(key)
+    if key=="left" then selected=math.max(1,selected-1);return end
+    if key=="right" then selected=math.max(1,math.min(#world.open,selected+1));return end
     local i=tonumber(key)
     if i and choices[i] then advance(choices[i][2]) end
 end
 function love.mousepressed(x,y,button)
-    if button~=1 or x<20 or x>300 then return end
+    if button~=1 then return end
+    if x>=625 and y>=190 and y<248 and #world.open>0 then
+        selected=selected%#world.open+1;return
+    end
+    if x<20 or x>300 then return end
     for i,c in ipairs(choices) do
         local top=190+(i-1)*42
         if y>=top and y<top+34 then advance(c[2]);return end

@@ -31,3 +31,12 @@ Toda alteração deste projeto deve permanecer dentro de `despertar-infinito/`. 
 - Rank inicialmente não avaliado; avaliação oficial separada.
 - Testes: `lua tests/progression.lua` e `lua tests/awakening.lua`.
 - Probabilidades, idade inicial, custos e nomes são parâmetros de protótipo. Expedições continuam abstratas e não há salvamento.
+
+## Protótipo 0.3
+- Portais compartilhados por jogador e NPCs, com ID, rank E–S, bioma, monstros, chefe, dificuldade e prazo.
+- Portais vencidos causam rupturas contabilizadas no mundo; ainda sem simulação de danos urbanos.
+- Entrada exige avaliação oficial suficiente. Expedições são resolvidas por probabilidade com base em atributos e habilidade ativa; combate por turnos ainda pendente.
+- Sucesso concede XP, prática, créditos e materiais; fracasso exige recuperação e não fecha o portal.
+- NPCs selecionam portais elegíveis, competem pelos recursos e também podem falhar.
+- Setas esquerda/direita ou clique no cabeçalho dos portais para escolher; ação 4 para entrar.
+- Teste adicional: `lua tests/portals.lua`. Sem salvamento ainda.
