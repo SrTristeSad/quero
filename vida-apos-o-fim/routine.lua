@@ -45,6 +45,7 @@ function R.run(s,days,advance,stopTrade)
         end
         local before=snapshot(s)
         local visits=s.trade and s.trade.visits or 0
+        local raids=s.settlement and s.settlement.raids or 0
         before.pendingHealth=s.family.pending and s.family.pending.health or 0
         if eat then s.food=s.food-1; s.hunger=clamp(s.hunger+35); result.food=result.food+1 end
         if drink then s.water=s.water-1; s.thirst=clamp(s.thirst+45); result.water=result.water+1 end
@@ -54,6 +55,7 @@ function R.run(s,days,advance,stopTrade)
         result.hours=result.hours+1
         local reason=changed(s,before)
         if reason then result.reason=reason; break end
+        if s.settlement and s.settlement.raids>raids then result.reason='O assentamento enfrentou um ataque de infectados.'; break end
         if stopTrade and s.trade and s.trade.visits>visits then result.reason='Uma caravana chegou ao abrigo.'; break end
     end
     return result
