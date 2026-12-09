@@ -36,6 +36,12 @@ Regras provisórias: imóveis são comprados à vista e vendidos por 90% do pre�
 
 Limitações: rotinas são abstrações semanais, não movimentação física; patrimônio de NPCs limita-se à residência própria. O local habitual não implica cobrança de ingresso do NPC. Não há ainda empresas, renda conjunta de casais, herança ou sucessão.
 
-Testes: execute `lua tests.lua` (ou `texlua tests.lua`) dentro de `entre-vidas/`. A suíte inclui os testes anteriores e novos casos de finanças independentes, propriedade, reencontros, limite de contatos e migração. A execução integral não foi realizada nesta sessão porque o ambiente local não resolve github.com. A interface gráfica ainda não foi validada em LÖVE.
+0.7: atributos físicos e mentais, atividades, doenças abstratas, atendimento médico, envelhecimento, mortalidade, luto e encerramento da vida. NPCs falecidos permanecem no histórico, mas não trabalham, não aparecem nos locais e não mantêm relacionamentos ativos.
 
-Próximas etapas: atributos do jogador, envelhecimento e saúde, heranças e gerações.
+0.8: testamento, herança líquida, sucessão por descendente adulto, histórico de gerações e perfis de desenvolvimento dos filhos. A divisão padrão é igualitária; se houver um filho designado, metade do patrimônio líquido é destinada a ele e metade é dividida entre todos. Imóveis são convertidos ao valor de catálogo; dívidas são descontadas antes da distribuição. O sucessor recebe apenas sua parte em dinheiro e começa sem emprego, em moradia alugada. O calendário e os NPCs permanecem; vínculos do falecido são encerrados, e os antigos coparentes são marcados como familiares sem ações românticas. Os irmãos ficam no arquivo genealógico, não nos contatos românticos. Até 24 NPCs vivos e 120 registros históricos, até 50 gerações arquivadas. Os saves anteriores recebem atributos e dados de legado por migração.
+
+Regras fictícias, não simulação de direito sucessório. Os perfis dos filhos combinam atributos dos cuidadores e cuidados recebidos, sem pressupor parentesco biológico. Filhos menores recebem sua parte registrada no histórico, mas não podem assumir o papel jogável. Não há ainda testamento para terceiros, herança de NPCs, guarda compartilhada, árvore visual ou simulação independente de irmãos arquivados.
+
+Testes: execute `lua tests.lua` (ou `texlua tests.lua`) dentro de `entre-vidas/`. A suíte contém casos anteriores e novos cenários de saúde, sucessão, parentesco, divisão patrimonial e migração. A execução integral do código remoto não foi realizada nesta sessão; o ambiente local não resolve github.com. A interface gráfica ainda não foi validada em LÖVE.
+
+Próximas etapas: eventos sociais, memória dos personagens e melhoria da interface.
