@@ -18,6 +18,17 @@ local v1='V1\nMecânico\n1\n8\n28\n100\n85\n85\n100\n75\n4\n5\n1\n3\n3\n1\n45\n1
 local old=assert(sim.decode(v1)); assert(old.people[1].name=='Lia' and old.people[1].status=='camp' and old.trust==45)
 local camp=sim.new(1); local a=P.meet(camp); a.trait='Corajoso'; assert(sim.choose(camp,'invite'))
 camp.food=0; camp.water=0; a.trust=10; camp.hour=23; assert(sim.act(camp,'sleep')); assert(a.status=='away')
+local C=sim.character
+local d=C.draft('Mecânico')
+d.name='João'; d.age=42; d.identity=2
+for i=1,5 do assert(C.allocate(d,'strength',1)) end
+assert(not C.allocate(d,'strength',1) and not C.allocate(d,'agility',1))
+local custom=assert(sim.new(1,d)); assert(custom.age==42 and custom.character.name=='João' and custom.character.attrs.strength==10)
+assert(C.gain(custom.character,40) and custom.character.level==2 and custom.character.points==1)
+assert(not sim.upgrade(custom,'strength')); assert(sim.upgrade(custom,'agility'))
+local restored=assert(sim.decode(sim.encode(custom))); assert(restored.character.name=='João' and restored.character.level==2 and restored.character.attrs.agility==5)
+assert(old.character.name=='Sobrevivente')
+d.name='bad|name'; assert(not sim.new(1,d))
 for seed=1,100 do
     math.randomseed(seed); local x=sim.new(seed%3+1)
     for i=1,100 do
