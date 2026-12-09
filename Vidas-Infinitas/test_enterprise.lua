@@ -16,6 +16,10 @@ assert(M.advance(s)); assert(s.enterprise.company.years==1)
 assert(s.enterprise.lastRent>=0 and s.enterprise.lastPropertyCost>0)
 local copy=M.decode(M.encode(s)); assert(copy.enterprise.properties[1].id==a.id and copy.enterprise.company.staff==1)
 if M.pending(s) then for i,o in ipairs(M.pending(s).options) do if o.enabled then assert(M.choose(s,i)); break end end end
+local sale=M.new(); sale.age=30; sale.money=100000
+assert(M.act(sale,'buy','business')); assert(M.act(sale,'upgrade'))
+local beforeSale=M.netWorth(sale); assert(M.resale(sale,'business')==13000)
+assert(M.act(sale,'sell','business')); assert(not sale.enterprise.company and M.netWorth(sale)==beforeSale)
 local old=require('world').new(); old.economy.assets.business=true
 assert(M.decode(M.encode(old)).enterprise.company)
 local h=M.new(); h.age=30; h.money=250000; h.npcs[3].age=30; h.npcs[3].bond=95

@@ -6,6 +6,11 @@ local function init(s) A.init(s); return s end
 function M.new() return init(base.new()) end
 function M.decode(raw) local s=base.decode(raw); return s and init(s) or nil end
 function M.netWorth(s) return base.netWorth(s)+A.extraValue(s) end
+function M.resale(s,key)
+ local item=M.catalog[key]; if not item then return 0 end
+ local c=s.enterprise.company
+ return item.resale+(key=='business' and c and (c.level-1)*4000 or 0)
+end
 local function log(s,msg)
  table.insert(s.log,1,{age=s.age,text=msg})
  if #s.log>70 then table.remove(s.log) end
@@ -41,8 +46,12 @@ end
 function M.act(s,id,arg)
  local ok,msg=M.available(s,id,arg); if not ok then return ok,msg end
  if not actions[id] then
+  local bonus=id=='sell' and arg=='business' and s.enterprise.company and (s.enterprise.company.level-1)*4000 or 0
   local worked,why=base.act(s,id,arg)
-  if worked then init(s) end
+  if worked then
+   if bonus>0 then s.money=s.money+bonus; log(s,'Valor adicional das melhorias: R$ '..bonus..'.') end
+   init(s)
+  end
   return worked,why
  end
  local e=s.enterprise; local c=e.company

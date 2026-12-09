@@ -172,7 +172,7 @@ local function finance()
   for i,key in ipairs({'house','car','business'}) do
    local item=sim.catalog[key]; local y=319+(i-1)*48
    text(item.label..(e.assets[key] and ' (possui)' or ''),302,y,14)
-   text('R$ '..(e.assets[key] and item.resale or item.price),302,y+19,12,C.muted)
+   text('R$ '..(e.assets[key] and sim.resale(s,key) or item.price),302,y+19,12,C.muted)
    action(620,y,112,e.assets[key] and 'Vender' or 'Comprar',e.assets[key] and 'sell' or 'buy',key)
   end
   action(302,470,208,'Empréstimo R$ 5.000','loan')
