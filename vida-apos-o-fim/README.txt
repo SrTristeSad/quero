@@ -1,15 +1,18 @@
-VIDA APÓS O FIM — Protótipo 0.20
+VIDA APÓS O FIM — Protótipo 0.21
 
 Como jogar no Windows:
 1. Instale LÖVE 11.5: https://love2d.org/
 2. Arraste a pasta vida-apos-o-fim (que contém main.lua) para love.exe.
 3. Escolha uma profissão. Explore, coma, beba, durma e melhore seu abrigo.
 
-A partida é salva automaticamente após cada ação. Iniciar nova partida substitui o salvamento anterior.
+A partida é salva automaticamente após cada ação, com cópia de segurança e recuperação. Iniciar nova partida substitui o salvamento principal após confirmação. F5 tenta salvar novamente.
 Não há instalador, executável independente, APK, ou mapa 3D nesta versão.
 O envelhecimento ocorre a cada 365 dias. A infecção zumbi não tem cura neste protótipo.
 
 Arquivos:
+save_store.lua: gravação verificada e recuperação de salvamentos.
+run_tests.lua: executa todas as suítes de teste.
+build.py: empacota exclusivamente os arquivos do jogo em um .love.
 main.lua: interface e integração com LÖVE.
 art.lua: retratos e cenários procedurais determinísticos.
 soundscape.lua: síntese sonora e modos de áudio.
@@ -75,3 +78,5 @@ Novidades 0.18: cinco tecnologias sequenciais (oficina, gerador, estação de á
 Novidades 0.19: interface reorganizada em quatro abas (Sobreviver, Pessoas, Abrigo e Mundo), com ações de acesso direto, alertas de saúde, clima, capacidade do abrigo, atalhos para rotina e saúde e identidade visual escura. Teclas 1–4 alternam abas; entrada por toque usa um único evento para evitar ações duplicadas. Menu inicial prioriza retomar a partida e confirma criação de nova história. Regras e formato V17 de salvamento permanecem inalterados. Não foram adicionadas imagens, animações ou áudio; telas secundárias mantêm a estrutura anterior.
 
 Novidades 0.20: retratos estilizados gerados por nome e identificador, sem consumir a sequência aleatória da simulação; retratos na ficha, encontros, sobreviventes, família e cabeçalho. O retrato do descendente é preservado quando ele assume a próxima geração. Ilustrações vetoriais de cidade, abrigo e moradores variam com hora e chuva. Sons originais sintetizados de clique, alerta e vento; áudio opcional em três modos, salvo separadamente em audio.txt, com degradação silenciosa se o dispositivo não oferecer áudio. Sem arquivos externos de arte ou som. Regras e salvamentos V17 inalterados. Retratos ainda são estilizados e não permitem personalização manual.
+
+Novidades 0.21: salvamento com verificação do estado, cópia de segurança da última partida válida e arquivo temporário. O carregamento tenta o arquivo principal, depois a cópia de segurança e, por último, o temporário. Avisos de falha são exibidos até o próximo salvamento bem-sucedido. Validação de limites dos campos principais sem modificar o formato V17. Para testar, abra um terminal nesta pasta e execute lua run_tests.lua (ou texlua run_tests.lua). Para empacotar, execute python build.py (no Windows também py build.py). O arquivo Vida-Apos-o-Fim.love é criado nesta pasta, com main.lua na raiz do ZIP. Abra com LÖVE 11.5 instalado. A geração do pacote verifica o ZIP, mas não substitui o teste de execução gráfica.
