@@ -1,9 +1,10 @@
-local sim=require('leisure')
+local sim=require('fame')
 local avatar=require('avatar')
 local store=require('save_store')
 local s,tab,selected,notice,offset='','Vida',1,'',0
 local buttons,fonts={},{}
 local careerPage,jobPage=1,1
+local publicChoice,workPage=1,1
 local healthPage=1
 local hobbyChoice,tripChoice=1,2
 local financePage,propertyChoice,propertyPage,sectorChoice=1,1,1,1
@@ -57,7 +58,7 @@ end
 local function career()
  local c=s.career
  text('Educação e carreira',302,180,24)
- for i,label in ipairs({'Educação','Habilidades','Empregos'}) do
+ for i,label in ipairs({'Educação','Habilidades','Empregos','Fama'}) do
   btn(302+(i-1)*108,218,104,34,label,function() careerPage=i end,true,careerPage==i)
  end
  if careerPage==1 then
@@ -77,6 +78,25 @@ local function career()
    rect(375,y+23,158,6,C.line,3); rect(375,y+23,158*c.skills[k.key]/100,6,C.accent,3)
    action(554,y,178,'Curso R$ '..k.cost,'train',k.key)
   end
+ elseif careerPage==4 then
+  local f=s.publicLife; local d=sim.publicCareers[publicChoice]
+  text('Carreira pública',302,266,20)
+  text('Seguidores: '..f.followers..' | Fama: '..f.fame..'/100',302,299,14)
+  text('Reputação pública: '..f.reputation..'/100 | Renda anual R$ '..f.lastIncome,302,323,12,C.muted,430)
+  btn(302,351,42,32,'<',function() publicChoice=(publicChoice-2)%#sim.publicCareers+1 end,true)
+  text(d.name,350,358,16,C.ink,334,'center')
+  btn(690,351,42,32,'>',function() publicChoice=publicChoice%#sim.publicCareers+1 end,true)
+  action(302,391,430,f.track==publicChoice and 'Carreira selecionada' or 'Iniciar carreira','public_track',publicChoice)
+  local active=sim.publicCareers[f.track]
+  action(302,434,208,active and ('Lançar R$ '..sim.publicCost(s,f.track)) or 'Lançar obra','release')
+  action(520,434,212,'Divulgar','publicity')
+  action(302,477,430,'Parceria comercial','sponsor')
+  text('Catálogo: '..#f.works..'/60 | Total recebido: R$ '..f.totalIncome,302,521,12,C.muted,430)
+  local pages=math.max(1,math.ceil(#f.works/2)); workPage=math.min(workPage,pages)
+  for j=1,2 do local w=f.works[#f.works-(workPage-1)*2-j+1]; if w then text(w.title..' | Qualidade '..w.quality..' | R$ '..w.earned,302,543+(j-1)*19,12,C.ink,430) end end
+  btn(302,589,120,32,'Anterior',function() workPage=workPage-1 end,workPage>1)
+  text(workPage..'/'..pages,428,597,12,C.muted,178,'center')
+  btn(612,589,120,32,'Próximo',function() workPage=workPage+1 end,workPage<pages)
  else
   text('Salário: R$ '..sim.monthlyPay(s)..'/mês | Nível '..c.rank..'/3',302,268,14)
   text('Desempenho: '..c.performance..'/100 | Experiência: '..c.tenure..' anos',302,291,12,C.muted)
@@ -434,7 +454,7 @@ local function desktopDraw()
  if tab=='Vida' then home() elseif tab=='Carreira' then career() elseif tab=='Pessoas' then social() elseif tab=='Saúde' then health() elseif tab=='Finanças' then finance() elseif tab=='Moradia' then residence() elseif tab=='Legado' then legacy() else text('Começar outra vida?',302,190,24); text('A partida atual será substituída. Esta ação não pode ser desfeita.',302,240,16,C.muted,430); btn(302,310,208,42,'Confirmar',newlife,true,true); btn(520,310,212,42,'Cancelar',function() tab='Vida' end,true) end
  panel(762,92,314,565); text('Diário de vida',780,114,24); text('Os acontecimentos mais recentes',780,150,12,C.muted)
  local y=183; for i,e in ipairs(s.log) do local _,lines=fonts[14]:getWrap(e.text,278); local h=#lines*18+39; if y+h>642 then break end; text(e.age..' anos',780,y,12,C.accent); text(e.text,780,y+19,14,C.ink,278); rect(780,y+h-8,278,1,C.line); y=y+h end
- text(notice~='' and notice or 'Alpha 0.15 • teste • Salvamento automático',24,674,14,C.muted,1052)
+ text(notice~='' and notice or 'Alpha 0.16 • teste • Salvamento automático',24,674,14,C.muted,1052)
 end
 local function shifted(dx,dy,draw)
  local first=#buttons+1

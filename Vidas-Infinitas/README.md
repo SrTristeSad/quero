@@ -1,4 +1,4 @@
-# Vidas Infinitas 0.15 — Alpha de teste
+# Vidas Infinitas 0.16 — Alpha de teste
 
 Simulador de vida com elementos de RPG, em Lua e LÖVE2D.
 
@@ -91,3 +91,6 @@ Cada cidade possui ciclos econômicos persistentes, preços, salários, oportuni
 
 ## Lazer e viagens (0.15)
 Saúde > Lazer oferece seis hobbies com progressão de 0 a 100: esporte, arte, música, jogos, leitura e culinária. Interesses pessoais aceleram a prática; os custos acompanham o custo de vida. Competições a partir de 12 anos e nível 35 têm resultados probabilísticos, experiência e possíveis prêmios/reputação, uma vez por hobby por ano. Adultos podem visitar outras cidades sem mudar a residência; passeios locais e viagens reduzem estresse e aumentam felicidade. Histórico e contadores persistem no save. O lazer individual reinicia na sucessão; não há minijogos interativos, festas com NPCs nem exploração de mapas nesta etapa. O módulo de lazer passou por teste isolado com dependências simuladas; test_leisure.lua e a integração completa ainda precisam ser executados em ambiente Lua/LÖVE.
+
+## Carreiras públicas (0.16)
+Carreira > Fama oferece cinco trajetórias paralelas ao emprego convencional: artista, escritor, músico, atleta e influenciador. Produzir uma obra exige dinheiro, energia e uma ação; qualidade depende de atributos, hobby e variação aleatória. Catálogo de até 60 trabalhos, divulgação, seguidores, fama e reputação pública. Rendimentos anuais diminuem com a idade da obra, e temporadas esportivas remuneram apenas o primeiro ano. Parcerias comerciais a partir de 18 anos e mil seguidores, uma por ano. A inatividade reduz a audiência. O catálogo permanece ao trocar de carreira, mas não é herdado; a sucessão reinicia os indicadores públicos. Valores e nomes de obras são fictícios, sem publicação online, criação de conteúdo real ou campeonatos jogáveis. Testes de execução e validação gráfica pendentes.
