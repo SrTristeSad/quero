@@ -1,4 +1,9 @@
 local P={}
+local population=require('population')
+P.MAX_RECORDS=population.MAX_RECORDS
+P.MAX_LIVING=population.MAX_LIVING
+P.living=population.living
+P.list=population.list
 local function clamp(n) return math.max(0,math.min(100,n)) end
 local function roll(n) return math.random(100)<=n end
 local names={'Lia','Marcos','Helena','João','Cecília','Rafael','Marta','Davi','Beatriz','Lucas','Ana','Miguel'}
@@ -8,7 +13,7 @@ local function new(id,name)
     return {id=id,name=name or names[math.random(#names)],age=math.random(20,65),job=jobs[math.random(#jobs)],trait=traits[math.random(#traits)],trust=20,health=100,food=math.random(2,5),water=math.random(2,5),status='away',skill=math.random(1,5),bond=0,romance=0,affinity=0,interest=roll(75) and 1 or 0,since=0,lastProposal=0,kin=0}
 end
 function P.get(s,id)
-    for _,n in ipairs(s.people) do if n.id==id then return n end end
+    return s.people[id]
 end
 -- Romance é independente da amizade e depende da vontade do NPC.
 function P.activePartner(s)
@@ -52,14 +57,9 @@ function P.init(s)
 end
 function P.meet(s)
     P.init(s)
-    local candidates={}
-    for _,n in ipairs(s.people) do if n.status=='away' then candidates[#candidates+1]=n end end
-    local n
-    if #candidates>0 and (roll(45) or #s.people>=40) then
-        n=candidates[math.random(#candidates)]
-    elseif #s.people<40 then
-        n=new(#s.people+1); s.people[#s.people+1]=n
-    end
+    if s.pending==1 then return P.get(s,s.encounter) end
+    local n,id=population.visit(s.people,math.random)
+    if id then n=new(id); s.people[id]=n end
     if n then s.encounter=n.id; s.pending=1 end
     return n
 end
