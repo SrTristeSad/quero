@@ -5,6 +5,7 @@ local life=require("npc_life")
 local health=require("health")
 local legacy=require("legacy")
 local social=require("social")
+local events=require("events")
 local MAX=1024*1024
 local function encode(v,depth)
  assert(depth<20,"depth")
@@ -141,7 +142,7 @@ function S.unpack(raw)
  end
  if a.event~=false then
   local e=a.event
-  if type(e)~="table" or not integer(e.host,1,#state.people) or e.cost~=30 or not integer(e.expires,state.week-1,state.week+2) then return nil end
+  if type(e)~="table" or not integer(e.host,1,#state.people) or (e.kind~=nil and type(e.kind)~="string") or not events.spec(e) or e.cost~=events.spec(e).cost or not integer(e.expires,1,state.week+2) then return nil end
  end
  for _,n in ipairs(state.people) do
   local m=n.social
