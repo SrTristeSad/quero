@@ -240,6 +240,27 @@ assert(sim.politics.isLeader(pol) and pol.politics.votes==2)
 assert(sim.politicsAction(pol,'law',2))
 assert(sim.politicsAction(pol,'resign') and pol.politics.leader==41)
 assert(old.politics.election==0)
+-- Pecuária: capacidade, compra, alimentação, reprodução e persistência.
+local ranch=sim.new(1); ranch.food=500; ranch.water=500; ranch.materials=100
+local A=sim.animals
+assert(sim.animalAction(ranch,'pen'))
+assert(not sim.animalAction(ranch,'buy',1))
+ranch.day=3; sim.trade.daily(ranch,function() end)
+assert(sim.animalAction(ranch,'buy',1))
+assert(not sim.animalAction(ranch,'buy',1))
+local hens=ranch.animals.herds[1]
+assert(hens.female==1 and hens.male==1)
+for i=1,7 do A.daily(ranch,function() end) end
+assert(hens.young==2 and hens.output==7)
+for i=1,14 do A.daily(ranch,function() end) end
+assert(hens.female==2 and hens.male==2 and hens.young==0)
+local ranchCopy=assert(sim.decode(sim.encode(ranch)))
+assert(ranchCopy.animals.herds[1].female==2)
+assert(sim.animalAction(ranch,'harvest',1) and hens.meat==3)
+ranch.food=0; ranch.water=0
+for i=1,5 do A.daily(ranch,function() end) end
+assert(A.count(hens)==0 and ranch.animals.events==5)
+assert(old.animals.pen==0)
 for seed=1,100 do
     math.randomseed(seed); local x=sim.new(seed%3+1)
     for i=1,100 do
