@@ -11,6 +11,7 @@ local historyPage=1
 local tradeGive,tradeTake,tradeQty=1,3,1
 local stopTrade=true
 local factionSelected=1
+local campPage=1
 local scale,ox,oy=1,0,0
 local palette={bg={.075,.09,.10},panel={.12,.145,.155},border={.23,.27,.28},text={.91,.93,.90},muted={.60,.66,.65},accent={.69,.79,.53},danger={.9,.48,.40}}
 local function col(c) g.setColor(c) end
@@ -66,7 +67,7 @@ local function menu()
             local s=sim.decode(love.filesystem.read('save.txt')); if s then state=s; screen='game'; notice='' else notice='Não foi possível ler o salvamento.' end
         end)
     end
-    text('PROTÓTIPO 0.10  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
+    text('PROTÓTIPO 0.11  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
     text(notice,36,690,16,palette.danger,648,'center')
 end
 local function game()
@@ -287,10 +288,44 @@ local function farmScreen()
     text(notice,22,735,16,palette.danger,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
 end
+local function settlementScreen()
+    local s=state; local c=s.settlement; local S=sim.settlement
+    text('MEU ASSENTAMENTO',22,22,30,palette.accent)
+    text('Vagas: '..sim.family.occupied(s)..' / '..sim.people.capacity(s)..' • Abrigo nível '..s.shelter,22,74,16,palette.muted)
+    local function act(action,id,value)
+        local ok,msg=sim.settlementAction(s,action,id,value); notice=msg or (ok and 'Ação concluída.' or '')
+        if ok then save() end
+        if s.dead==1 or s.pending~=0 then screen='game' end
+    end
+    if c.founded==0 then
+        text('Organize seus moradores para transformar o abrigo em uma comunidade.',22,135,18,palette.text,676)
+        button(22,220,676,65,'Fundar assentamento','Abrigo nível 3 • 2 moradores • 8 materiais',function() act('found') end)
+    else
+        text('Materiais: '..s.materials..' • Defesas: '..c.defense..'/5 • Vigias: '..S.guard(s),22,105,16,palette.text)
+        button(22,146,332,55,'Ampliar moradias ('..c.housing..'/5)',(5+2*c.housing)..' materiais • +2 vagas',function() act('housing') end)
+        button(366,146,332,55,'Reforçar defesas', (4+c.defense)..' materiais • +1 defesa',function() act('defense') end)
+        button(22,213,676,52,'Regra: '..S.policies[c.policy],'Clique para alternar. Reserva prioriza alimentos e água.',function() act('policy',nil,c.policy%#S.policies+1) end)
+        button(22,277,676,52,'Procurar novos moradores','Abre um encontro se houver vaga.',function() act('recruit') end)
+        text('DIVISÃO DE TAREFAS',22,350,18,palette.accent)
+        local residents={}
+        for _,n in ipairs(s.people) do if n.status=='camp' then residents[#residents+1]=n end end
+        local maxpage=math.max(1,math.ceil(#residents/5)); campPage=math.min(campPage,maxpage)
+        for i=(campPage-1)*5+1,math.min(campPage*5,#residents) do
+            local n=residents[i]; local id=n.id; local y=385+((i-1)%5)*59
+            button(22,y,676,54,n.name..' • '..n.job,'Função: '..S.roles[S.role(s,id)]..' (clique para mudar)',function() act('assign',id,S.role(s,id)%#S.roles+1) end)
+        end
+        button(22,696,160,36,'Anterior',nil,function() campPage=math.max(1,campPage-1) end)
+        button(538,696,160,36,'Próxima',nil,function() campPage=math.min(maxpage,campPage+1) end)
+        text(campPage..' / '..maxpage,200,705,14,palette.muted,320,'center')
+    end
+    text(notice,22,770,16,palette.accent,676)
+    button(22,850,180,39,'Voltar',nil,function() screen='factions'; notice='' end)
+end
 local function factionsScreen()
     local s=state; local F=sim.factions
     text('COMUNIDADES',22,22,30,palette.accent)
     text('Assentamentos da região • Dia '..s.day,22,75,18,palette.muted)
+    button(455,60,243,42,'Meu assentamento',nil,function() screen='settlement'; campPage=1; notice='' end)
     for i,d in ipairs(F.defs) do
         local id=i; local n=s.factions[i]
         button(22,118+(i-1)*65,676,58,d.name,n.known==1 and (F.status(n)..' • População '..n.population) or 'Contato não estabelecido',function() factionSelected=id; notice='' end)
@@ -426,7 +461,7 @@ end
 function love.draw()
     local sw,sh=g.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2
     g.clear(palette.bg); buttons={}; g.push(); g.translate(ox,oy); g.scale(scale)
-    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() else game() end
+    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() elseif screen=='settlement' then settlementScreen() else game() end
     g.pop()
 end
 function love.mousepressed(x,y,b)
@@ -438,7 +473,8 @@ function love.keypressed(k)
     if screen=='create' and k=='backspace' then
         local b=utf8.offset(draft.name,-1); if b then draft.name=draft.name:sub(1,b-1) end
     elseif k=='escape' then
-        if screen=='history' or screen=='inherit' then screen='family'; notice=''
+        if screen=='settlement' then screen='factions'; notice=''
+        elseif screen=='history' or screen=='inherit' then screen='family'; notice=''
         elseif screen=='breakup' then screen='people'; notice=''
         elseif screen=='people' or screen=='profile' or screen=='family' or screen=='routine' or screen=='farm' or screen=='trade' or screen=='factions' then screen='game'; notice=''
         elseif screen=='create' then screen='menu'; notice=''
