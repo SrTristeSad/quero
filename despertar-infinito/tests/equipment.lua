@@ -1,0 +1,16 @@
+local E=require('src.equipment')
+local p={money=300,inventory={Cristal=3,Essencia=1}}
+assert(not E.equip(p,'blade'))
+assert(E.buy(p,'blade') and p.money==180)
+assert(not E.buy(p,'blade') and p.money==180)
+assert(E.equip(p,'blade') and E.bonuses(p).attack==4)
+assert(not E.craft(p,'cloak') and p.money==180 and p.inventory.Essencia==1)
+assert(E.craft(p,'crystal') and p.money==120 and p.inventory.Cristal==0)
+assert(E.equip(p,'crystal') and E.bonuses(p).attack==9)
+assert(not E.sell(p,'Essencia',-1))
+assert(E.sell(p,'Essencia',1) and p.money==145)
+assert(E.buy(p,'vest') and E.equip(p,'vest'))
+assert(E.bonuses(p).defense==2 and E.bonuses(p).hp==12)
+local npc={money=300,inventory={}}
+E.auto(npc);assert(npc.money==40 and E.bonuses(npc).attack==4 and E.bonuses(npc).defense==2)
+print('OK: equipment, crafting, transactions and NPC')

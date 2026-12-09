@@ -49,3 +49,11 @@ Toda alteração deste projeto deve permanecer dentro de `despertar-infinito/`. 
 - Vitória fecha o portal e concede recompensas uma vez; derrota causa recuperação, fuga mantém o portal aberto.
 - Testes: `lua tests/progression.lua`, `lua tests/awakening.lua`, `lua tests/portals.lua`, `lua tests/combat.lua`.
 - Combate solo textual; balanceamento, equipes, morte permanente e consequências urbanas ainda pendentes.
+
+## Protótipo 0.5
+- Loja e oficina (ação 8): compra de armas e armaduras comuns, fabricação de itens raros e épicos com materiais e créditos, venda unitária de recursos.
+- Equipamentos possuem slots de arma e armadura; bônus de ataque, defesa, HP e mana afetam combate, mas não alteram o rank oficial.
+- NPCs despertados podem comprar, fabricar e equipar melhorias com seus próprios recursos.
+- Transações não avançam o calendário; compras duplicadas e receitas sem recursos são recusadas.
+- Testes adicionais: `lua tests/equipment.lua` e `lua tests/equipment_combat.lua`.
+- Preços, receitas, raridades e disponibilidade são provisórios; mercado de preços fixos e sem venda de equipamentos ou durabilidade.

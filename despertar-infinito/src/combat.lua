@@ -1,5 +1,6 @@
 -- Pure turn-based combat shared by player and NPCs.
 local A=require("src.awakening")
+local E=require("src.equipment")
 local M={}
 local effects={
     ["Barreira"]="guard",["Reforco"]="guard",
@@ -10,8 +11,9 @@ local effects={
     ["Deteccao"]="focus",["Extracao"]="focus"
 }
 function M.start(p,d)
-    local maxHp=55+p.endurance*7
-    local maxMana=12+p.mana*3
+    local gear=E.bonuses(p)
+    local maxHp=55+p.endurance*7+gear.hp
+    local maxMana=12+p.mana*3+gear.mana
     local enemies={}
     for i=1,d.count+1 do
         local boss=i==d.count+1
@@ -20,7 +22,7 @@ function M.start(p,d)
             attack=math.max(2,math.floor(d.difficulty*(boss and 0.37 or 0.22))),
             boss=boss}
     end
-    return {person=p,portalId=d.id,enemies=enemies,index=1,hp=maxHp,maxHp=maxHp,
+    return {person=p,gear=gear,portalId=d.id,enemies=enemies,index=1,hp=maxHp,maxHp=maxHp,
         mana=maxMana,maxMana=maxMana,turn=0,status="active",log="A expedicao comecou.",uses={}}
 end
 function M.effect(p)
@@ -68,6 +70,7 @@ function M.step(b,action,rng)
         end
     end
     if damage>0 then
+        damage=damage+b.gear.attack
         e.hp=math.max(0,e.hp-damage)
         log[#log+1]="Dano: "..damage.."."
     end
@@ -79,7 +82,7 @@ function M.step(b,action,rng)
         end
         -- No free attack by the next enemy on the same turn.
     else
-        local hit=math.max(1,e.attack+rng(0,3)-math.floor(p.endurance/4))
+        local hit=math.max(1,e.attack+rng(0,3)-math.floor(p.endurance/4)-b.gear.defense)
         if guard then hit=math.max(1,math.floor(hit/3)) end
         b.hp=math.max(0,b.hp-hit)
         log[#log+1]="Dano recebido: "..hit.."."

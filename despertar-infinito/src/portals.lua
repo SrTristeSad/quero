@@ -1,6 +1,7 @@
 -- Shared portal simulation. All numerical balance is provisional.
 local P=require("src.progression")
 local C=require("src.combat")
+local E=require("src.equipment")
 local M={}
 local ranks={"E","D","C","B","A","S"}
 local power={14,25,42,65,95,140}
@@ -52,7 +53,8 @@ function M.allowed(p,d)
 end
 function M.chance(p,d)
     local skill=p.activeAbility and p.abilities[p.activeAbility]
-    local strength=p.strength+p.mana+p.endurance+2*(skill and skill.level or 0)
+    local gear=E.bonuses(p)
+    local strength=p.strength+p.mana+p.endurance+2*(skill and skill.level or 0)+gear.attack+gear.defense
     return math.max(5,math.min(95,math.floor(50+3*(strength-d.difficulty))))
 end
 function M.start(w,p,id)

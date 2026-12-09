@@ -2,16 +2,19 @@ local P=require("src.progression")
 local A=require("src.awakening")
 local D=require("src.portals")
 local C=require("src.combat")
-local player,npcs,message,world,selected,battle
+local E=require("src.equipment")
+local player,npcs,message,world,selected,battle,shop
+local shopIndex=1
 local battleChoices={{"Atacar","attack"},{"Usar habilidade","skill"},{"Defender / recuperar mana","guard"},{"Fugir","flee"}}
 local choices={
     {"Tentar despertar","awaken"},{"Treinar","train"},{"Trabalhar","work"},
     {"Entrar no portal","raid"},{"Reavaliar rank","evaluate"},
-    {"Aprender habilidade","learn"},{"Avancar um mes","wait"}
+    {"Aprender habilidade","learn"},{"Avancar um mes","wait"},{"Loja e oficina","shop"}
 }
 local function tick()
     for _,npc in ipairs(npcs) do
         if not npc.awakened and love.math.random(1,100)<=15 then P.awaken(npc,love.math.random) end
+        if npc.awakened then E.auto(npc) end
         local portal=D.choose(world,npc)
         if portal and love.math.random(1,100)<=50 then
             D.raid(world,npc,portal.id,love.math.random)
@@ -37,7 +40,8 @@ local function combatAction(action)
     end
 end
 local function advance(action)
-    if action=="evaluate" then
+    if action=="shop" then shop=true;shopIndex=1;message="Escolha um item ou material.";return
+    elseif action=="evaluate" then
         local rank=P.evaluate(player)
         message=rank and ("Rank oficial: "..rank) or "Voce ainda nao despertou."
         return
@@ -111,11 +115,59 @@ local function drawBattle(g)
     g.setColor(0.9,0.94,1);g.printf(b.log,20,470,g.getWidth()-40)
     g.print("O calendario fica pausado durante a expedicao.",20,550)
 end
+local function shopAction()
+    local item=E.catalog[shopIndex]
+    local ok,msg
+    if item then
+        if player.gear and player.gear[item.id] then ok,msg=E.equip(player,item.id)
+        elseif item.recipe then ok,msg=E.craft(player,item.id)
+        else ok,msg=E.buy(player,item.id) end
+    else
+        local material=E.materials[shopIndex-#E.catalog]
+        if material then ok,msg=E.sell(player,material.name,1) end
+    end
+    message=msg or "Acao indisponivel."
+end
+local function drawShop(g)
+    g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
+    g.print("LOJA E OFICINA | Creditos: "..player.money,20,20)
+    g.print("Setas: selecionar | Enter: comprar, fabricar, equipar ou vender | Esc: voltar",20,50)
+    for i,item in ipairs(E.catalog) do
+        local owned=player.gear and player.gear[item.id]
+        local equipped=(player.equipment or {})[item.slot]==item.id
+        local parts={}
+        for name,count in pairs(item.recipe or {}) do parts[#parts+1]=count.." "..name end
+        table.sort(parts)
+        local cost=item.price and (item.price.." cr") or (item.fee.." cr + "..table.concat(parts,", "))
+        local state=equipped and "Equipado" or (owned and "Equipar" or cost)
+        local y=90+(i-1)*43
+        g.setColor(shopIndex==i and 0.28 or 0.15,0.23,0.34)
+        g.rectangle("fill",20,y,g.getWidth()-40,38,4,4)
+        g.setColor(1,1,1)
+        g.print(item.name.." | "..item.rarity.." | "..state,30,y+3)
+        g.print(string.format("ATQ +%d  DEF +%d  HP +%d  MP +%d",item.attack or 0,item.defense or 0,item.hp or 0,item.mana or 0),30,y+20)
+    end
+    for i,mat in ipairs(E.materials) do
+        local n=#E.catalog+i
+        local y=365+(i-1)*39
+        g.setColor(shopIndex==n and 0.28 or 0.15,0.23,0.34)
+        g.rectangle("fill",20,y,g.getWidth()-40,34,4,4)
+        g.setColor(1,1,1)
+        g.print(mat.name.." | Estoque: "..((player.inventory or {})[mat.name] or 0).." | Vender 1: "..mat.price.." cr",30,y+8)
+    end
+    local b=E.bonuses(player)
+    g.setColor(0.9,0.94,1)
+    g.print(string.format("Bonus equipados: ATQ +%d | DEF +%d | HP +%d | MP +%d",b.attack,b.defense,b.hp,b.mana),20,540)
+    g.printf(message,20,570,g.getWidth()-40)
+    g.setColor(0.17,0.23,0.34);g.rectangle("fill",20,620,160,35,4,4)
+    g.setColor(1,1,1);g.print("Voltar",30,628)
+end
 function love.draw()
     local g=love.graphics
     if battle then drawBattle(g);return end
+    if shop then drawShop(g);return end
     g.clear(0.07,0.09,0.13);g.setColor(0.9,0.94,1)
-    g.print("DESPERTAR INFINITO | Prototipo 0.4",20,18)
+    g.print("DESPERTAR INFINITO | Prototipo 0.5",20,18)
     g.print(string.format("%s | %d anos | %s",player.name,player.age,status(player)),20,52)
     g.print(string.format("Creditos: %d | XP: %d/%d",player.money,player.xp,player.awakened and P.required(player.level) or 0),20,78)
     g.print(string.format("Forca: %d | Mana: %d | Resistencia: %d",player.strength,player.mana,player.endurance),20,104)
@@ -148,16 +200,23 @@ function love.draw()
         g.printf(ok and ("Estimativa de poder: "..D.chance(player,d).."/100") or reason,625,412,320)
     else g.print("Nenhum portal aberto.",625,220) end
     g.setColor(0.9,0.94,1)
-    g.print(string.format("Mes %d | Fechados: %d | Rupturas: %d",world.month,world.cleared,world.ruptures),20,500)
-    g.print("Recuperacao: "..(player.recovery or 0).." meses",20,526)
+    g.print(string.format("Mes %d | Fechados: %d | Rupturas: %d",world.month,world.cleared,world.ruptures),20,536)
+    g.print("Recuperacao: "..(player.recovery or 0).." meses",20,562)
     local items={}
     for name,count in pairs(player.inventory or {}) do items[#items+1]=name..": "..count end
     table.sort(items)
-    g.printf("Inventario: "..(#items>0 and table.concat(items," | ") or "Vazio"),20,552,g.getWidth()-40)
-    g.printf(message,20,604,g.getWidth()-40)
-    g.print("Cada acao mensal tambem atualiza os NPCs.",20,660)
+    g.printf("Inventario: "..(#items>0 and table.concat(items," | ") or "Vazio"),20,588,g.getWidth()-40)
+    g.printf(message,20,630,g.getWidth()-40)
+    g.print("Cada acao mensal tambem atualiza os NPCs.",20,680)
 end
 function love.keypressed(key)
+    if shop then
+        if key=="escape" then shop=false
+        elseif key=="up" then shopIndex=math.max(1,shopIndex-1)
+        elseif key=="down" then shopIndex=math.min(#E.catalog+#E.materials,shopIndex+1)
+        elseif key=="return" or key=="kpenter" then shopAction() end
+        return
+    end
     if battle then local i=tonumber(key);if i and battleChoices[i] then combatAction(battleChoices[i][2]) end;return end
     if key=="left" then selected=math.max(1,selected-1);return end
     if key=="right" then selected=math.max(1,math.min(#world.open,selected+1));return end
@@ -166,6 +225,14 @@ function love.keypressed(key)
 end
 function love.mousepressed(x,y,button)
     if button~=1 then return end
+    if shop then
+        if x>=20 and x<=love.graphics.getWidth()-20 then
+            if y>=620 and y<655 and x<=180 then shop=false;return end
+            for i=1,#E.catalog do local top=90+(i-1)*43;if y>=top and y<top+38 then shopIndex=i;shopAction();return end end
+            for i=1,#E.materials do local top=365+(i-1)*39;if y>=top and y<top+34 then shopIndex=#E.catalog+i;shopAction();return end end
+        end
+        return
+    end
     if battle then
         if x>=20 and x<=370 then
             for i,c in ipairs(battleChoices) do local top=240+(i-1)*48;if y>=top and y<top+40 then combatAction(c[2]);return end end

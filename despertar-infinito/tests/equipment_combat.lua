@@ -1,0 +1,17 @@
+local P=require("src.progression")
+local E=require("src.equipment")
+local C=require("src.combat")
+local D=require("src.portals")
+local function low(a,b) return a end
+local p=P.new("Hunter")
+local d=D.spawn(D.new(),low,1)
+local plain=C.start(p,d)
+p.money=300
+assert(E.buy(p,"blade") and E.equip(p,"blade"))
+assert(E.buy(p,"vest") and E.equip(p,"vest"))
+local armed=C.start(p,d)
+assert(armed.maxHp==plain.maxHp+12)
+assert(C.step(plain,"attack",low) and C.step(armed,"attack",low))
+assert(plain.enemies[1].hp-armed.enemies[1].hp==4)
+assert(armed.maxHp-armed.hp<=plain.maxHp-plain.hp)
+print("OK: equipped bonuses in combat")
