@@ -79,7 +79,7 @@ end
 function M.advance(s)
  local e=s.economy
  local employed=s.job>0 and not e.retired
- local salary=employed and M.jobs[s.job].pay*12 or 0
+ local salary=employed and require('sim').monthlyPay(s)*12 or 0
  local ok,msg=base.advance(s); if not ok then return ok,msg end
  if employed then e.yearsWorked=e.yearsWorked+1 end
  -- The original simulation already charges 65% of salaries, or up to 1200 without work.

@@ -1,6 +1,7 @@
-local sim=require('economy')
+local sim=require('career')
 local s,tab,selected,notice,offset='','Vida',1,'',0
 local buttons,fonts={},{}
+local careerPage,jobPage=1,1
 local W,H=1100,720
 local scale,ox,oy=1,0,0
 local C={bg={.94,.95,.97},white={1,1,1},ink={.12,.17,.23},muted={.38,.44,.51},line={.86,.89,.92},accent={.13,.38,.72},pale={.89,.93,.99},green={.13,.57,.39},red={.78,.25,.29},gold={.84,.57,.18}}
@@ -34,12 +35,47 @@ local function home()
  action(302,580,208,'Estudar','study'); action(520,580,212,'Conhecer alguém','meet')
 end
 local function career()
- text('Estudos e carreira',302,180,24)
- text('Escolaridade: '..s.edu..'/16 anos concluídos',302,218,16)
- action(302,248,208,'Estudar este ano','study'); action(520,248,212,'Trabalho extra','side')
- text('Vagas disponíveis',302,304,20)
- for i,j in ipairs(sim.jobs) do local y=338+(i-1)*43; local ok=sim.available(s,'job',i); text(j.title,302,y+1,14); text('R$ '..j.pay..'/mês  |  '..j.age..'+  |  '..j.edu..' anos de estudo',302,y+19,12,C.muted); btn(630,y,102,34,s.job==i and 'Atual' or 'Assumir',function() act('job',i) end,ok) end
- text('Programador: inteligência mínima de 65.',302,608,12,C.muted)
+ local c=s.career
+ text('Educação e carreira',302,180,24)
+ for i,label in ipairs({'Educação','Habilidades','Empregos'}) do
+  btn(302+(i-1)*145,218,140,34,label,function() careerPage=i end,true,careerPage==i)
+ end
+ if careerPage==1 then
+  text(sim.stage(s)..' | '..s.edu..'/16 anos',302,272,16)
+  text('Escola: '..sim.schools[c.school].label,302,312,14)
+  action(302,339,208,'Escola pública','school',1); action(520,339,212,'Escola particular','school',2)
+  text('Universidade: '..sim.colleges[c.college].label,302,394,14)
+  action(302,421,208,'Universidade pública','college',1); action(520,421,212,'Universidade particular','college',2)
+  action(302,488,430,'Estudar este ano — R$ '..sim.tuition(s),'study')
+  text('Fundamental: 9 anos | Médio: 3 anos | Superior: 4 anos.',302,545,14,C.muted,430)
+  text('Instituições particulares custam mais e dão bônus de aprendizado.',302,581,12,C.muted,430)
+ elseif careerPage==2 then
+  for i,k in ipairs(sim.skills) do
+   local y=270+(i-1)*58
+   text(k.label..(c.certificates[k.key] and ' · certificado' or ''),302,y,14)
+   text(c.skills[k.key]..'/100',302,y+20,12,C.muted)
+   rect(375,y+23,158,6,C.line,3); rect(375,y+23,158*c.skills[k.key]/100,6,C.accent,3)
+   action(554,y,178,'Curso R$ '..k.cost,'train',k.key)
+  end
+ else
+  text('Salário: R$ '..sim.monthlyPay(s)..'/mês | Nível '..c.rank..'/3',302,268,14)
+  text('Desempenho: '..c.performance..'/100 | Experiência: '..c.tenure..' anos',302,291,12,C.muted)
+  action(302,317,140,'Dedicar-se','work'); action(447,317,140,'Promoção','promote'); action(592,317,140,'Pedir demissão','quit')
+  for i=1,4 do
+   local id=(jobPage-1)*4+i; local j=sim.jobs[id]
+   if j then
+    local y=365+(i-1)*52
+    text(j.title,302,y,14); text('R$ '..j.pay..' | '..j.age..'+ | '..j.edu..' anos de estudo',302,y+19,12,C.muted)
+    local ok,reason=sim.available(s,'job',id)
+    btn(595,y,137,33,s.job==id and 'Atual' or 'Entrevista '..sim.interviewChance(s,id)..'%',function() act('job',id) end,ok)
+    if j.skill then text(j.skill..' '..j.level,302,y+34,12,C.muted) end
+   end
+  end
+  btn(302,581,104,34,'Anterior',function() jobPage=jobPage-1 end,jobPage>1)
+  text(jobPage..' / '..math.ceil(#sim.jobs/4),412,589,12,C.muted,94,'center')
+  btn(512,581,104,34,'Próximo',function() jobPage=jobPage+1 end,jobPage*4<#sim.jobs)
+  action(622,581,110,'Bico','side')
+ end
 end
 local function social()
  text('Relacionamentos',302,180,24); action(553,176,179,'Conhecer alguém','meet')
@@ -95,7 +131,7 @@ function love.draw()
  if tab=='Vida' then home() elseif tab=='Carreira' then career() elseif tab=='Pessoas' then social() elseif tab=='Saúde' then health() elseif tab=='Finanças' then finance() else text('Começar outra vida?',302,190,24); text('A partida atual será substituída. Esta ação não pode ser desfeita.',302,240,16,C.muted,430); btn(302,310,208,42,'Confirmar',newlife,true,true); btn(520,310,212,42,'Cancelar',function() tab='Vida' end,true) end
  panel(762,92,314,565); text('Diário de vida',780,114,24); text('Os acontecimentos mais recentes',780,150,12,C.muted)
  local y=183; for i,e in ipairs(s.log) do local _,lines=fonts[14]:getWrap(e.text,278); local h=#lines*18+39; if y+h>642 then break end; text(e.age..' anos',780,y,12,C.accent); text(e.text,780,y+19,14,C.ink,278); rect(780,y+h-8,278,1,C.line); y=y+h end
- text(notice~='' and notice or 'Protótipo 0.3 • Salvamento automático',24,674,14,C.muted,1052)
+ text(notice~='' and notice or 'Protótipo 0.4 • Salvamento automático',24,674,14,C.muted,1052)
  love.graphics.pop()
 end
 function love.mousepressed(x,y,b) if b~=1 then return end; x,y=(x-ox)/scale,(y-oy)/scale; for i=#buttons,1,-1 do local r=buttons[i]; if x>=r.x and x<=r.x+r.w and y>=r.y and y<=r.y+r.h then r.fn(); return end end end

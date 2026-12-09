@@ -1,4 +1,4 @@
-# Vidas Infinitas 0.3
+# Vidas Infinitas 0.4
 
 Simulador de vida com elementos de RPG, em Lua e LÖVE2D.
 
@@ -24,3 +24,9 @@ A aba Finanças permite comprar e vender uma casa, um carro e uma empresa, contr
 
 - economy.lua: extensão econômica independente.
 - test_economy.lua: regressões econômicas; execute `lua test_economy.lua`. A execução dos novos testes e a validação gráfica ainda estão pendentes.
+
+## Educação e carreira (0.4)
+A aba Carreira contém três painéis: Educação, Habilidades e Empregos. Escolas e universidades públicas ou particulares, 6 habilidades treináveis, certificados ao atingir 50 pontos e 12 profissões com IDs estáveis. Entrevistas probabilísticas consomem uma ação, mesmo quando rejeitadas. Promoções exigem desempenho e experiência; cada nível acrescenta 25% do salário-base. A dedicação melhora o desempenho, que decai a cada ano; demissões podem ocorrer. Ao assumir um novo emprego ou herdar uma vida, a progressão profissional é reinicializada. Salvamentos antigos recebem os novos campos automaticamente. Custos, chances e critérios são fictícios e provisórios; não há universidades específicas por curso ou simulação completa de empregadores.
+- career.lua: extensão de carreira.
+- test_career.lua: regressões. Execute `lua test_career.lua` além dos testes anteriores.
+- A execução dos novos testes e a validação gráfica permanecem pendentes.

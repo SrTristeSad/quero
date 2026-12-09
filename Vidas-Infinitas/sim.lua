@@ -10,7 +10,19 @@ local jobs = {
  {title='Auxiliar administrativo',age=18,edu=12,pay=2400}, {title='Técnico',age=18,edu=12,pay=3600},
  {title='Programador',age=18,edu=12,intel=65,pay=5500}, {title='Engenheiro',age=22,edu=16,pay=8500}
 }
+-- Append new professions; original IDs are stable for existing saves.
+jobs[7]={title='Cozinheiro',age=18,edu=9,pay=2600,skill='cooking',level=30}
+jobs[8]={title='Designer',age=18,edu=12,pay=4200,skill='creative',level=40}
+jobs[9]={title='Professor',age=22,edu=16,pay=4900,skill='communication',level=40}
+jobs[10]={title='Analista financeiro',age=22,edu=16,pay=6300,skill='business',level=45}
+jobs[11]={title='Enfermeiro',age=22,edu=16,pay=5200,skill='science',level=45}
+jobs[12]={title='Desenvolvedor sênior',age=24,edu=12,intel=75,pay=9500,skill='technology',level=75}
 M.jobs=jobs
+function M.monthlyPay(s)
+ local j=jobs[s.job]; if not j then return 0 end
+ local rank=s.career and s.career.rank or 1
+ return math.floor(j.pay*(100+25*(rank-1))/100)
+end
 local function log(s,txt) table.insert(s.log,1,{age=s.age,text=txt}); if #s.log>70 then table.remove(s.log) end end
 local function npc(relation,age,bond)
  return {name=name(),relation=relation,age=age,bond=bond,health=math.random(65,100),personality=pick({'Reservada','Ambiciosa','Afetuosa','Impulsiva','Tranquila'}),job='Sem emprego',money=math.random(0,10000),alive=true}
@@ -58,7 +70,7 @@ end
 function M.advance(s)
  if not s.alive then return false,'Esta vida terminou.' end
  s.age=s.age+1; s.actions=3; s.studied=false
- if s.job>0 then local j=jobs[s.job]; local income=j.pay*12; local expenses=math.floor(income*0.65); s.money=s.money+income-expenses; log(s,'Trabalho: renda anual de R$ '..income..'; despesas de R$ '..expenses..'.')
+ if s.job>0 then local j=jobs[s.job]; local income=M.monthlyPay(s)*12; local expenses=math.floor(income*0.65); s.money=s.money+income-expenses; log(s,'Trabalho: renda anual de R$ '..income..'; despesas de R$ '..expenses..'.')
  elseif s.age>=18 then local cost=math.min(s.money,1200); s.money=s.money-cost; if cost<1200 then adjust(s,'happy',-5) end
  elseif chance(0.6) then s.money=s.money+100 end
  for i,n in ipairs(s.npcs) do if n.alive then
