@@ -2,6 +2,7 @@ local C = require("src.catalog")
 local Anchors = require("src.anchors")
 local Tint = require("src.tint")
 local Fit = require("src.fit")
+local GarmentFit = require("src.garment_fit")
 local A = {}
 A.__index=A
 local order={"body","bottom","shoes","top","eyes","nose","mouth","hair","accessory"}
@@ -152,7 +153,7 @@ function A:draw(cx,foot,maxH)
     for _,k in ipairs(order) do
         local p=self:part(k);local s=self:sprite(p)
         if s then
-            local q=slots[k];local a=k=="body" and {x=0,y=0,scale=1} or Fit.combine(self.fit:get(self.selected.body,k,self.selected[k]),self:offset(k),maxH/520)
+            local q=GarmentFit.resolve(k,self.selected[k],slots[k],slots.body[4]);local a=k=="body" and {x=0,y=0,scale=1} or Fit.combine(self.fit:get(self.selected.body,k,self.selected[k]),self:offset(k),maxH/520)
             -- Align lower garments by waistband, and hair by crown, rather than center.
             local originY=s.h/2
             if k=="bottom" then originY=s.h*.06 elseif k=="hair" then originY=s.h*.28 end

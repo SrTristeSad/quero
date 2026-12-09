@@ -1,0 +1,2 @@
+# Alpha 0.11
+Preview inspection showed garment height and shoe placement problems. Initial proportional fitting now uses shoulder-to-waist and waist-to-foot distances, with garment-specific length factors. Existing shared calibration remains available. The preview was an offline composition, not an actual LOVE screenshot. These estimates need visual validation; no occlusion or perspective correction is claimed. Run lua tests/garment_fit_test.lua.

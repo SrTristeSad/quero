@@ -150,7 +150,7 @@ function love.draw()
     local w,h=love.graphics.getDimensions()
     buttons={}
     love.graphics.setColor(0.12,0.17,0.25)
-    love.graphics.print("AVATAR STUDIO  |  ALPHA 0.10",24,20)
+    love.graphics.print("AVATAR STUDIO  |  ALPHA 0.11",24,20)
     love.graphics.print(status,24,h-28)
     if galleryOpen then drawGallery(w,h);return end
     button(w-164,12,144,32,"Galeria de avatares",function() openGallery(gallerySource) end)
