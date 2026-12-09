@@ -30,6 +30,7 @@ local climate=require('climate')
 M.climate=climate
 local tech=require('tech')
 M.tech=tech
+local clock=require('clock')
 local clamp = function(v,a,b) return math.max(a,math.min(b,v)) end
 local function log(s,t)
     table.insert(s.log,1,t)
@@ -58,39 +59,36 @@ function M.upgrade(s,id)
     if not character.upgrade(s.character,id) then return false,'Sem pontos disponíveis ou atributo no máximo.' end
     return true
 end
+local function daily(s)
+    local current=family.get(s,s.legacy.current)
+    if current then s.age=family.age(s,current)
+    elseif (s.day-1)%365==0 then s.age=s.age+1 end
+    if s.age>=95 then s.health=0 end
+    factions.daily(s,log)
+    territory.daily(s,log)
+    trade.daily(s,log)
+    farm.daily(s,log)
+    tech.daily(s,log)
+    people.daily(s,log)
+    family.daily(s,log)
+    animals.daily(s,log)
+    settlement.daily(s,log)
+    politics.daily(s,log)
+    story.daily(s,log)
+    if roll(25) then stat(s,'morale',-5); log(s,'Gritos distantes interromperam o silêncio da noite.') end
+end
+local function death(s)
+    s.dead=1; s.pending=0; s.encounter=0; s.family.pending=nil
+    local current=family.get(s,s.legacy.current); if current then current.health=0 end
+    politics.death(s,log)
+    story.clear(s)
+    log(s,s.age>=95 and 'Você faleceu de velhice.' or 'Sua história terminou.')
+end
 local function advance(s,h,outdoors)
-    climate.tick(s,h,outdoors,log)
-    stat(s,'hunger',-h*1.5); stat(s,'thirst',-h*2); stat(s,'energy',-h*math.max(1,2-(attr(s,'endurance')-3)*.1))
-    s.hour=s.hour+h
-    while s.hour>=24 do
-        s.hour=s.hour-24; s.day=s.day+1
-        local current=family.get(s,s.legacy.current)
-        if current then s.age=family.age(s,current)
-        elseif (s.day-1)%365==0 then s.age=s.age+1 end
-        if s.age>=95 then s.health=0 end
-        factions.daily(s,log)
-        territory.daily(s,log)
-        trade.daily(s,log)
-        farm.daily(s,log)
-        tech.daily(s,log)
-        people.daily(s,log)
-        family.daily(s,log)
-        animals.daily(s,log)
-        settlement.daily(s,log)
-        politics.daily(s,log)
-        story.daily(s,log)
-        if roll(25) then stat(s,'morale',-5); log(s,'Gritos distantes interromperam o silêncio da noite.') end
-    end
-    if s.hunger==0 then stat(s,'health',-h*2) end
-    if s.thirst==0 then stat(s,'health',-h*3) end
-    if s.infected==1 then stat(s,'health',-h*2); log(s,'A infecção está se agravando.') end
-    if s.health<=0 then
-        s.dead=1; s.pending=0; s.encounter=0; s.family.pending=nil
-        local current=family.get(s,s.legacy.current); if current then current.health=0 end
-        politics.death(s,log)
-        story.clear(s)
-        log(s,s.age>=95 and 'Você faleceu de velhice.' or 'Sua história terminou.')
-    end
+    if s.infected==1 and s.health>0 then log(s,'A infecção está se agravando.') end
+    return clock.run(s,h,outdoors,function(state,hours,exposed)
+        climate.tick(state,hours,exposed,log)
+    end,daily,death)
 end
 function M.succeed(s,id)
     local ok,msg=legacy.succeed(s,id,log)
@@ -136,6 +134,7 @@ function M.animalAction(s,action,id)
 end
 function M.farmAction(s,id)
     if s.dead==1 or s.pending~=0 or story.pending(s) then return false,'Ação indisponível.' end
+    if s.settlement.founded==1 and not politics.isLeader(s) then return false,'A administração pertence ao líder eleito.' end
     if s.energy<15 then return false,'Você precisa descansar.' end
     local ok,msg=farm.upgrade(s,id,log)
     if ok then
@@ -210,7 +209,7 @@ local function explore(s,kind)
         if s.health<=0 then advance(s,4,true); return true end
     end
     if kind=='market' then
-        local f,w=math.random(0,3),math.random(0,3); s.food=s.food+f; s.water=s.water+w
+        local f,w=math.random(1,4),math.random(1,4); s.food=s.food+f; s.water=s.water+w
         log(s,'Mercado: +'..f..' alimento, +'..w..' água.')
     elseif kind=='pharmacy' then
         local m=math.random(0,2)+(attr(s,'intellect')>=7 and 1 or 0); s.medicine=s.medicine+m; log(s,'Farmácia: +'..m..' medicamento.')
