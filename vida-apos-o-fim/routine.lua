@@ -3,7 +3,7 @@ local function clamp(n) return math.max(0,math.min(100,n)) end
 local function household(s)
     local count=0
     for _,n in ipairs(s.people) do if n.status=='camp' then count=count+1 end end
-    for _,c in ipairs(s.family.children) do if c.health>0 then count=count+1 end end
+    for _,c in ipairs(s.family.children) do if c.health>0 and c.promoted~=1 then count=count+1 end end
     if s.family.pending and s.family.pending.mode=='birth' then count=count+1 end
     return count
 end
