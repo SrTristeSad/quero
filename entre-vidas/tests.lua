@@ -70,10 +70,40 @@ local q=cancelled.people[3];interested(q);q.familyDesire=100
 assert(sim.act(cancelled,"flirt",3));assert(sim.act(cancelled,"date",3));cancelled.money=2000
 assert(sim.act(cancelled,"family",3) and #cancelled.plans==1)
 assert(sim.act(cancelled,"stop",3));sim.advance(cancelled)
-assert(#cancelled.plans==0 and #cancelled.children==0 and cancelled.money==2000)
+assert(#cancelled.plans==0 and #cancelled.children==0 and cancelled.money==1800)
 local cap=sim.new("Homem","Indefinida")
 local used={}
 while #cap.people<24 do cap.energy=3;assert(sim.act(cap,"meet")) end
 assert(not sim.act(cap,"meet"))
 for _,person in ipairs(cap.people) do assert(person.age>=18 and not used[person.name]);used[person.name]=true end
 print("OK: procedural contacts, marriage, family, expenses and cancellation")
+
+local save=require("save")
+local career=sim.new("Mulher","Indefinida")
+assert(not sim.act(career,"apply",2))
+assert(sim.act(career,"apply",1))
+assert(not sim.act(career,"work"))
+sim.advance(career)
+assert(career.money==720 and career.energy==2 and career.finance.xp==1)
+assert(sim.act(career,"train") and career.money==620 and career.finance.xp==4)
+assert(sim.act(career,"apply",2))
+sim.advance(career)
+assert(career.money==1000 and career.finance.xp==5)
+assert(sim.act(career,"resign"))
+career.money=50;sim.advance(career)
+assert(career.money==0 and career.finance.debt==150 and career.energy==3)
+assert(sim.act(career,"work"));assert(sim.act(career,"repay"))
+assert(career.finance.debt==0 and career.money==100)
+local files={}
+local fs={read=function(path) return files[path] end,write=function(path,raw) files[path]=raw;return true end}
+local ok,seq=save.write(fs,career,0);assert(ok and seq==1)
+local restored,n=save.load(fs);assert(n==1 and restored.money==career.money and restored.people[1].name==career.people[1].name)
+sim.advance(career);ok,seq=save.write(fs,career,seq);assert(ok and seq==2)
+restored,n=save.load(fs);assert(n==2 and restored.week==career.week and restored.finance.debt==career.finance.debt)
+files["life-b.sav"]="EV1:{broken"
+restored,n=save.load(fs);assert(n==1 and restored.money==100)
+assert(not save.unpack("return os.execute('bad')"))
+assert(not save.unpack(save.pack({age=18},3)))
+local before=files["life-a.sav"];fs.write=function() return false end
+ok,seq=save.write(fs,career,1);assert(not ok and seq==1 and files["life-a.sav"]==before)
+print("OK: career, income, debt, save round-trip, corruption recovery and failed writes")
