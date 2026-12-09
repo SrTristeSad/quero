@@ -77,7 +77,8 @@ local function meet(s,place)
    return true,"Você reencontrou "..n.name..".",i
   end
  end
- if #s.people>=24 then return false,"Limite de 24 contatos atingido; procure um local frequentado." end
+ local active=0;for _,person in ipairs(s.people) do if person.vitals.alive then active=active+1 end end
+ if active>=24 or #s.people>=120 then return false,"Limite de contatos atingido; procure um local frequentado." end
  local gender=pick({"Homem","Mulher"})
  local used={};for _,n in ipairs(s.people) do used[n.name]=true end
  local fullname
