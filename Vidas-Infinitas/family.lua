@@ -68,7 +68,7 @@ function M.advance(s)
  local ok,msg=base.advance(s); if not ok then return ok,msg end
  local count=#s.npcs
  for i=1,count do local n=s.npcs[i]
-  if not n.alive then local mate=find(s,n.mate); if mate then mate.mate=0; mate.married=false end; n.mate=0; n.married=false
+  if not n.alive then local mate=find(s,n.mate); if mate and mate.mate==n.uid then mate.mate=0; mate.married=false end; n.mate=0; n.married=false
   else
    if n.age>=7 and n.age<=22 and n.edu<16 and chance(n.personality=='Ambiciosa' and .9 or .65) then n.edu=n.edu+1 end
    if n.age>=18 and n.age<=60 and n.job~='Sem emprego' and n.personality=='Ambiciosa' and chance(.2) then n.money=n.money+1500 end
@@ -86,16 +86,17 @@ function M.advance(s)
    end
   end
  end
- if not s.alive and s.mate~=0 then local mate=find(s,s.mate); if mate then mate.mate=0; mate.married=false end; s.mate=0; s.partner=0; s.married=false end
+ if not s.alive and s.mate~=0 then local mate=find(s,s.mate); if mate and mate.mate==s.uid then mate.mate=0; mate.married=false end; s.mate=0; s.partner=0; s.married=false end
  return ok,msg
 end
 function M.heirs(s)
- local list={}; if not s.alive then for i,n in ipairs(s.npcs) do if n.alive and childOf(n,s.uid) then list[#list+1]=i end end end; return list
+ local list={}; if not s.alive then for i,n in ipairs(s.npcs) do if n.alive and n.age<105 and childOf(n,s.uid) then list[#list+1]=i end end end; return list
 end
 function M.succeed(s,index)
  local heirs=M.heirs(s); local chosen=false; for _,i in ipairs(heirs) do if i==index then chosen=true end end
  if not chosen then return false,'Escolha um filho vivo após o fim da sua vida.' end
  local heir=s.npcs[index]; local oldName,oldId,estate=s.name,s.uid,s.money
+ local oldMate=find(s,s.mate); if oldMate and oldMate.mate==oldId then oldMate.mate=0; oldMate.married=false end
  local share=math.floor(estate/#heirs); local remainder=estate-share*#heirs
  for _,i in ipairs(heirs) do s.npcs[i].money=s.npcs[i].money+share+(i==index and remainder or 0) end
  s.legacy[#s.legacy+1]={name=oldName,age=s.age,estate=estate,uid=oldId}

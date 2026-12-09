@@ -82,7 +82,7 @@ function M.advance(s)
    if n.job~='Sem emprego' then n.money=n.money+math.random(600,5000) end
   elseif n.age>=65 and n.job~='Aposentado(a)' then n.job='Aposentado(a)'; log(s,n.name..' se aposentou.') end
   if n.age>60 then n.health=clamp(n.health-math.random(0,5),0,100) end
-  if n.health<=0 or (n.age>75 and chance(math.min(0.8,(n.age-72)/150))) then n.alive=false; log(s,n.name..' faleceu aos '..n.age..' anos.'); if s.partner==i then s.partner=0 end; adjust(s,'happy',-12) end
+  if n.health<=0 or n.age>=105 or (n.age>75 and chance(math.min(0.8,(n.age-72)/150))) then n.alive=false; log(s,n.name..' faleceu aos '..n.age..' anos.'); if s.partner==i then s.partner=0 end; adjust(s,'happy',-12) end
  end end
  if s.age>50 then adjust(s,'health',-math.random(0,4)) end
  local roll=math.random(100)

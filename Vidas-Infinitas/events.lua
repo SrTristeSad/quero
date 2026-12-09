@@ -90,7 +90,16 @@ local definitions={
 local byId={}
 for _,d in ipairs(definitions) do byId[d.id]=d end
 function M.new() return init(base.new()) end
-function M.decode(raw) local s=base.decode(raw); return s and init(s) or nil end
+function M.decode(raw)
+ local s=base.decode(raw); if not s then return nil end
+ init(s)
+ local e=s.events
+ if type(e)~='table' or type(e.history)~='table' or type(e.last)~='table' or type(e.scheduled)~='table' or type(e.resolved)~='number' then return nil end
+ if e.pending~=false then
+  if type(e.pending)~='table' or not byId[e.pending.id] or type(e.pending.target)~='number' or not s.alive then return nil end
+ end
+ return s
+end
 function M.pending(s)
  local e=s.events.pending; if not e then return nil end
  local d=byId[e.id]; if not d then return nil end
