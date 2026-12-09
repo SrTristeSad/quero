@@ -93,7 +93,8 @@ local function drawPeople(x,y,w)
   local px=x+col*(half+10);local py=y+math.floor((i-start)/2)*66
   U.button("",px,py,half,58,function() selected=idx;detail="profile" end,selected==i and "selected" or nil)
   art.portrait(n.name,idx,n.age,px+6,py+7,44,n.vitals.alive)
-  txt(n.name,px+57,py+8,half-63,"small")
+  local label=half<190 and (n.name:match("^%S+") or n.name) or n.name
+  txt(label,px+57,py+8,half-63,"small")
   txt(n.vitals.alive and (n.age.." anos") or "Falecido",px+57,py+35,half-63,"small","muted")
  end
  y=y+math.ceil(math.min(6,#s.people-start+1)/2)*66
