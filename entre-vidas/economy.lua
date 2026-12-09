@@ -47,14 +47,15 @@ function E.act(s,id,arg,log)
  end
  s.energy=s.energy-1;return true
 end
-function E.week(s,log)
+function E.week(s,log,livingCost)
+ livingCost=livingCost or 200
  local f=s.finance
  if f.job>0 then
   local j=E.jobs[f.job];E.credit(s,"Salário: "..j.name,j.salary);f.xp=f.xp+1
   log(s,"Salário semanal: R$ "..j.salary..".")
   s.energy=2
  end
- E.charge(s,"Moradia e alimentação",200)
- log(s,"Despesas básicas: R$ 200."..(f.debt>0 and " Dívida atual: R$ "..f.debt.."." or ""))
+ E.charge(s,"Moradia e alimentação",livingCost)
+ log(s,"Despesas básicas: R$ "..livingCost.."."..(f.debt>0 and " Dívida atual: R$ "..f.debt.."." or ""))
 end
 return E
