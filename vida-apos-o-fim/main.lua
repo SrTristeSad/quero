@@ -1,5 +1,7 @@
 local sim=require('sim')
 local ui=require('ui')
+local art=require('art')
+local sound=require('soundscape')
 local utf8=require('utf8')
 local draft,originIndex
 local g=love.graphics
@@ -35,6 +37,11 @@ local function button(x,y,w,h,title,sub,fn)
     if sub then text(sub,x+12,y+25,12,palette.muted,w-24) end
     buttons[#buttons+1]={x=x,y=y,w=w,h=h,fn=fn}
 end
+local function playerKey(s)
+    if s.legacy.current>0 then return 'kin:'..s.legacy.current..':'..s.character.name end
+    return 'player:'..s.character.name
+end
+local function npcKey(n) return 'npc:'..n.id..':'..n.name end
 local function save()
     if type(state)=='table' then return love.filesystem.write('save.txt',sim.encode(state)) end
 end
@@ -51,6 +58,9 @@ end
 function love.load()
     love.graphics.setDefaultFilter('linear','linear')
     math.randomseed(os.time())
+    sound.init(love)
+    local settings=love.filesystem.read('audio.txt')
+    sound.set(tonumber(settings) or 1)
     for _,s in ipairs({12,14,16,18,22,30,38}) do fonts[s]=g.newFont(s) end
 end
 local function bar(label,value,x,y,color)
@@ -59,10 +69,11 @@ local function bar(label,value,x,y,color)
 end
 local function menu()
     rect(palette.panel,22,22,676,250,12)
+    art.scene(g,'city',443,48,235,175,18,0)
     rect(palette.accent,40,50,64,4,2)
-    text('VIDA APÓS O FIM',40,70,38,palette.accent,640)
-    text('O mundo acabou. Sua vida ainda não.',40,132,22,palette.text,640)
-    text('Sobreviva, construa vínculos e deixe um legado.',40,182,16,palette.muted,640)
+    text('VIDA APÓS O FIM',40,70,38,palette.accent,395)
+    text('O mundo acabou. Sua vida ainda não.',40,132,22,palette.text,380)
+    text('Sobreviva, construa vínculos e deixe um legado.',40,182,16,palette.muted,380)
     text('SIMULADOR DE VIDA • RPG PÓS-APOCALÍPTICO',40,230,12,palette.muted,640)
     hasSave=love.filesystem.getInfo('save.txt')~=nil
     if hasSave then
@@ -82,8 +93,11 @@ local function menu()
             screen=hasSave and 'newconfirm' or 'create'; notice=''
         end)
     end
-    text(notice,22,720,16,palette.danger,676)
-    text('VERSÃO 0.19  •  LÖVE 2D',22,850,12,palette.muted,676,'center')
+    button(22,690,676,48,'Áudio: '..sound.labels[sound.mode+1],nil,function()
+        sound.set((sound.mode+1)%3); love.filesystem.write('audio.txt',tostring(sound.mode))
+    end)
+    text(notice,22,760,16,palette.danger,676)
+    text('VERSÃO 0.20  •  LÖVE 2D',22,850,12,palette.muted,676,'center')
 end
 local function newconfirmScreen()
     text('NOVA HISTÓRIA',22,100,30,palette.accent,676,'center')
@@ -101,7 +115,8 @@ local function game()
     text('VIDA APÓS O FIM',22,14,22,palette.accent)
     local w=sim.climate.weather(s.day,s.hour)
     text(string.format('DIA %d  /  %02d:00',s.day,s.hour),380,18,18,palette.text,318,'right')
-    text(s.character.name..'  •  '..s.age..' anos  •  Nível '..s.character.level,22,46,14,palette.muted,430)
+    art.portrait(g,playerKey(s),22,40,33,s.age,s.dead==1)
+    text(s.character.name..'  •  '..s.age..' anos  •  Nível '..s.character.level,64,46,14,palette.muted,375)
     text(w.season..' • '..w.temperature..' °C',460,46,14,palette.muted,238,'right')
     rect(palette.panel,22,77,676,132,8)
     bar('Saúde',s.health,34,90,{.80,.38,.35}); bar('Saciedade',s.hunger,256,90,{.82,.66,.36}); bar('Hidratação',s.thirst,478,90,{.35,.63,.83})
@@ -137,7 +152,8 @@ local function game()
     elseif s.pending==1 then
         rect(palette.panel,22,326,676,300,8); text('ENCONTRO INESPERADO',36,340,22,palette.accent)
         local n=sim.people.get(s,s.encounter)
-        text(n.name..', '..n.age..' anos • '..n.job..' • '..n.trait..'\nConfiança: '..n.trust..'%. Você encontra essa pessoa durante a exploração.',36,378,16,palette.text,648)
+        art.portrait(g,npcKey(n),608,345,76,n.age,false)
+        text(n.name..', '..n.age..' anos • '..n.job..' • '..n.trait..'\nConfiança: '..n.trust..'%. Você encontra essa pessoa durante a exploração.',36,378,16,palette.text,555)
         button(36,438,648,50,'Convidar para o abrigo','Consumo diário de alimento e água',function() action('invite',true) end)
         button(36,495,648,50,'Compartilhar alimento','Consome 1 alimento',function() action('share',true) end)
         button(36,552,648,50,'Seguir sozinho',nil,function() action('leave',true) end)
@@ -154,7 +170,11 @@ local function game()
                 if kind=='action' then action(id,false) else navigate(id) end
             end)
         end
-        if activeTab~=1 then text(ui.tabs[activeTab].subtitle,22,590,14,palette.muted,676) end
+        if activeTab~=1 then
+            local kind=activeTab==2 and 'people' or activeTab==3 and 'shelter' or 'city'
+            art.scene(g,kind,22,525,676,92,s.hour,w.rain)
+            text(ui.tabs[activeTab].subtitle,34,592,14,palette.text,650)
+        end
     end
     text(notice,22,632,14,palette.danger,676)
     rect(palette.panel,22,659,676,178,8); text('DIÁRIO DE SOBREVIVÊNCIA',34,670,14,palette.accent)
@@ -181,7 +201,9 @@ local function peopleScreen()
     for i=(page-1)*6+1,math.min(page*6,count) do
         local n=s.people[i]; local id=n.id
         local status=({camp='Abrigo',away='Fora do abrigo',dead='Falecido'})[n.status]
-        button(22,105+((i-1)%6)*58,676,53,n.name..' • '..n.age..' anos',n.job..' / '..status..' / Confiança '..n.trust..'%',function() selected=id; notice='' end)
+        local y=105+((i-1)%6)*58
+        button(22,y,676,53,n.name..' • '..n.age..' anos',n.job..' / '..status..' / Confiança '..n.trust..'%',function() selected=id; notice='' end)
+        art.portrait(g,npcKey(n),648,y+4,45,n.age,n.status=='dead')
     end
     button(22,460,160,36,'Anterior',nil,function() page=math.max(1,page-1) end)
     button(538,460,160,36,'Próxima',nil,function() page=math.min(maxpage,page+1) end)
@@ -241,8 +263,9 @@ end
 local function profileScreen()
     local s=state; local q=s.character
     text('FICHA DO PERSONAGEM',22,20,30,palette.accent)
-    text(q.name,22,72,30,palette.text,676)
-    text(s.age..' anos • '..sim.character.identities[q.identity]..' • '..s.origin,22,118,16,palette.muted,676)
+    art.portrait(g,playerKey(s),582,70,116,s.age,s.dead==1)
+    text(q.name,22,72,30,palette.text,550)
+    text(s.age..' anos • '..sim.character.identities[q.identity]..' • '..s.origin,22,118,16,palette.muted,550)
     text('Nível '..q.level..'   •   XP '..q.xp..' / '..q.level*40,22,170,22,palette.accent)
     rect(palette.panel,22,210,676,12,4); rect(palette.accent,22,210,676*q.xp/(q.level*40),12,4)
     text('Pontos de atributo: '..q.points,22,250,18,palette.text)
@@ -285,7 +308,9 @@ local function familyScreen()
         local c=f.children[i]; local id=c.id
         local info=c.promoted==1 and F.relation(s,c) or (c.health>0 and (F.relation(s,c)..' / Saúde '..c.health..'% / Vínculo '..c.bond..'%') or 'Falecido')
         local label=c.promoted==1 and c.name or (c.name..' • '..F.age(s,c)..' anos')
-        button(22,240+((i-1)%5)*55,676,50,label,info,function() childSelected=id; notice='' end)
+        local y=240+((i-1)%5)*55
+        button(22,y,676,50,label,info,function() childSelected=id; notice='' end)
+        art.portrait(g,'kin:'..c.id..':'..c.name,651,y+4,42,F.age(s,c),c.health==0)
     end
     button(22,522,160,35,'Anterior',nil,function() childPage=math.max(1,childPage-1) end)
     button(538,522,160,35,'Próxima',nil,function() childPage=math.min(maxpage,childPage+1) end)
@@ -722,7 +747,14 @@ end
 function love.mousepressed(x,y,b,istouch)
     if b~=1 or istouch then return end
     x=(x-ox)/scale; y=(y-oy)/scale
-    for _,v in ipairs(buttons) do if x>=v.x and x<=v.x+v.w and y>=v.y and y<=v.y+v.h then v.fn(); return end end
+    for _,v in ipairs(buttons) do
+        if x>=v.x and x<=v.x+v.w and y>=v.y and y<=v.y+v.h then
+            local before=type(state)=='table' and (state.dead==1 or state.pending~=0 or sim.story.pending(state))
+            sound.play('click'); v.fn()
+            if not before and type(state)=='table' and (state.dead==1 or state.pending~=0 or sim.story.pending(state)) then sound.play('alert') end
+            return
+        end
+    end
 end
 function love.touchpressed(id,x,y)
     love.mousepressed(x,y,1)
