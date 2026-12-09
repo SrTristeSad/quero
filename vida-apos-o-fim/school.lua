@@ -129,7 +129,7 @@ function S.decode(lines,pos,s)
     if not a or a[1]>3 or a[2]>#s.people or a[3]<1 or a[3]>5 or a[4]>100 or a[5]>s.day or a[6]>s.day or a[7]>#s.people or a[8]>#s.people or a[4]>a[5] or ((a[6]==0)~=(a[7]==0)) then return nil end
     if a[1]==0 and (a[2]~=0 or a[3]~=1 or a[4]~=0 or a[5]~=0 or a[6]~=0 or a[7]~=0 or a[8]~=0) then return nil end
     if a[1]>0 and s.settlement.founded~=1 then return nil end
-    if a[2]>0 and not adult(s.people[a[2]]) then return nil end
+    if a[2]>0 and s.people[a[2]].age<18 then return nil end
     local q={level=a[1],teacher=a[2],focus=a[3],knowledge=a[4],days=a[5],taught=a[6],lastTeacher=a[7],students={},active=0}
     pos=pos+1
     local last=0
