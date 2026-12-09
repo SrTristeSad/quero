@@ -117,7 +117,7 @@ function M.act(s,id,i)
  local r=M.link(s,0,i)
  if id=="stop" then if not r and not n.interest then return false,"Não há romance." end;if r then remove(s,r) end;n.interest=false;log(s,"Você encerrou o romance com "..n.name..".");return true end
  if s.energy<=0 then return false,"Avance a semana." end
- if id=="talk" then s.vitals.charisma=clamp(s.vitals.charisma+1);n.trust=clamp(n.trust+(n.personality=="Sociável" and 13 or n.personality=="Reservado(a)" and 7 or 10));if n.cooldown==0 then n.attraction=clamp(n.attraction+2) end;if r then r.quality=clamp(r.quality+5) end;s.energy=s.energy-1;log(s,"Você conversou com "..n.name..".");return true end
+ if id=="talk" then s.vitals.charisma=clamp(s.vitals.charisma+1);n.trust=clamp(n.trust+(n.personality=="Sociável" and 13 or n.personality=="Reservado(a)" and 7 or 10));if n.cooldown==0 and not s.legacy.kin[i] then n.attraction=clamp(n.attraction+2) end;if r then r.quality=clamp(r.quality+5) end;s.energy=s.energy-1;log(s,"Você conversou com "..n.name..".");return true end
  if id=="marry" then
   if not r or r.kind~="Namoro" then return false,"É necessário um namoro." end
   if r.secret or conflict(s,0,r) or conflict(s,i,r) then return false,"Resolva os compromissos exclusivos antes do casamento." end
