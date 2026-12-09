@@ -3,6 +3,11 @@ local Avatar=require("src.avatar")
 local Life=require("src.life")
 local Profiles=require("src.profiles")
 local Portrait=require("src.portrait")
+local Gallery=require("src.gallery")
+local Cache=require("src.avatar_cache")
+local gallery,cache,thumbs
+local galleryOpen=false
+local gallerySource="generated"
 local styleMode=false
 local profileCursor=0
 local Expressions=require("src.expressions")
@@ -32,9 +37,9 @@ local function mount()
 end
 function love.load()
     love.graphics.setBackgroundColor(0.94,0.95,0.97)
-    avatar=Avatar.new();rig=Rig.new(avatar);mount()
+    avatar=Avatar.new();rig=Rig.new(avatar);cache=Cache.new(avatar,64);mount()
 end
-function love.update(dt) if rigMode then rig:update(dt) end end
+function love.update(dt) if rigMode and not galleryOpen then rig:update(dt) end end
 local function render(x,y,h) if rigMode then return rig:draw(x,y,h) end return avatar:draw(x,y,h) end
 local function button(x,y,w,h,label,fn,selected)
     love.graphics.setColor(selected and 0.25 or 1,selected and 0.40 or 1,selected and 0.66 or 1)
@@ -72,12 +77,82 @@ local function exportPortrait()
     local ok,err=Portrait.export(avatar,"portrait.png",512)
     setStatus(ok,ok and ("Retrato salvo em "..love.filesystem.getSaveDirectory()) or err)
 end
+local function resetThumbs() thumbs={} end
+local function openGallery(source)
+    local people={}
+    gallerySource=source or "generated"
+    if gallerySource=="saved" then
+        for _,id in ipairs(Profiles.list()) do
+            local p=Profiles.load(id)
+            if p then people[#people+1]=p end
+        end
+    else
+        people=Life.population(newSeed(),48)
+        local ages={0,1,7,11,15,17,25,35,45,55,70,80}
+        for i,p in ipairs(people) do Life.setAge(p,ages[(i-1)%#ages+1]) end
+    end
+    gallery=Gallery.new(people,Life.stage,8)
+    resetThumbs();galleryOpen=true
+end
+local function drawGallery(w,h)
+    button(20,54,128,34,"Voltar",function() galleryOpen=false end)
+    button(156,54,144,34,"Nova populacao",function() openGallery("generated") end)
+    button(308,54,144,34,"Perfis salvos",function() openGallery("saved") end,gallerySource=="saved")
+    local labels={"Todas","Bebes","Criancas","Adolescentes","Adultos","Idosos"}
+    button(460,54,180,34,"Filtro: "..labels[gallery.filter],function() gallery:cycle();resetThumbs() end)
+    button(w-200,54,84,34,"Anterior",function() gallery:move(-1);resetThumbs() end)
+    button(w-108,54,88,34,"Proxima",function() gallery:move(1);resetThumbs() end)
+    love.graphics.setColor(.15,.20,.30)
+    love.graphics.print(string.format("%d personagens | Pagina %d de %d",#gallery:filtered(),gallery.page,gallery:pages()),20,100)
+    local visible=gallery:visible()
+    -- Prepare at most one uncached thumbnail per draw to avoid a long first frame.
+    if avatar.mounted then
+        for i,p in ipairs(visible) do
+            if not thumbs[i] then
+                local canvas,err=cache:get(p,"neutral")
+                thumbs[i]={canvas=canvas,error=err}
+                break
+            end
+        end
+    end
+    local cw=(w-64)/4
+    local ch=(h-182)/2
+    for i,p in ipairs(visible) do
+        local x=20+((i-1)%4)*(cw+8)
+        local y=126+math.floor((i-1)/4)*(ch+8)
+        love.graphics.setColor(1,1,1)
+        love.graphics.rectangle("fill",x,y,cw,ch,8,8)
+        local thumb=thumbs[i]
+        if thumb and thumb.canvas then
+            local s=math.min((cw-16)/256,(ch-64)/384)
+            love.graphics.push("all")
+            love.graphics.setShader()
+            love.graphics.setBlendMode("alpha","premultiplied")
+            love.graphics.setColor(1,1,1,1)
+            love.graphics.draw(thumb.canvas,x+(cw-256*s)/2,y+4,0,s,s)
+            love.graphics.pop()
+        else
+            love.graphics.setColor(.35,.4,.48)
+            love.graphics.printf(not avatar.mounted and "Importe Downloads.zip" or (thumb and "Sprite indisponivel" or "Preparando..."),x+8,y+ch/2-12,cw-16,"center")
+        end
+        love.graphics.setColor(.15,.20,.30)
+        love.graphics.printf((p.model=="female" and "Feminino" or "Masculino").." | "..p.age.." anos",x,y+ch-54,cw,"center")
+        button(x+8,y+ch-32,cw-16,26,"Editar #"..p.seed,function()
+            galleryOpen=false;rigMode=false;lifeMode=true;styleMode=false;expressionIndex=1
+            if not parents then parents={Life.new(newSeed(),{model="female",age=30}),Life.new(newSeed(),{model="male",age=30})} end
+            showPerson(Life.snapshot(p))
+        end)
+    end
+    if #visible==0 then love.graphics.printf("Nenhum personagem encontrado.",20,h/2,w-40,"center") end
+end
 function love.draw()
     local w,h=love.graphics.getDimensions()
     buttons={}
     love.graphics.setColor(0.12,0.17,0.25)
-    love.graphics.print("AVATAR STUDIO  |  ALPHA 0.8",24,20)
+    love.graphics.print("AVATAR STUDIO  |  ALPHA 0.9",24,20)
     love.graphics.print(status,24,h-28)
+    if galleryOpen then drawGallery(w,h);return end
+    button(w-164,12,144,32,"Galeria de avatares",function() openGallery(gallerySource) end)
     local panelW=310;local right=w-panelW-20
     love.graphics.setColor(0.88,0.90,0.94)
     love.graphics.rectangle("fill",220,60,right-240,h-116,10,10)
@@ -250,6 +325,10 @@ function love.mousepressed(x,y,b)
     for _,v in ipairs(buttons) do if x>=v.x and x<=v.x+v.w and y>=v.y and y<=v.y+v.h then v.fn(x,y);return end end
 end
 function love.keypressed(key)
+    if galleryOpen then
+        if key=="escape" then galleryOpen=false elseif key=="left" then gallery:move(-1);resetThumbs() elseif key=="right" then gallery:move(1);resetThumbs() end
+        return
+    end
     if rigMode and rig.custom then
         if key=="space" then rig.playing=not rig.playing
         elseif key=="left" then rig:seek(rig.timeline.frame-1)
