@@ -25,25 +25,30 @@ local function button(x,y,w,h,label,fn,selected)
 end
 local function export()
     if not avatar:sprite(avatar:part("body")) then status="Importe o pacote primeiro.";return end
-    local canvas=love.graphics.newCanvas(900,1100)
+    local canvas=love.graphics.newCanvas(1200,1400)
     love.graphics.push("all");love.graphics.setCanvas(canvas);love.graphics.clear(0,0,0,0)
     -- Preserve the calibrated preview scale and offsets.
-    love.graphics.scale(1.7,1.7);avatar:draw(900/3.4,1100/1.7-24,previewH)
+    love.graphics.origin();love.graphics.scale(2,2);avatar:draw(300,650,previewH)
     love.graphics.setCanvas();love.graphics.pop()
-    local ok,err=pcall(function() canvas:newImageData():encode("png","avatar.png") end)
+    local ok,err=pcall(function() local image=canvas:newImageData();image:mapPixel(function(x,y,r,g,b,a) if a>0 then return math.min(1,r/a),math.min(1,g/a),math.min(1,b/a),a end return 0,0,0,0 end);image:encode("png","avatar.png") end)
     setStatus(ok,ok and "PNG salvo em "..love.filesystem.getSaveDirectory() or err)
 end
 function love.draw()
     local w,h=love.graphics.getDimensions()
     buttons={}
     love.graphics.setColor(0.12,0.17,0.25)
-    love.graphics.print("AVATAR STUDIO  |  ALPHA 0.1",24,20)
+    love.graphics.print("AVATAR STUDIO  |  ALPHA 0.2",24,20)
     love.graphics.print(status,24,h-28)
     local panelW=310;local right=w-panelW-20
     love.graphics.setColor(0.88,0.90,0.94)
     love.graphics.rectangle("fill",220,60,right-240,h-116,10,10)
-    previewH=math.max(360,h-160)
-    if not avatar:draw((220+right-20)/2,h-78,previewH) then
+    local scale=math.min((h-160)/previewH,(right-260)/450)
+    love.graphics.push("all")
+    love.graphics.translate((220+right-20)/2,h-78)
+    love.graphics.scale(scale,scale)
+    local drawn=avatar:draw(0,0,previewH)
+    love.graphics.pop()
+    if not drawn then
         love.graphics.setColor(0.2,0.25,0.35)
         love.graphics.printf("Pacote de sprites necessario",230,h/2,right-260,"center")
     end
@@ -65,10 +70,10 @@ function love.draw()
     change("Vertical",250,a.y,function() a.y=a.y-2 end,function() a.y=a.y+2 end)
     change("Escala",298,string.format("%.2f",a.scale),function() a.scale=math.max(.1,a.scale-.05) end,function() a.scale=math.min(5,a.scale+.05) end)
     button(right,333,308,38,"Restaurar encaixe",function() avatar.adjust[k]=nil end)
-    love.graphics.setColor(0.15,0.20,0.30);love.graphics.print("Cor experimental",right,390)
+    love.graphics.setColor(0.15,0.20,0.30);love.graphics.print("Cor seletiva (experimental)",right,390)
     for i,c in ipairs(palette) do
         local bx=right+(i-1)%4*76;local by=418+math.floor((i-1)/4)*44
-        button(bx,by,68,36,"",function() avatar.colors[k]=c end)
+        button(bx,by,68,36,"",function() if k=="body" or k=="eyes" or k=="nose" or k=="mouth" then avatar.colors.body=c elseif k~="accessory" then avatar.colors[k]=c else status="Acessorios mantem a cor original nesta versao." end end)
         love.graphics.setColor(c);love.graphics.rectangle("fill",bx+6,by+6,56,24,4,4)
     end
     button(right,520,308,38,"Aleatorio",function() avatar:randomize() end)

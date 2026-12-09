@@ -1,12 +1,14 @@
 local C = require("src.catalog")
+local Anchors = require("src.anchors")
+local Tint = require("src.tint")
 local A = {}
 A.__index=A
 local order={"body","bottom","shoes","top","eyes","nose","mouth","hair","accessory"}
 local function trim(data,r)
     local x,y,w,h=unpack(r)
     local l,t,rr,b=w,h,-1,-1
-    for iy=0,h-1,2 do
-        for ix=0,w-1,2 do
+    for iy=0,h-1 do
+        for ix=0,w-1 do
             local _,_,_,a=data:getPixel(x+ix,y+iy)
             if a>0.12 then l=math.min(l,ix); t=math.min(t,iy); rr=math.max(rr,ix); b=math.max(b,iy) end
         end
@@ -17,11 +19,16 @@ local function trim(data,r)
 end
 function A.new()
     return setmetatable({sheets={},sprites={},selected={body=1,eyes=1,nose=1,mouth=1,hair=1},
-        adjust={},colors={},mounted=false},A)
+        adjust={},colors={},mounted=false,shader=Tint.new()},A)
 end
 function A:mount(path)
     if self.mounted then return true end
     local ok,err=love.filesystem.mount(path,"avatar_pack")
+    if not ok and love.filesystem.getInfo(path,"file") then
+        local data=love.filesystem.newFileData(path)
+        ok,err=love.filesystem.mount(data,"avatar_pack")
+        if ok then self.packData=data end
+    end
     if ok then self.mounted=true end
     return ok,err
 end
@@ -39,7 +46,7 @@ function A:sprite(part)
     local x,y,w,h=trim(s.data,part.rect)
     if not x then return end
     local iw,ih=s.image:getDimensions()
-    local sprite={image=s.image,quad=love.graphics.newQuad(x,y,w,h,iw,ih),w=w,h=h}
+    local sprite={image=s.image,quad=love.graphics.newQuad(x,y,w,h,iw,ih),w=w,h=h,x=x,y=y}
     self.sprites[part.id]=sprite
     return sprite
 end
@@ -74,32 +81,26 @@ function A:draw(cx,foot,maxH)
     local h=maxH*(heights[bp.stage] or 1)
     local w=h*body.w/body.h
     local x,y=cx-w/2,foot-h
-    local headY=bp.stage=="baby" and 0.15 or 0.087
-    local headX=bp.stage=="baby" and 0.48 or 0.51
-    local headW=bp.stage=="baby" and w*0.48 or h*0.125
-    local headH=bp.stage=="baby" and h*0.29 or h*0.145
-    local hx,hy=x+w*headX,y+h*headY
-    local slots={
-        body={cx,y+h/2,w,h},
-        eyes={hx,hy,headW*0.77},
-        nose={hx+headW*0.06,hy+headH*0.20,headW*0.21},
-        mouth={hx+headW*0.04,hy+headH*0.36,headW*0.43},
-        hair={hx,hy-headH*0.35,headW*1.22},
-        top={cx,y+h*0.32,w*0.83},
-        bottom={cx,y+h*0.62,w*0.78},
-        shoes={cx,foot-h*0.035,w*0.75},
-        accessory={hx,hy,headW}
-    }
+    local ba=self:offset("body")
+    h=h*ba.scale;w=w*ba.scale
+    x=cx-w/2+ba.x;y=foot-h+ba.y
+    local slots=Anchors.slots(self.selected.body,body,x,y,w,h)
+    slots.body={x+w/2,y+h/2,w,h}
+    local accessory=self:part("accessory")
+    if accessory then slots.accessory=slots[accessory.anchor] or slots.hand end
     love.graphics.push("all")
     for _,k in ipairs(order) do
         local p=self:part(k);local s=self:sprite(p)
         if s then
-            local q=slots[k];local a=self:offset(k)
+            local q=slots[k];local a=k=="body" and {x=0,y=0,scale=1} or self:offset(k)
+            -- Align lower garments by waistband, and hair by crown, rather than center.
+            local originY=s.h/2
+            if k=="bottom" then originY=s.h*.06 elseif k=="hair" then originY=s.h*.28 end
             local sw=q[3]*a.scale
             local sh=(q[4] or q[3]*s.h/s.w)*a.scale
-            local col=self.colors[k] or {1,1,1}
-            love.graphics.setColor(col[1],col[2],col[3],1)
-            love.graphics.draw(s.image,s.quad,q[1]+a.x,q[2]+a.y,0,sw/s.w,sh/s.h,s.w/2,s.h/2)
+            Tint.apply(self.shader,k,self.colors)
+            love.graphics.setColor(1,1,1,1)
+            love.graphics.draw(s.image,s.quad,q[1]+a.x,q[2]+a.y,0,sw/s.w,sh/s.h,s.w/2,originY)
         end
     end
     love.graphics.pop()
