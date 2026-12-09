@@ -20,6 +20,7 @@ local regionSelected=1
 local factionSelected=1
 local campPage=1
 local storyPage=1
+local schoolPage=1
 local activeTab=1
 local hasSave=false
 local saveWarning=''
@@ -106,7 +107,7 @@ local function menu()
         sound.set((sound.mode+1)%3); love.filesystem.write('audio.txt',tostring(sound.mode))
     end)
     text(saveWarning~='' and saveWarning or notice,22,760,16,palette.danger,676)
-    text('VERSÃO 0.25  •  LÖVE 2D',22,850,12,palette.muted,676,'center')
+    text('VERSÃO 0.26  •  LÖVE 2D',22,850,12,palette.muted,676,'center')
 end
 local function newconfirmScreen()
     text('NOVA HISTÓRIA',22,100,30,palette.accent,676,'center')
@@ -116,7 +117,7 @@ local function newconfirmScreen()
 end
 local function navigate(id)
     if id=='politics' and state.settlement.founded==0 then notice='Funde seu assentamento para acessar o governo.'; return end
-    if id=='people' then page=1; peopleFilter='living' elseif id=='family' then childPage=1 elseif id=='storylog' then storyPage=1 elseif id=='settlement' then campPage=1 end
+    if id=='people' then page=1; peopleFilter='living' elseif id=='family' then childPage=1 elseif id=='storylog' then storyPage=1 elseif id=='settlement' then campPage=1 elseif id=='school' then schoolPage=1 end
     screen=id; notice=''
 end
 local function game()
@@ -236,6 +237,8 @@ local function peopleScreen()
         if partnerId then relation='União com '..P.get(s,partnerId).name..(pair.due>0 and (' • Nascimento em '..math.max(0,pair.due-s.day)..' dias') or '') end
         if parents then relation=relation..' • Pais: '..P.get(s,parents.a).name..' e '..P.get(s,parents.b).name end
         text(relation,36,582,14,palette.muted,648)
+        local education=s.school.students[n.id]
+        if education and n.age<18 then text('Educação: '..education.education..'%',36,600,12,palette.accent,648) end
         local worker=sim.economy.get(s,n.id)
         if worker then
             local role=sim.settlement.effectiveRole(s,n.id)
@@ -489,6 +492,50 @@ local function settlementScreen()
     end
     text(saveWarning~='' and saveWarning or notice,22,770,16,palette.accent,676)
     button(22,850,180,39,'Voltar',nil,function() screen='factions'; notice='' end)
+end
+local function schoolScreen()
+    local s=state; local S=sim.school; local q=s.school
+    text('ESCOLA DO ASSENTAMENTO',22,22,30,palette.accent,676)
+    if s.settlement.founded~=1 then
+        text('Funde um assentamento para construir uma escola.',22,130,18,palette.muted,676)
+        button(22,220,676,58,'Meu assentamento',nil,function() navigate('settlement') end)
+    else
+        local pupils=S.pupils(s)
+        text('Nível '..q.level..'/3 • Vagas '..S.capacity(s)..' • Alunos '..#pupils,22,76,18,palette.text,676)
+        text('Conhecimento preservado: '..q.knowledge..'% • Aulas: '..q.days,22,104,16,palette.muted,676)
+        local function act(id,value)
+            local ok,msg=sim.schoolAction(s,id,value); notice=msg or (ok and 'Ação concluída.' or '')
+            if ok then save() end
+            if s.dead==1 or s.pending~=0 then screen='game' end
+        end
+        if q.level<3 then button(22,143,676,55,q.level==0 and 'Construir escola' or 'Ampliar escola',S.cost(s)..' materiais • +4 vagas • 4 horas',function() act('build') end) end
+        if q.level>0 then
+            local teacher=S.teacher(s)
+            local options={0}
+            for _,n in ipairs(s.people) do if n.status=='camp' and n.age>=18 and n.health>=50 then options[#options+1]=n.id end end
+            button(22,215,676,55,'Professor: '..(teacher and teacher.name or 'Indisponível'),q.teacher==0 and 'Automático • clique para escolher' or 'Manual • clique para alternar',function()
+                local index=1
+                for i,id in ipairs(options) do if id==q.teacher then index=i end end
+                act('teacher',options[index%#options+1])
+            end)
+            button(22,280,676,55,'Formação: '..S.focus[q.focus],'Clique para alternar a área de formação dos jovens de 14–17 anos.',function() act('focus',q.focus%#S.focus+1) end)
+            text('Aulas em cinco dias da semana; o professor não exerce sua outra função nesses dias.',22,350,14,palette.muted,676)
+            local maxpage=math.max(1,math.ceil(#pupils/6)); schoolPage=math.min(schoolPage,maxpage)
+            for i=(schoolPage-1)*6+1,math.min(schoolPage*6,#pupils) do
+                local p=pupils[i]; local y=405+((i-1)%6)*48
+                local e=p.kind=='family' and s.family.children[p.id] or q.students[p.id]
+                rect(palette.panel,22,y,676,44,6)
+                text(p.name..' • '..p.age..' anos',34,y+5,16,palette.text,400)
+                text('Educação '..(e and e.education or 0)..'%',430,y+8,14,palette.accent,256,'right')
+            end
+            if #pupils==0 then text('Ainda não há alunos elegíveis.',22,440,16,palette.muted,676,'center') end
+            button(22,705,160,36,'Anterior',nil,function() schoolPage=math.max(1,schoolPage-1) end)
+            button(538,705,160,36,'Próxima',nil,function() schoolPage=math.min(maxpage,schoolPage+1) end)
+            text(schoolPage..' / '..maxpage,200,714,14,palette.muted,320,'center')
+        end
+    end
+    text(saveWarning~='' and saveWarning or notice,22,780,14,palette.danger,676)
+    button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
 end
 local function politicsScreen()
     local s=state; local G=sim.politics; local q=s.politics
@@ -773,7 +820,7 @@ function love.draw()
     local sw,sh=g.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2
     g.clear(palette.bg); buttons={}; g.push(); g.translate(ox,oy); g.scale(scale)
     if type(state)=='table' and sim.story.pending(state) and screen~='menu' and screen~='create' and screen~='newconfirm' and screen~='storylog' then screen='game' end
-    if screen=='menu' then menu() elseif screen=='newconfirm' then newconfirmScreen() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() elseif screen=='settlement' then settlementScreen() elseif screen=='territory' then territoryScreen() elseif screen=='politics' then politicsScreen() elseif screen=='resign' then resignScreen() elseif screen=='animals' then animalsScreen() elseif screen=='storylog' then storylogScreen() elseif screen=='gear' then gearScreen() elseif screen=='health' then healthScreen() elseif screen=='tech' then techScreen() else game() end
+    if screen=='menu' then menu() elseif screen=='newconfirm' then newconfirmScreen() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() elseif screen=='settlement' then settlementScreen() elseif screen=='territory' then territoryScreen() elseif screen=='politics' then politicsScreen() elseif screen=='resign' then resignScreen() elseif screen=='animals' then animalsScreen() elseif screen=='storylog' then storylogScreen() elseif screen=='gear' then gearScreen() elseif screen=='health' then healthScreen() elseif screen=='tech' then techScreen() elseif screen=='school' then schoolScreen() else game() end
     g.pop()
 end
 function love.mousepressed(x,y,b,istouch)
@@ -800,7 +847,7 @@ function love.keypressed(k)
     if screen=='create' and k=='backspace' then
         local b=utf8.offset(draft.name,-1); if b then draft.name=draft.name:sub(1,b-1) end
     elseif k=='escape' then
-        if screen=='storylog' or screen=='gear' or screen=='health' then screen='game'; notice=''
+        if screen=='storylog' or screen=='gear' or screen=='health' or screen=='school' then screen='game'; notice=''
         elseif screen=='animals' or screen=='tech' then screen='farm'; notice=''
         elseif screen=='resign' then screen='politics'; notice=''
         elseif screen=='politics' then screen='settlement'; notice=''
