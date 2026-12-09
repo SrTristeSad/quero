@@ -56,7 +56,7 @@ function G.daily(s,log)
     local trust=0
     for _,n in ipairs(voters) do trust=trust+n.trust end
     local average=#voters>0 and trust/#voters or 50
-    local needs=#voters+require('family').count(s)+1
+    local needs=P.count(s)+require('family').count(s)+1
     local change=(s.food>=needs*3 and s.water>=needs*3) and 2 or (s.food<needs or s.water<needs) and -5 or -1
     if average<40 then change=change-2 elseif average>=75 then change=change+1 end
     if g.law==2 and s.food>=needs*3 and s.water>=needs*3 then change=change-2 end
