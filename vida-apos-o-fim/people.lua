@@ -105,7 +105,7 @@ function P.choose(s,id,log)
     local n=P.get(s,s.encounter)
     if not n or n.status~='away' then return false,'Encontro indisponível.' end
     if id=='invite' then
-        if P.count(s)>=P.capacity(s) then return false,'Abrigo lotado. Reforce o abrigo.' end
+        if (s.family and require('family').occupied(s) or P.count(s))>=P.capacity(s) then return false,'Abrigo lotado. Reforce o abrigo.' end
         if n.trait=='Reservado' and n.trust<30 then return false,'Ainda não confia em você. Ofereça ajuda.' end
         n.status='camp'; n.trust=math.max(n.trust,45); log(s,n.name..' passou a morar no abrigo.')
     elseif id=='share' then
