@@ -7,6 +7,7 @@ local state,screen,notice='','menu',''
 local buttons,fonts={},{}
 local selected,page=1,1
 local childSelected,childPage=1,1
+local historyPage=1
 local scale,ox,oy=1,0,0
 local palette={bg={.075,.09,.10},panel={.12,.145,.155},border={.23,.27,.28},text={.91,.93,.90},muted={.60,.66,.65},accent={.69,.79,.53},danger={.9,.48,.40}}
 local function col(c) g.setColor(c) end
@@ -62,7 +63,7 @@ local function menu()
             local s=sim.decode(love.filesystem.read('save.txt')); if s then state=s; screen='game'; notice='' else notice='Não foi possível ler o salvamento.' end
         end)
     end
-    text('PROTÓTIPO 0.7  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
+    text('PROTÓTIPO 0.8  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
     text(notice,36,690,16,palette.danger,648,'center')
 end
 local function game()
@@ -82,9 +83,13 @@ local function game()
     button(280,284,140,35,'Personagem',nil,function() screen='profile'; notice='' end)
     button(430,284,268,35,'Sobreviventes ('..#s.people..')',nil,function() screen='people'; page=1; notice='' end)
     if s.dead==1 then
-        rect(palette.panel,22,326,676,300,8); text('FIM DA SUA HISTÓRIA',38,363,30,palette.danger,644,'center')
+        rect(palette.panel,22,326,676,300,8); text('FIM DE UMA VIDA',38,363,30,palette.danger,644,'center')
         text('Você sobreviveu até o dia '..s.day..'.',38,420,18,palette.text,644,'center')
-        button(120,489,480,58,'Voltar ao início',nil,function() screen='menu'; notice='' end)
+        local heirs=sim.legacy.candidates(s)
+        if #heirs>0 then
+            button(120,475,480,58,'Continuar como descendente',#heirs..' sucessor(es) disponível(is)',function() screen='family'; childSelected=heirs[1].id; childPage=math.ceil(childSelected/5); notice='' end)
+        else text('Nenhum filho adulto e vivo disponível.',38,475,16,palette.muted,644,'center') end
+        button(120,550,480,50,'Voltar ao início',nil,function() screen='menu'; notice='' end)
     elseif s.pending==1 then
         rect(palette.panel,22,326,676,300,8); text('ENCONTRO INESPERADO',36,340,22,palette.accent)
         local n=sim.people.get(s,s.encounter)
@@ -136,7 +141,9 @@ local function peopleScreen()
             local function interact(a) local ok,msg=sim.interact(s,n.id,a); notice=msg or ''; if ok then save() end end
             button(36,620,314,55,'Conversar','2 horas',function() interact('talk') end)
             button(368,620,316,55,'Cuidar','1 medicamento',function() interact('help') end)
-            if n.bond~=1 then
+            if n.kin==1 then
+                text('Este sobrevivente faz parte da família.',36,690,16,palette.muted,648)
+            elseif n.bond~=1 then
                 button(36,680,648,52,'Construir amizade','Requer 65% de confiança',function() interact('friend') end)
             else
                 button(36,680,314,52,'Tempo juntos','Aumenta afinidade',function() interact('affection') end)
@@ -216,12 +223,14 @@ local function familyScreen()
         button(22,125,332,55,'Planejar nascimento','Gestação abstrata: 280 dias',function() act('birth') end)
         button(366,125,332,55,'Planejar acolhimento','Chegada em 7 dias',function() act('adopt') end)
     end
-    text('FILHOS ('..#f.children..')',22,205,18,palette.accent)
+    text('FAMILIARES ('..#f.children..')',22,205,18,palette.accent)
+    button(430,196,268,35,'Legado • Geração '..sim.legacy.generation(s),nil,function() screen='history'; historyPage=1; notice='' end)
     local maxpage=math.max(1,math.ceil(#f.children/5)); childPage=math.min(childPage,maxpage)
     for i=(childPage-1)*5+1,math.min(childPage*5,#f.children) do
         local c=f.children[i]; local id=c.id
-        local info=c.health>0 and ('Saúde '..c.health..'% / Vínculo '..c.bond..'%') or 'Falecido'
-        button(22,240+((i-1)%5)*55,676,50,c.name..' • '..F.age(s,c)..' anos',info,function() childSelected=id; notice='' end)
+        local info=c.promoted==1 and F.relation(s,c) or (c.health>0 and (F.relation(s,c)..' / Saúde '..c.health..'% / Vínculo '..c.bond..'%') or 'Falecido')
+        local label=c.promoted==1 and c.name or (c.name..' • '..F.age(s,c)..' anos')
+        button(22,240+((i-1)%5)*55,676,50,label,info,function() childSelected=id; notice='' end)
     end
     button(22,522,160,35,'Anterior',nil,function() childPage=math.max(1,childPage-1) end)
     button(538,522,160,35,'Próxima',nil,function() childPage=math.min(maxpage,childPage+1) end)
@@ -233,7 +242,9 @@ local function familyScreen()
         text('Educação: '..c.education..'%  •  Vínculo: '..c.bond..'%',36,612,14,palette.text)
         local a=c.attrs
         text('FOR '..a.strength..'  AGI '..a.agility..'  INT '..a.intellect..'  CAR '..a.charisma..'  RES '..a.endurance,36,636,14,palette.muted,648)
-        if c.health>0 and s.dead==0 and s.pending==0 then
+        if sim.legacy.eligible(s,c) then
+            button(36,670,648,56,'Assumir esta vida','Continua no mesmo mundo',function() screen='inherit'; notice='' end)
+        elseif c.health>0 and c.promoted~=1 and s.dead==0 and s.pending==0 then
             button(36,670,209,56,'Tempo juntos','2 horas',function() act('bond',c.id) end)
             button(255,670,209,56,'Cuidar','1 medicamento',function() act('heal',c.id) end)
             button(474,670,210,56,'Ensinar','A partir de 5 anos',function() act('teach',c.id) end)
@@ -294,6 +305,33 @@ local function routineScreen()
     text(notice,22,620,18,palette.accent,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
 end
+local function historyScreen()
+    local s=state; local h=s.legacy.history
+    text('LEGADO DA FAMÍLIA',22,22,30,palette.accent)
+    text('Geração atual: '..sim.legacy.generation(s)..' • '..s.character.name,22,75,18,palette.text,676)
+    local maxpage=math.max(1,math.ceil(#h/8)); historyPage=math.min(historyPage,maxpage)
+    for i=(historyPage-1)*8+1,math.min(historyPage*8,#h) do
+        local v=h[i]; local y=130+((i-1)%8)*68
+        rect(palette.panel,22,y,676,61,6)
+        text('Geração '..i..' • '..v.name,36,y+7,18,palette.accent,648)
+        text('Falecimento aos '..v.age..' anos • Dia '..v.day,36,y+32,14,palette.muted)
+    end
+    if #h==0 then text('Nenhuma geração anterior registrada.',22,180,16,palette.muted,676,'center') end
+    button(22,700,160,36,'Anterior',nil,function() historyPage=math.max(1,historyPage-1) end)
+    button(538,700,160,36,'Próxima',nil,function() historyPage=math.min(maxpage,historyPage+1) end)
+    text(historyPage..' / '..maxpage,200,710,14,palette.muted,320,'center')
+    button(22,850,180,39,'Voltar',nil,function() screen='family'; notice='' end)
+end
+local function inheritScreen()
+    local c=sim.family.get(state,childSelected)
+    text('UMA NOVA VIDA',22,100,30,palette.accent,676,'center')
+    text('Continuar como '..c.name..'? O abrigo, suprimentos e calendário permanecem. Você inicia uma nova ficha com os atributos e aprendizado do descendente.',36,180,18,palette.text,648,'center')
+    button(36,320,648,60,'Confirmar sucessão',nil,function()
+        local ok,msg=sim.succeed(state,c.id); notice=msg or ''
+        if ok then save(); screen='game' else screen='family' end
+    end)
+    button(36,400,648,60,'Cancelar',nil,function() screen='family'; notice='' end)
+end
 local function breakupScreen()
     local n=sim.people.get(state,selected)
     text('ENCERRAR RELACIONAMENTO?',22,100,30,palette.danger,676,'center')
@@ -306,7 +344,7 @@ end
 function love.draw()
     local sw,sh=g.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2
     g.clear(palette.bg); buttons={}; g.push(); g.translate(ox,oy); g.scale(scale)
-    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() else game() end
+    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() else game() end
     g.pop()
 end
 function love.mousepressed(x,y,b)
@@ -318,7 +356,8 @@ function love.keypressed(k)
     if screen=='create' and k=='backspace' then
         local b=utf8.offset(draft.name,-1); if b then draft.name=draft.name:sub(1,b-1) end
     elseif k=='escape' then
-        if screen=='breakup' then screen='people'; notice=''
+        if screen=='history' or screen=='inherit' then screen='family'; notice=''
+        elseif screen=='breakup' then screen='people'; notice=''
         elseif screen=='people' or screen=='profile' or screen=='family' or screen=='routine' or screen=='farm' then screen='game'; notice=''
         elseif screen=='create' then screen='menu'; notice=''
         elseif screen=='game' then save(); screen='menu'; notice='' end
