@@ -1,4 +1,4 @@
-VIDA APÓS O FIM — Protótipo 0.18
+VIDA APÓS O FIM — Protótipo 0.19
 
 Como jogar no Windows:
 1. Instale LÖVE 11.5: https://love2d.org/
@@ -11,6 +11,7 @@ O envelhecimento ocorre a cada 365 dias. A infecção zumbi não tem cura neste 
 
 Arquivos:
 main.lua: interface e integração com LÖVE.
+ui.lua: paleta, abas, navegação, cartões e alertas da interface.
 character.lua: criação, atributos, XP, níveis e especializações por profissão.
 family.lua: planejamento familiar, chegada de filhos, cuidados, educação e atributos herdáveis.
 people.lua: sobreviventes procedurais, necessidades, confiança, amizade e atividades diárias.
@@ -68,3 +69,5 @@ Novidades 0.16: inventário fixo inicial de cinco tipos de equipamento (faca, ma
 Novidades 0.17: clima determinístico por dia, estação e hora, chuva e tempestades, temperatura externa e corporal em décimos de grau, isolamento térmico conforme roupa equipada e sua condição, umidade e sede extra em calor durante exploração. O abrigo permite secar roupas e recuperar temperatura. Higiene decai no tempo; banho usa uma água e a rotina automática cuida da higiene se houver reservas. Mal-estar genérico por higiene baixa tem recuperação gradual com higiene e repouso, e tratamento simplificado com medicamento; não cura a infecção dos infectados. A tela Saúde mostra os indicadores. V16 lê V1–V15; condições pessoais reiniciam na sucessão. O clima não representa uma região real e não altera ainda os rendimentos agrícolas existentes. Doenças e temperatura são abstrações de jogo, não simulação médica.
 
 Novidades 0.18: cinco tecnologias sequenciais (oficina, gerador, estação de água, energia solar e enfermaria elétrica). Pesquisa manual limitada pelos requisitos de cada estágio; intelecto alto acelera o progresso. Instalações exigem materiais e nível de abrigo. Combustível recuperável em explorações, geração abstrata diária, armazenamento de até 20 unidades de energia, interruptor da rede, geração solar condicionada à chuva, estação que produz água e enfermaria que auxilia moradores. Oficina confecciona casaco e recupera colete; não fabrica armas. Falta de energia interrompe a rotina automática. V17 lê V1–V16; tecnologias e estoques persistem entre gerações. Não há rede elétrica espacial, combustível comercial ou simulação industrial detalhada.
+
+Novidades 0.19: interface reorganizada em quatro abas (Sobreviver, Pessoas, Abrigo e Mundo), com ações de acesso direto, alertas de saúde, clima, capacidade do abrigo, atalhos para rotina e saúde e identidade visual escura. Teclas 1–4 alternam abas; entrada por toque usa um único evento para evitar ações duplicadas. Menu inicial prioriza retomar a partida e confirma criação de nova história. Regras e formato V17 de salvamento permanecem inalterados. Não foram adicionadas imagens, animações ou áudio; telas secundárias mantêm a estrutura anterior.
