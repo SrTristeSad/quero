@@ -1,5 +1,7 @@
 local M={}
 local economy=require("economy")
+local city=require("city")
+M.homes=city.homes;M.places=city.places;M.assets=city.assets;M.housingCost=city.housingCost;M.livingCost=city.cost
 M.jobs=economy.jobs
 M.orientations={"Heterossexual","Homossexual","Bissexual","Pansexual","Indefinida"}
 local function clamp(x) return math.max(0,math.min(100,x)) end
@@ -40,7 +42,7 @@ local function bonus(a,b) return compatible(a,b) and 12 or (a.curiosity-70)*.35 
 function M.new(gender,orientation)
  local s={gender=gender,orientation=orientation,age=18,week=1,money=500,energy=3,reputation=70,log={"Sua vida adulta começa."},links={},children={},plans={},people={
  npc("Rafael","Homem",26,"Vizinho"),npc("Helena","Mulher",25,"Vizinha"),npc("Lia","Mulher",22,"Amiga"),npc("Dante","Homem",23,"Amigo")}}
- economy.init(s);add(s,1,2,"Casamento",75);return s
+ economy.init(s);city.init(s);add(s,1,2,"Casamento",75);return s
 end
 function M.status(s,i)
  local out={};for _,r in ipairs(M.connections(s,i)) do if not r.secret or other(r,i)==0 or i==0 then out[#out+1]=r.kind.." com "..name(s,other(r,i))..(r.secret and " (secreto)" or "") end end
@@ -50,7 +52,10 @@ local function pending(s,i)
  for _,p in ipairs(s.plans) do if p.partner==i then return true end end
  return false
 end
-local function meet(s)
+local function meet(s,place)
+ local venue=place and city.places[place]
+ if place and not venue then return false,"Local inválido." end
+ if venue and s.money<venue.cost then return false,"Saldo insuficiente para visitar." end
  if #s.people>=24 then return false,"Limite de 24 contatos atingido." end
  local gender=pick({"Homem","Mulher"})
  local used={};for _,n in ipairs(s.people) do used[n.name]=true end
@@ -61,12 +66,24 @@ local function meet(s)
  end
  fullname=fullname or ("Contato "..(#s.people+1))
  local n=npc(fullname,gender,math.random(18,55),pick({"Vizinho(a)","Colega","Conhecido(a)"}))
+ n.district=venue and venue.district or city.homes[s.city.home].district
+ n.place=place or 0
+ if venue then
+  n.relation=venue.relation; s.city.visits=s.city.visits+1;s.city.lastPlace=place
+  if venue.cost>0 then economy.charge(s,"Visita: "..venue.name,venue.cost) end
+ end
  s.people[#s.people+1]=n;s.energy=s.energy-1
  log(s,"Você conheceu "..n.name..".")
  return true,n.name.." foi adicionado aos contatos."
 end
 function M.act(s,id,i)
- if id=="meet" then if s.energy<=0 then return false,"Avance a semana." end;return meet(s) end
+ if id=="meet" or id=="visit" then
+  if s.energy<=0 then return false,"Avance a semana." end
+  if id=="visit" and not city.places[i] then return false,"Local inválido." end
+  return meet(s,id=="visit" and i or nil)
+ end
+ local cityHandled,cityMsg=city.act(s,id,i,log)
+ if cityHandled~=nil then return cityHandled,cityMsg end
  local handled,msg=economy.act(s,id,i,log)
  if handled~=nil then return handled,msg end
  local n=s.people[i]; if not n or n.age<18 or s.age<18 then return false,"Contato indisponível." end
@@ -141,7 +158,7 @@ end
 function M.childAge(s,c) return math.floor((s.week-c.born)/52) end
 function M.advance(s)
  s.week=s.week+1;s.energy=3
- economy.week(s,log)
+ economy.week(s,log,city.cost(s))
  if (s.week-1)%52==0 then s.age=s.age+1;for _,n in ipairs(s.people) do n.age=n.age+1 end end
  for _,n in ipairs(s.people) do n.cooldown=math.max(0,n.cooldown-1);n.trust=clamp(n.trust-math.random(0,2)) end
  local snapshot={};for _,r in ipairs(s.links) do snapshot[#snapshot+1]=r end
