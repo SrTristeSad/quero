@@ -10,6 +10,7 @@ local childSelected,childPage=1,1
 local historyPage=1
 local tradeGive,tradeTake,tradeQty=1,3,1
 local stopTrade=true
+local factionSelected=1
 local scale,ox,oy=1,0,0
 local palette={bg={.075,.09,.10},panel={.12,.145,.155},border={.23,.27,.28},text={.91,.93,.90},muted={.60,.66,.65},accent={.69,.79,.53},danger={.9,.48,.40}}
 local function col(c) g.setColor(c) end
@@ -65,7 +66,7 @@ local function menu()
             local s=sim.decode(love.filesystem.read('save.txt')); if s then state=s; screen='game'; notice='' else notice='Não foi possível ler o salvamento.' end
         end)
     end
-    text('PROTÓTIPO 0.9  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
+    text('PROTÓTIPO 0.10  /  LÖVE 2D',36,845,12,palette.muted,648,'center')
     text(notice,36,690,16,palette.danger,648,'center')
 end
 local function game()
@@ -100,10 +101,10 @@ local function game()
         button(36,495,648,50,'Compartilhar alimento','Consome 1 alimento',function() action('share',true) end)
         button(36,552,648,50,'Seguir sozinho',nil,function() action('leave',true) end)
     else
-        text('O QUE VOCÊ VAI FAZER?',22,323,18,palette.accent)
-        button(275,320,130,31,'Produção',nil,function() screen='farm'; notice='' end)
-        button(413,320,125,31,sim.trade.active(s) and 'Escambo *' or 'Escambo',nil,function() screen='trade'; notice='' end)
-        button(546,320,152,31,'Avançar tempo',nil,function() screen='routine'; notice='' end)
+        button(22,320,157,31,'Comunidades',nil,function() screen='factions'; notice='' end)
+        button(187,320,157,31,'Produção',nil,function() screen='farm'; notice='' end)
+        button(352,320,157,31,sim.trade.active(s) and 'Escambo *' or 'Escambo',nil,function() screen='trade'; notice='' end)
+        button(517,320,181,31,'Avançar tempo',nil,function() screen='routine'; notice='' end)
         for i,a in ipairs(sim.actions) do
             local x=22+((i-1)%2)*344; local y=352+math.floor((i-1)/2)*55; local id=a[1]
             button(x,y,332,50,a[2],a[3],function() action(id,false) end)
@@ -286,6 +287,44 @@ local function farmScreen()
     text(notice,22,735,16,palette.danger,676)
     button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
 end
+local function factionsScreen()
+    local s=state; local F=sim.factions
+    text('COMUNIDADES',22,22,30,palette.accent)
+    text('Assentamentos da região • Dia '..s.day,22,75,18,palette.muted)
+    for i,d in ipairs(F.defs) do
+        local id=i; local n=s.factions[i]
+        button(22,118+(i-1)*65,676,58,d.name,n.known==1 and (F.status(n)..' • População '..n.population) or 'Contato não estabelecido',function() factionSelected=id; notice='' end)
+    end
+    local n=s.factions[factionSelected]; local d=F.defs[factionSelected]
+    rect(palette.panel,22,330,676,410,8)
+    text(d.name,36,348,22,palette.accent,648)
+    local function act(action)
+        local ok,msg=sim.factionAction(s,n.id,action); notice=msg or (ok and 'Ação concluída.' or '')
+        if ok then save() end
+        if s.dead==1 then screen='game' end
+    end
+    if n.known==0 then
+        text('Você precisa estabelecer contato para conhecer os moradores e negociar.',36,390,16,palette.muted,648)
+        button(36,450,648,55,'Estabelecer contato','3 horas',function() act('contact') end)
+    else
+        text('Liderança: '..F.leader(n)..' • '..d.specialty,36,386,16,palette.text,648)
+        text('População: '..n.population..' • Defesa: '..n.defense..'/10',36,418,16,palette.text,648)
+        text('Alimentos: '..n.food..' • Água: '..n.water,36,447,16,palette.text,648)
+        text('Reputação: '..n.reputation..' • '..F.status(n),36,476,18,palette.accent,648)
+        if n.population>0 then
+            button(36,520,314,55,'Enviar ajuda','3 alimentos + 3 águas',function() act('aid') end)
+            button(368,520,316,55,'Reforçar defesas','4 materiais',function() act('defense') end)
+            if n.pact==0 then
+                button(36,590,648,55,'Propor aliança','Reputação mínima 60',function() act('pact') end)
+            else
+                button(36,590,648,55,'Encerrar aliança','Perde 20 de reputação',function() act('withdraw') end)
+                text('Apoio semanal se houver excedente.',36,665,14,palette.muted,648)
+            end
+        end
+    end
+    text(notice,22,770,16,palette.accent,676)
+    button(22,850,180,39,'Voltar',nil,function() screen='game'; notice='' end)
+end
 local function tradeScreen()
     local s=state; local T=sim.trade; local active=T.active(s)
     text('ESCAMBO',22,22,30,palette.accent)
@@ -387,7 +426,7 @@ end
 function love.draw()
     local sw,sh=g.getDimensions(); scale=math.min(sw/W,sh/H); ox=(sw-W*scale)/2; oy=(sh-H*scale)/2
     g.clear(palette.bg); buttons={}; g.push(); g.translate(ox,oy); g.scale(scale)
-    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() else game() end
+    if screen=='menu' then menu() elseif screen=='people' then peopleScreen() elseif screen=='create' then createScreen() elseif screen=='profile' then profileScreen() elseif screen=='breakup' then breakupScreen() elseif screen=='family' then familyScreen() elseif screen=='routine' then routineScreen() elseif screen=='farm' then farmScreen() elseif screen=='history' then historyScreen() elseif screen=='inherit' then inheritScreen() elseif screen=='trade' then tradeScreen() elseif screen=='factions' then factionsScreen() else game() end
     g.pop()
 end
 function love.mousepressed(x,y,b)
@@ -401,7 +440,7 @@ function love.keypressed(k)
     elseif k=='escape' then
         if screen=='history' or screen=='inherit' then screen='family'; notice=''
         elseif screen=='breakup' then screen='people'; notice=''
-        elseif screen=='people' or screen=='profile' or screen=='family' or screen=='routine' or screen=='farm' or screen=='trade' then screen='game'; notice=''
+        elseif screen=='people' or screen=='profile' or screen=='family' or screen=='routine' or screen=='farm' or screen=='trade' or screen=='factions' then screen='game'; notice=''
         elseif screen=='create' then screen='menu'; notice=''
         elseif screen=='game' then save(); screen='menu'; notice='' end
     end
