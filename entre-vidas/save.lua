@@ -3,6 +3,7 @@ local S={}
 local city=require("city")
 local life=require("npc_life")
 local health=require("health")
+local legacy=require("legacy")
 local MAX=1024*1024
 local function encode(v,depth)
  assert(depth<20,"depth")
@@ -106,6 +107,26 @@ function S.unpack(raw)
   local a=r.a==0 and state or state.people[r.a]
   local b=r.b==0 and state or state.people[r.b]
   if not a.vitals.alive or not b.vitals.alive then return nil end
+ end
+ legacy.ensure(state)
+ local l=state.legacy
+ if type(l)~="table" or not integer(l.generation,1,51) or type(l.name)~="string" or not integer(l.will,0,#state.children) or not integer(l.birthWeek,-5000000,state.week) or not array(l.history,50) or #l.history~=l.generation-1 or type(l.kin)~="table" then return nil end
+ for k,v in pairs(l.kin) do if not integer(k,1,#state.people) or v~=true then return nil end end
+ for _,c in ipairs(state.children) do
+  if type(c.profile)~="table" then return nil end
+  for _,k in ipairs({"fitness","intellect","charisma"}) do if not integer(c.profile[k],0,100) then return nil end end
+ end
+ for _,entry in ipairs(l.history) do
+  if type(entry)~="table" or type(entry.name)~="string" or not integer(entry.age,18,100000) or not integer(entry.week,1,state.week) or not integer(entry.net,0,1e11+300000) or not array(entry.children,8) or not integer(entry.heir,1,#entry.children) then return nil end
+  local sum=0
+  for _,child in ipairs(entry.children) do
+   if type(child)~="table" or type(child.name)~="string" or not integer(child.age,0,100000) or not integer(child.share,0,entry.net) or not integer(child.parent,1,#state.people) then return nil end
+   sum=sum+child.share
+  end
+  if sum~=entry.net or entry.children[entry.heir].age<18 then return nil end
+ end
+ for _,r in ipairs(state.links) do
+  if (r.a==0 and l.kin[r.b]) or (r.b==0 and l.kin[r.a]) then return nil end
  end
  return state,v.seq
 end
