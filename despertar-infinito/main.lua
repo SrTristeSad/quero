@@ -13,6 +13,8 @@ local Life=require("src.lifecycle")
 local Save=require("src.save")
 local Character=require("src.character")
 local Dashboard=require("src.dashboard")
+local Events=require("src.events")
+local narrative,eventError,eventChoice
 local utf8=require("utf8")
 local draft,draftSlot,draftError,draftFocus
 local journal,journalScreen,journalOffset={},false,0
@@ -111,6 +113,10 @@ local function tick(used)
         if heir then succession.heir=heir end
     end
     selected=math.max(1,math.min(selected,#world.open))
+    if not player.dead then
+        Events.offer(narrative,player,npcs,City.find(cities,player.cityId),world,love.math.random)
+        eventError=nil;eventChoice=1
+    end
 end
 local function combatAction(action)
     local ok,msg=C.step(battle,action,love.math.random)
@@ -179,6 +185,7 @@ local function resetScreens()
 end
 local function newGame(profile)
     resetScreens();succession=nil;battle=nil;lifeEvent=nil;familyEvent=nil;generation=1;teamMode=false
+    narrative=Events.new();eventError=nil;eventChoice=1
     player=P.new(profile.name,{civilian=true})
     R.init(player,profile.gender,profile.preference)
     player.cityId=profile.cityId
@@ -206,7 +213,7 @@ end
 local function snapshot()
     return {version=Save.version,player=player,npcs=npcs,world=world,market=market,cities=cities,guilds=guilds,families=families,
         generation=generation,succession=succession,battle=battle,teamMode=teamMode,selected=selected,lifeEvent=lifeEvent,
-        familyEvent=familyEvent,message=message,journal=journal,rng=love.math.getRandomState()}
+        familyEvent=familyEvent,message=message,journal=journal,narrative=narrative,rng=love.math.getRandomState()}
 end
 local function persist()
     if not slot or slotMenu then return true end
@@ -233,6 +240,7 @@ local function openSlot(i)
         selected=math.max(1,math.min(state.selected or 1,#world.open))
         lifeEvent,familyEvent,message=state.lifeEvent,state.familyEvent,state.message or "Partida carregada."
         journal=state.journal or {}
+        narrative=state.narrative or Events.new();eventError=nil;eventChoice=1
     elseif reason=="Vazio" then
         draft=Character.draft();draftSlot=i;draftError=nil;draftFocus=1
         love.keyboard.setTextInput(true);return
@@ -598,6 +606,7 @@ local function inherit()
     local heir=succession.heir
     for i,p in ipairs(npcs) do if p==heir then table.remove(npcs,i);break end end
     player=heir;generation=generation+1;succession=nil
+    narrative.pending=nil;eventError=nil;eventChoice=1
     battle=nil;shop=false;guildScreen=false;careerScreen=false;cityScreen=false;socialScreen=false;romanceScreen=false;familyScreen=false
     teamMode=false;socialTarget=1;romanceTarget=1;guildIndex=1;journalScreen=false;journalOffset=0
     message="Nova geracao: "..player.name..". Seus niveis e habilidades foram preservados."
@@ -679,7 +688,7 @@ end
 local function drawDashboard(g)
     local l=Dashboard.layout(g.getWidth())
     g.clear(0.07,0.09,0.13)
-    g.setColor(0.64,0.78,1);g.print("DESPERTAR INFINITO  /  Geracao "..generation,20,18)
+    g.setColor(0.64,0.78,1);g.print("DESPERTAR INFINITO  /  Geracao "..generation.."  /  0.15",20,18)
     g.setColor(0.94,0.96,1);g.print(player.name.."  |  "..player.age.." anos  |  "..status(player),20,54)
     local city=City.find(cities,player.cityId)
     g.print(city.name.."  |  Mes "..world.month.."  |  "..R.status(player),20,82)
@@ -735,12 +744,35 @@ local function drawDashboard(g)
     table.sort(items)
     g.setColor(0.72,0.8,0.92);g.printf("Inventario: "..(#items>0 and table.concat(items," | ") or "Vazio"),20,660,g.getWidth()-40)
 end
+local function eventAction(i)
+    local ok,msg=Events.resolve(narrative,player,npcs,City.find(cities,player.cityId),i,love.math.random)
+    if ok then
+        message=msg;eventError=nil
+        Character.record(journal,world.month,player.name,"Evento",msg)
+    else eventError=msg end
+end
+local function drawEvent(g)
+    local e=narrative.pending
+    g.clear(0.07,0.09,0.13)
+    g.setColor(0.65,0.78,1);g.print("ACONTECIMENTO | Mes "..e.month,30,32)
+    g.setColor(0.94,0.96,1);g.print(e.title,30,90)
+    g.printf(e.body,30,135,g.getWidth()-60)
+    for i,choice in ipairs(e.choices) do
+        local y=245+(i-1)*82
+        g.setColor(eventChoice==i and 0.24 or 0.14,0.24,0.36);g.rectangle("fill",30,y,g.getWidth()-60,68,6,6)
+        g.setColor(1,1,1);g.printf(i..". "..choice.label,46,y+12,g.getWidth()-92)
+    end
+    g.setColor(0.65,0.78,1);g.print("Escolha uma resposta. Nenhum mes adicional sera consumido.",30,535)
+    g.print("Setas / Enter, teclas numericas ou clique.",30,565)
+    if eventError then g.setColor(1,0.55,0.5);g.printf(eventError,30,600,g.getWidth()-60) end
+end
 local function drawGame()
     local g=love.graphics
     if draft then drawDraft(g);return end
     if slotMenu then drawSlots(g);return end
     if succession then drawSuccession(g);return end
     if battle then drawBattle(g);return end
+    if narrative and narrative.pending then drawEvent(g);return end
     if shop then drawShop(g);return end
     if guildScreen then drawGuild(g);return end
     if careerScreen then drawCareer(g);return end
@@ -767,6 +799,14 @@ local function gameKey(key)
     if slotMenu then local i=tonumber(key);if i and i>=1 and i<=Save.slots then openSlot(i) end;return end
     if key=="f6" then openMenu();return end
     if key=="f9" then if persist() then message="Partida salva." end;return end
+    if narrative and narrative.pending and not succession and not battle then
+        local count=#narrative.pending.choices
+        if key=="up" then eventChoice=math.max(1,eventChoice-1)
+        elseif key=="down" then eventChoice=math.min(count,eventChoice+1)
+        elseif key=="return" or key=="kpenter" then eventAction(eventChoice)
+        else local i=tonumber(key);if i and i>=1 and i<=count then eventAction(i) end end
+        return
+    end
     if journalScreen then
         if key=="escape" or key=="f7" then journalScreen=false
         elseif key=="up" then journalOffset=math.min(math.max(0,#journal-8),journalOffset+1)
@@ -850,6 +890,12 @@ local function gameMouse(x,y,button)
         if x>=30 and x<=love.graphics.getWidth()-30 then for i=1,Save.slots do local top=135+(i-1)*95;if y>=top and y<top+75 then openSlot(i);return end end end
         return
     end
+    if narrative and narrative.pending and not succession and not battle then
+        if x>=30 and x<=love.graphics.getWidth()-30 then
+            for i=1,#narrative.pending.choices do local top=245+(i-1)*82;if y>=top and y<top+68 then eventChoice=i;eventAction(i);return end end
+        end
+        return
+    end
     if journalScreen then return end
     if succession then if x>=30 and x<=470 and y>=300 and y<=345 then inherit() end;return end
     if familyScreen then
@@ -916,9 +962,10 @@ end
 local function handleInput(fn,...)
     local beforeMonth=not slotMenu and world.month or nil
     local beforeMessage=message
+    local beforeEvent=narrative and narrative.pending
     fn(...)
     if not slotMenu then
-        if beforeMonth~=nil and (world.month~=beforeMonth or message~=beforeMessage) and message and message~="Partida salva." then
+        if not beforeEvent and beforeMonth~=nil and (world.month~=beforeMonth or message~=beforeMessage) and message and message~="Partida salva." then
             Character.record(journal,world.month,player.name,"Vida",message)
         end
         persist()

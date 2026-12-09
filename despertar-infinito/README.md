@@ -124,3 +124,10 @@ Toda alteração deste projeto deve permanecer dentro de `despertar-infinito/`. 
 - Painel principal reorganizado em atividades, história pessoal e estado dos portais/mundo; teclas antigas mantidas, F7 abre diário. Botões compartilham geometria de desenho e clique.
 - Diário persistente de até 150 registros recentes, com ações, rupturas, eventos familiares e falecimentos; leitura de saves 0.13 sem diário permanece compatível.
 - Teste adicional: `lua tests/character.lua`. Layout desktop provisório; ainda sem retratos, interface mobile definitiva ou eventos narrativos com escolhas.
+
+## Protótipo 0.15
+- Eventos narrativos contextuais com nove categorias iniciais: trabalho, vida civil, treinamento de despertados, reconstrução, dívidas, família, amizade, alertas de portais e negócios.
+- A cada mês, chance provisória de 45% de evento elegível; intervalo de seis meses por categoria. A escolha não consome outro mês.
+- Consequências em créditos, XP, carreira, confiança, afinidade, dívidas e infraestrutura; opções sem recursos são recusadas sem consumir o evento. Negócios podem dar lucro ou prejuízo.
+- Evento pendente e histórico de categorias são persistidos, inclusive ao retornar ao menu; saves antigos recebem estado vazio. Diário registra escolhas.
+- Teste adicional: `lua tests/events.lua`. Eventos ainda baseados em catálogo, não narrativa generativa; sem cadeias longas de missões.
