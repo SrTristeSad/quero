@@ -8,7 +8,7 @@ function S.role(s,id) return s.settlement.assignments[id] or 1 end
 function S.guard(s)
     local count=0
     for _,n in ipairs(s.people) do
-        if n.status=='camp' and n.health>=30 and S.role(s,n.id)==6 then count=count+1 end
+        if n.status=='camp' and n.age>=18 and n.health>=30 and S.role(s,n.id)==6 then count=count+1 end
     end
     return count
 end
@@ -34,7 +34,7 @@ function S.action(s,action,id,value,log)
         log(s,'Defesas ampliadas para nível '..c.defense..'.')
     elseif action=='assign' then
         local n=P.get(s,id)
-        if not n or n.status~='camp' or not int(value,1,#S.roles) then return false,'Morador ou função indisponível.' end
+        if not n or n.status~='camp' or n.age<18 or not int(value,1,#S.roles) then return false,'Morador ou função indisponível.' end
         if S.role(s,id)==value then return false,'Função já atribuída.' end
         c.assignments[id]=value
         log(s,n.name..' agora trabalha em: '..S.roles[value]..'.')
@@ -52,7 +52,7 @@ end
 -- Called once per fed, healthy resident, instead of spontaneous professional work.
 function S.work(s,n,log)
     local c=s.settlement
-    if not c or c.founded~=1 or n.health<30 then return false end
+    if not c or c.founded~=1 or n.age<18 or n.health<30 then return false end
     local role=S.role(s,n.id)
     if role==1 then return false end
     if c.policy==2 and (s.food<=2 or s.water<=2) and role~=2 and role~=3 then
