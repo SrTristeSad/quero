@@ -88,7 +88,7 @@ function S.daily(s,log)
         local strength=c.defense+S.guard(s)*2
         if strength>=4 then log(s,'Os vigias repeliram um ataque de infectados.')
         else
-            local loss=4-strength
+            local loss=require('urban').raidLoss(s,4-strength)
             s.food=math.max(0,s.food-loss); s.materials=math.max(0,s.materials-loss)
             log(s,'Ataque de infectados: perda de até '..loss..' alimentos e materiais.')
         end
