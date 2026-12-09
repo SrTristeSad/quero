@@ -19,7 +19,7 @@ end
 function love.draw()
  love.graphics.clear(.96,.96,.98);buttons={}
  local w,h=love.graphics.getDimensions()
- text("ENTRE VIDAS | Protótipo 0.1",24,20,500)
+ text("ENTRE VIDAS | Protótipo 0.2",24,20,500)
  if not s then
   text("Crie seu personagem adulto",24,70)
   button(24,110,240,"Gênero: "..gender,function() gender=gender=="Homem" and "Mulher" or "Homem" end)
@@ -36,12 +36,14 @@ function love.draw()
  local n=s.people[selected]
  text(n.name.." | "..n.age.." anos",246,178,300)
  text("Confiança: "..n.trust.." | Atração: "..n.attraction,246,208,300)
- text(n.partner~=0 and "Comprometido(a)" or "Solteiro(a)",246,238,300)
- button(246,270,220,"Conversar",function() action("talk") end)
- button(246,316,220,"Flertar",function() action("flirt") end)
- button(246,362,220,"Convidar para encontro",function() action("date") end)
- button(246,408,220,"Encerrar romance",function() action("stop") end)
- text(notice,24,470,450)
+ text(sim.status(s,selected),246,236,242)
+ button(246,296,220,"Conversar",function() action("talk") end)
+ button(246,342,220,"Flertar",function() action("flirt") end)
+ button(246,388,220,"Convidar para encontro",function() action("date") end)
+ button(246,434,220,"Encerrar romance",function() action("stop") end)
+ button(246,480,220,"Propor relação aberta",function() action("open") end)
+ text("Seus vínculos: "..sim.status(s,0),24,538,450)
+ text(notice,24,610,450)
  local x=500; text("Diário",x,178,w-x-20)
  local y=208
  for _,entry in ipairs(s.log) do
