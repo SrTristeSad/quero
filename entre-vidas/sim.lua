@@ -4,6 +4,8 @@ local city=require("city")
 local life=require("npc_life")
 local health=require("health")
 local legacy=require("legacy")
+local social=require("social")
+M.memoryKinds=social.kinds
 M.estate=legacy.estate
 M.npcJob=life.job;M.npcProperty=life.property;M.present=life.present
 M.homes=city.homes;M.places=city.places;M.assets=city.assets;M.housingCost=city.housingCost;M.livingCost=city.cost
@@ -47,7 +49,7 @@ local function bonus(a,b) return compatible(a,b) and 12 or (a.curiosity-70)*.35 
 function M.new(gender,orientation)
  local s={gender=gender,orientation=orientation,age=18,week=1,money=500,energy=3,reputation=70,log={"Sua vida adulta começa."},links={},children={},plans={},people={
  npc("Rafael","Homem",26,"Vizinho"),npc("Helena","Mulher",25,"Vizinha"),npc("Lia","Mulher",22,"Amiga"),npc("Dante","Homem",23,"Amigo")}}
- economy.init(s);city.init(s);life.ensure(s);health.ensure(s);legacy.ensure(s);add(s,1,2,"Casamento",75);return s
+ economy.init(s);city.init(s);life.ensure(s);health.ensure(s);legacy.ensure(s);social.ensure(s);add(s,1,2,"Casamento",75);return s
 end
 function M.status(s,i)
  if not actor(s,i).vitals.alive then return "Falecido(a)" end
@@ -72,7 +74,7 @@ local function meet(s,place)
    local n=s.people[i]
    if venue.cost>0 then economy.charge(s,"Visita: "..venue.name,venue.cost) end
    s.energy=s.energy-1;s.city.visits=s.city.visits+1;s.city.lastPlace=place
-   n.life.encounters=n.life.encounters+1;n.trust=clamp(n.trust+4)
+   n.life.encounters=n.life.encounters+1;n.trust=clamp(n.trust+4);social.remember(s,i,"reunion")
    log(s,"Você reencontrou "..n.name.." em "..venue.name..".")
    return true,"Você reencontrou "..n.name..".",i
   end
@@ -94,14 +96,16 @@ local function meet(s,place)
   n.relation=venue.relation; s.city.visits=s.city.visits+1;s.city.lastPlace=place
   if venue.cost>0 then economy.charge(s,"Visita: "..venue.name,venue.cost) end
  end
- s.people[#s.people+1]=n;life.init(n,#s.people);health.init(n);if venue then n.life.encounters=1 end;s.energy=s.energy-1
+ s.people[#s.people+1]=n;life.init(n,#s.people);health.init(n);social.init(n);social.remember(s,#s.people,"met");if venue then n.life.encounters=1 end;s.energy=s.energy-1
  log(s,"Você conheceu "..n.name..".")
  return true,n.name.." foi adicionado aos contatos.",#s.people
 end
 function M.act(s,id,i)
- if id=="inherit" then return legacy.successor(s,i,log) end
+ if id=="inherit" then local ok,msg=legacy.successor(s,i,log);if ok then social.reset(s) end;return ok,msg end
  if id=="will" then return legacy.setWill(s,i) end
  if not s.vitals.alive then return false,"Esta vida chegou ao fim." end
+ local handledSocial,socialMsg=social.act(s,id,i,log)
+ if handledSocial~=nil then return handledSocial,socialMsg end
  local h,msg=health.act(s,id,log)
  if h~=nil then return h,msg end
  if id=="meet" or id=="visit" then
@@ -116,9 +120,9 @@ function M.act(s,id,i)
  local n=s.people[i]; if not n or not n.vitals.alive or n.age<18 or s.age<18 then return false,"Contato indisponível." end
  if s.legacy.kin[i] and id~="talk" then return false,"Este contato pertence à sua família." end
  local r=M.link(s,0,i)
- if id=="stop" then if not r and not n.interest then return false,"Não há romance." end;if r then remove(s,r) end;n.interest=false;log(s,"Você encerrou o romance com "..n.name..".");return true end
+ if id=="stop" then if not r and not n.interest then return false,"Não há romance." end;if r then remove(s,r) end;n.interest=false;social.remember(s,i,"breakup");log(s,"Você encerrou o romance com "..n.name..".");return true end
  if s.energy<=0 then return false,"Avance a semana." end
- if id=="talk" then s.vitals.charisma=clamp(s.vitals.charisma+1);n.trust=clamp(n.trust+(n.personality=="Sociável" and 13 or n.personality=="Reservado(a)" and 7 or 10));if n.cooldown==0 and not s.legacy.kin[i] then n.attraction=clamp(n.attraction+2) end;if r then r.quality=clamp(r.quality+5) end;s.energy=s.energy-1;log(s,"Você conversou com "..n.name..".");return true end
+ if id=="talk" then s.vitals.charisma=clamp(s.vitals.charisma+1);n.trust=clamp(n.trust+(n.personality=="Sociável" and 13 or n.personality=="Reservado(a)" and 7 or 10));if n.cooldown==0 and not s.legacy.kin[i] then n.attraction=clamp(n.attraction+2) end;if r then r.quality=clamp(r.quality+5) end;s.energy=s.energy-1;social.remember(s,i,"talk");log(s,"Você conversou com "..n.name..".");return true end
  if id=="marry" then
   if not r or r.kind~="Namoro" then return false,"É necessário um namoro." end
   if r.secret or conflict(s,0,r) or conflict(s,i,r) then return false,"Resolva os compromissos exclusivos antes do casamento." end
@@ -153,14 +157,14 @@ function M.act(s,id,i)
  if n.cooldown>0 then return false,"Respeite a recusa anterior." end
  if id=="date" and not n.interest and not r then return false,"É necessário interesse mútuo." end
  s.energy=s.energy-1
- local score=n.attraction*.55+n.trust*.45+bonus(n,s)+(n.personality=="Romântico(a)" and 5 or 0)
+ local score=n.attraction*.55+n.trust*.45+bonus(n,s)+math.min(0,n.social.impression)*.15+(n.personality=="Romântico(a)" and 5 or 0)
  if conflict(s,i,r) then score=score-n.loyalty*.35 end
- if score<n.boundary then n.cooldown=3;n.interest=false;log(s,n.name.." recusou a proposta.");return true end
+ if score<n.boundary then n.cooldown=3;n.interest=false;social.remember(s,i,"refusal");log(s,n.name.." recusou a proposta.");return true end
  n.interest=true;n.attraction=clamp(n.attraction+8);n.trust=clamp(n.trust+4)
  if id=="date" then
   if r then r.quality=clamp(r.quality+10)
   else r=add(s,0,i,"Namoro",math.floor((n.trust+n.attraction)/2));end
-  log(s,n.name.." aceitou um encontro."..(r.secret and " O vínculo é secreto." or ""))
+  social.remember(s,i,"date");log(s,n.name.." aceitou um encontro."..(r.secret and " O vínculo é secreto." or ""))
  else log(s,n.name.." correspondeu ao flerte.") end
  return true
 end
@@ -178,7 +182,7 @@ local function discovery(s,r)
  for _,c in ipairs(conflicts) do
   local v=c.link;local victim=actor(s,c.victim);local jealousy=victim.jealousy or 65
   v.quality=clamp(v.quality-20-math.floor(jealousy/3))
-  if c.victim~=0 then victim.trust=clamp(victim.trust-20) end
+  if c.victim~=0 then victim.trust=clamp(victim.trust-20);if other(v,c.victim)==0 then social.publish(s,c.victim) elseif r.a==0 or r.b==0 then social.publish(s,c.victim) end end
   log(s,name(s,c.victim).." descobriu uma quebra de exclusividade.")
   if v.quality<35 then remove(s,v);log(s,"Um relacionamento terminou após a descoberta.") end
  end
@@ -249,6 +253,7 @@ function M.advance(s)
   end
  end end
  life.week(s,log)
+ social.week(s,log)
  log(s,"Uma nova semana começou.")
  return true
 end
