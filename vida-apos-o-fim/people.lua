@@ -85,8 +85,10 @@ function P.daily(s,log)
                 if s.encounter==n.id then s.encounter=0; s.pending=0 end
             elseif n.status=='camp' then
                 local fed=s.food>0 and s.water>0
-                if fed then
-                    s.food=s.food-1; s.water=s.water-1
+                local personal=not fed and n.age>=18 and s.economy and s.economy.workers[n.id] and n.food>0 and n.water>0
+                if fed or personal then
+                    if fed then s.food=s.food-1; s.water=s.water-1
+                    else n.food=n.food-1; n.water=n.water-1; fed=true end
                     n.trust=clamp(n.trust+3); n.health=clamp(n.health+3)
                 else
                     n.trust=clamp(n.trust-15); n.health=clamp(n.health-8)
