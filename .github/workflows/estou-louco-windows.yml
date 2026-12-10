@@ -4,46 +4,21 @@ on:
   push:
     branches: [main]
     paths:
-      - 'estou louco/PREPARAR.ps1'
-      - 'estou louco/UPSTREAM.txt'
+      - 'estou louco/**'
       - '.github/workflows/estou-louco-windows.yml'
 permissions:
   contents: read
 jobs:
-  import-source:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-      - name: Import exact upstream source snapshot if missing
-        shell: bash
-        run: |
-          set -euo pipefail
-          if test -f 'estou louco/engine/CMakeLists.txt'; then
-            echo 'Source already present; preserving local changes.'
-            exit 0
-          fi
-          upstream=b0370fbd0c3091422526303977b6b847da3e5db1
-          git fetch --depth=1 --no-tags https://github.com/edge-classic/EDGE-classic.git "$upstream"
-          test "$(git rev-parse FETCH_HEAD)" = "$upstream"
-          git read-tree --prefix='estou louco/engine/' -u FETCH_HEAD
-          expected=$(git rev-parse 'FETCH_HEAD^{tree}')
-          staged=$(git write-tree)
-          actual=$(git rev-parse "$staged:estou louco/engine")
-          test "$expected" = "$actual"
-          git diff --cached --name-only -z | python3 -c 'import sys; p=sys.stdin.buffer.read().split(bytes([0])); assert all(x.startswith(b"estou louco/engine/") for x in p if x)'
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Estou Louco: import exact EDGE-Classic 1.53 source'
-          git push origin HEAD:main
   portable:
     runs-on: windows-2022
-    needs: import-source
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: main
+      - name: Verify imported source
+        shell: powershell
+        run: |
+          $actual = git rev-parse 'HEAD:estou louco/engine'
+          if ($LASTEXITCODE -ne 0 -or $actual -ne 'c1a93a188011c5fa045e17b9067c72eab5cb5510') { throw 'Official binary requires the original EDGE source snapshot. For modified engine sources use a custom build.' }
       - name: Prepare official Windows x64 prototype
         shell: powershell
         working-directory: 'estou louco'
@@ -51,22 +26,20 @@ jobs:
       - name: Package runtime and matching source
         shell: powershell
         working-directory: 'estou louco'
-        run: |
-          $ErrorActionPreference = 'Stop'
-          New-Item -ItemType Directory -Force -Path dist/EstouLouco | Out-Null
-          Copy-Item runtime,data,JOGAR.bat,branding.cfg,README.md,LICENSE,UPSTREAM.txt -Destination dist/EstouLouco -Recurse
-          git archive --format=zip --output=dist/EstouLouco/EDGE-Classic-source.zip b0370fbd0c3091422526303977b6b847da3e5db1 2>$null
-          if ($LASTEXITCODE -ne 0) {
-            $env:GIT_CONFIG_COUNT = '1'
-            $env:GIT_CONFIG_KEY_0 = 'core.autocrlf'
-            $env:GIT_CONFIG_VALUE_0 = 'false'
-            git fetch --depth=1 --no-tags https://github.com/edge-classic/EDGE-classic.git b0370fbd0c3091422526303977b6b847da3e5db1
-            if ($LASTEXITCODE -ne 0) { throw 'Cannot fetch matching source.' }
-            git archive --format=zip --output=dist/EstouLouco/EDGE-Classic-source.zip FETCH_HEAD
-            if ($LASTEXITCODE -ne 0) { throw 'Cannot archive matching source.' }
-          }
+        run: .\EMPACOTAR.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: EstouLouco-EDGE-Windows-x64
           path: 'estou louco/dist/EstouLouco/'
           if-no-files-found: error
+      - name: Start map 1 and check engine initialization
+        shell: powershell
+        working-directory: 'estou louco'
+        run: .\TESTAR.ps1
+      - name: Upload runtime test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: EstouLouco-EDGE-test-results
+          path: 'estou louco/test-results/'
+          if-no-files-found: ignore

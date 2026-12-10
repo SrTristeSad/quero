@@ -8,7 +8,11 @@ Execute **JOGAR.bat**. Na primeira execução, PREPARAR.ps1 baixa o executável 
 
 ## Desenvolver
 
-A fonte integral do EDGE-Classic será importada em engine/ pelo workflow de migração (commit upstream fixo indicado em UPSTREAM.txt). Se a importação ainda não estiver presente, OBTER_FONTE.ps1 pode obter a mesma versão localmente. O diretório engine/ pode ser editado diretamente depois da importação. Para compilar, instale Visual Studio 2022 Build Tools com Desktop Development with C++ e CMake; execute COMPILAR.bat e depois JOGAR.bat. O compilador utiliza a configuração MSVC x64 documentada pelo projeto original. A compilação própria ainda precisa de validação.
+A fonte integral do EDGE-Classic está em engine/, com árvore Git idêntica ao commit upstream indicado em UPSTREAM.txt. OBTER_FONTE.ps1 é uma opção para recuperar a fonte em uma cópia sem engine/. O diretório engine/ pode ser editado diretamente depois da importação. Para compilar, instale Visual Studio 2022 Build Tools com Desktop Development with C++ e CMake; execute COMPILAR.bat e depois JOGAR.bat. O compilador utiliza a configuração MSVC x64 documentada pelo projeto original. A compilação própria ainda precisa de validação.
+
+## Pacote e teste
+
+EMPACOTAR.ps1 gera dist/EstouLouco com o executável oficial, Freedoom e o código-fonte correspondente. TESTAR.ps1 inicia o mapa 1, verifica a mensagem de inicialização do motor e recolhe logs. Esse teste não comprova controles, áudio ou jogabilidade em uma máquina física. O pacote oficial exige a árvore original do motor; para distribuir modificações, compile a fonte modificada e forneça o código correspondente.
 
 ## Lua e conteúdo
 
