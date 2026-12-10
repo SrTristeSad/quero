@@ -1,34 +1,21 @@
-# Estou Louco — protótipo do motor
+# Estou Louco
 
-Motor **LinuxDOOM 1.10** original da id Software (GPL-2.0), com camada SDL2 e Lua 5.4 incorporado ao executável. Os arquivos originais de plataforma foram mantidos para referência; o CMake compila os substitutos em port/. A ABI ainda é 32 bits para respeitar os formatos e ponteiros históricos.
+Nova base: EDGE-Classic 1.53 (C++ com Lua integrado), Windows x64. O motor LinuxDOOM 1.10 anterior foi preservado na branch backup-estou-louco-linuxdoom. O protótipo utiliza Freedoom Phase 2 como conteúdo temporário livre, sem os dados comerciais de DOOM.
 
-## Windows 10/11
+## Jogar no Windows
 
-**Pacote portátil:** execute JOGAR.bat na pasta dist/EstouLouco. Não requer CMake, MSYS2 ou Lua instalados na máquina do jogador. Os dados e a DLL SDL2 são incluídos pelo empacotador.
+Execute **JOGAR.bat**. Na primeira execução, PREPARAR.ps1 baixa o executável oficial EDGE-Classic 1.53 de 64 bits, verifica o SHA-256 publicado no GitHub e baixa Freedoom. Não é necessário instalar CMake, MSYS2, Git ou Lua para jogar. Requer internet na primeira execução; depois funciona offline. O título da janela e a configuração local são definidos por branding.cfg. A tela de título e os níveis ainda pertencem ao conteúdo de teste.
 
-**Compilar do código:** instale MSYS2, atualize com pacman -Syu e execute COMPILAR.bat. O script usa somente GCC i686 do MSYS2 e baixa SDL2 2.32.10 e Lua 5.4.9 com SHA256 fixo. O CMake antigo permanece como opção. Execute JOGAR.bat para iniciar. TESTAR.bat executa o motor real em modo sem janela, verificando 105 callbacks Lua e frames renderizados; o teste tem limite de 45 segundos. EMPACOTAR.ps1 cria a pasta portátil após a compilação.
+## Desenvolver
 
-## Controles iniciais
+A fonte integral do EDGE-Classic será importada em engine/ pelo workflow de migração (commit upstream fixo indicado em UPSTREAM.txt). Se a importação ainda não estiver presente, OBTER_FONTE.ps1 pode obter a mesma versão localmente. O diretório engine/ pode ser editado diretamente depois da importação. Para compilar, instale Visual Studio 2022 Build Tools com Desktop Development with C++ e CMake; execute COMPILAR.bat e depois JOGAR.bat. O compilador utiliza a configuração MSVC x64 documentada pelo projeto original. A compilação própria ainda precisa de validação.
 
-W/S: avançar/recuar; A/D: deslocar lateralmente; mouse ou setas esquerda/direita: virar; botão esquerdo ou Ctrl: atirar; E: usar portas e interruptores; Shift: correr; números: armas; Tab: automapa; Esc: menu. Para usar as teclas novas, remova a configuração antiga se necessário.
+## Lua e conteúdo
 
-## Lua
+EDGE-Classic já possui Lua nativo. A API é diferente da nossa API provisória doom.*; o script da base anterior não foi copiado para evitar incompatibilidade. A API nativa fica em engine/edge_defs/scripts/lua/edge_api.lua e o HUD original em engine/edge_defs/scripts/lua/edge_hud.lua. DDF, RTS, mapas WAD/UDMF e pacotes EPK permitem customizar o jogo. Ainda não alteramos a jogabilidade ou os assets: primeiro vamos testar o motor.
 
-Edite scripts/main.lua. O motor chama on_tick(tick) a cada tic de uma partida local ativa, fora de demonstrações e pausas. Exemplo:
+Documentação: https://github.com/edge-classic/EDGE-classic e https://github.com/dashodanger/EDGE-classic/wiki.
 
-    function on_tick(tick)
-        local p = doom.player()
-        if p and p.health < 20 and tick % 35 == 0 then
-            doom.heal(1)
-        end
-    end
+## Licenças e distribuição
 
-API inicial: doom.player() retorna health, armor, map, episode, tick, kills, items e secrets; doom.message(texto) escreve no HUD; doom.heal(n) recupera até 100 de vida. -lua caminho.lua substitui o script padrão; -nolua desativa scripts. Erros Lua são registrados e desativam o script. Scripts locais têm acesso às bibliotecas padrão de Lua, portanto execute apenas scripts confiáveis.
-
-## Recursos e licenças
-
-Os WADs comerciais do DOOM não estão incluídos. O launcher usa Freedoom, que possui recursos e níveis livres sob sua própria licença; preserve os arquivos de licença e créditos instalados em data/. Código original: https://github.com/id-Software/DOOM. Dados: https://github.com/freedoom/freedoom/releases/tag/v0.13.0. Lua: https://lua.org/license.html. SDL2: https://github.com/libsdl-org/SDL.
-
-## Estado desta versão
-
-Camada de vídeo, entradas, temporização, áudio PCM e API Lua implementadas. Música MUS/MIDI e multiplayer ainda não implementados. Mapas e limite de salvamento do motor histórico ainda podem exigir correções. O código inclui compilador direto, teste de integração e empacotamento. A aprovação do teste e a execução gráfica real devem ser verificadas separadamente.
+EDGE-Classic: GPL-3.0, preserve os avisos e forneça o código correspondente quando distribuir o executável. Freedoom: licença própria e créditos incluídos no download. As artes originais do futuro jogo poderão ter licença separada quando independentes. Não distribuir WADs comerciais sem autorização. Consulte LICENSE e UPSTREAM.txt.

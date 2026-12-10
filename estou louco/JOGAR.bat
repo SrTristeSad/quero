@@ -1,27 +1,21 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "EXE=estou-louco.exe"
-if exist "%EXE%" goto data
-set "EXE=build\bin\estou-louco.exe"
-if exist "%EXE%" goto data
-call COMPILAR.bat
-if errorlevel 1 goto fail
-:data
-if exist "data\doom2.wad" goto launch
-if not exist "BAIXAR_DADOS.ps1" goto fail
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0BAIXAR_DADOS.ps1"
+if not exist "runtime\edge-classic.exe" goto setup
+if not exist "runtime\edge_defs.epk" goto setup
+if not exist "data\freedoom2.wad" goto setup
+goto launch
+:setup
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0PREPARAR.ps1"
 if errorlevel 1 goto fail
 :launch
-set "DOOMWADDIR=data"
-if "%~1"=="" (
-    "%EXE%" -warp 1
-) else (
-    "%EXE%" %*
-)
-if errorlevel 1 goto fail
-exit /b 0
+copy /y "%~dp0branding.cfg" "%~dp0runtime\branding.cfg" >nul
+pushd "%~dp0runtime"
+edge-classic.exe -portable -iwad "%~dp0data\freedoom2.wad" %*
+set "RESULT=%errorlevel%"
+popd
+exit /b %RESULT%
 :fail
-echo Nao foi possivel iniciar Estou Louco. Veja a mensagem acima.
+echo Falha preparando o jogo. Consulte a mensagem acima.
 if not defined CI pause
 exit /b 1

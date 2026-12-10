@@ -1,0 +1,4 @@
+EDGE-Classic 1.53
+https://github.com/edge-classic/EDGE-classic
+Commit: b0370fbd0c3091422526303977b6b847da3e5db1
+License: GPL-3.0 (see LICENSE and original notices)

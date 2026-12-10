@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $dest = Join-Path $PSScriptRoot 'data'
 New-Item -ItemType Directory -Force -Path $dest | Out-Null
-if (Test-Path (Join-Path $dest 'doom2.wad')) { Write-Host 'IWAD ja presente.'; exit 0 }
+if (Test-Path (Join-Path $dest 'freedoom2.wad')) { Write-Host 'IWAD ja presente.'; exit 0 }
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('estou-louco-' + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $tmp | Out-Null
 try {
@@ -26,8 +26,8 @@ try {
     $wad = Get-ChildItem -LiteralPath (Join-Path $tmp 'unzip') -Recurse -File -Filter 'freedoom2.wad' | Select-Object -First 1
     if (-not $wad) { throw 'freedoom2.wad ausente no pacote.' }
     Get-ChildItem -LiteralPath $wad.Directory.FullName -File | Where-Object { $_.Extension -ne '.wad' } | Copy-Item -Destination $dest -Force
-    Copy-Item -LiteralPath $wad.FullName -Destination (Join-Path $dest 'doom2.wad')
-    Write-Host 'Dados instalados em data\doom2.wad (Freedoom Phase 2).'
+    Copy-Item -LiteralPath $wad.FullName -Destination (Join-Path $dest 'freedoom2.wad')
+    Write-Host 'Dados instalados em data\freedoom2.wad (Freedoom Phase 2).'
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force
 }
