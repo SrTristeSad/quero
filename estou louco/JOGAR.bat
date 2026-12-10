@@ -3,6 +3,7 @@ setlocal
 cd /d "%~dp0"
 if not exist "runtime\edge-classic.exe" goto setup
 if not exist "runtime\edge_defs.epk" goto setup
+if not exist "runtime\mouse-menu-build.txt" goto setup
 if not exist "data\freedoom2.wad" goto setup
 if not exist "game\estou-louco.wad" goto setup
 goto launch

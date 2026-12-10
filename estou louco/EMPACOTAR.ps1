@@ -5,9 +5,9 @@ $dist = Join-Path $PSScriptRoot 'dist\EstouLouco'
 if (Test-Path -LiteralPath $dist) { Remove-Item -LiteralPath $dist -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 Copy-Item -LiteralPath 'runtime','data','game','GERAR_CONTEUDO.ps1','JOGAR.bat','branding.cfg','README.md','LICENSE','UPSTREAM.txt' -Destination $dist -Recurse
-# Archive the imported upstream tree, not the upstream commit (which is absent in shallow clones).
+# Archive the exact modified engine tree used for the binary.
 $actual = git rev-parse 'HEAD:estou louco/engine'
-if ($LASTEXITCODE -ne 0 -or $actual -ne 'c1a93a188011c5fa045e17b9067c72eab5cb5510') { throw 'A fonte precisa corresponder ao binario oficial.' }
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path 'runtime\mouse-menu-build.txt') -or $actual -ne (Get-Content 'runtime\mouse-menu-build.txt' -Raw).Trim()) { throw 'A fonte precisa corresponder ao binario compilado.' }
 $archive = Join-Path $dist 'EDGE-Classic-source.zip'
 & git archive --format=zip "--output=$archive" 'HEAD:estou louco/engine'
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $archive)) { throw 'Falha arquivando o codigo-fonte.' }

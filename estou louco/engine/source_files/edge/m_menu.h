@@ -103,3 +103,7 @@ void MenuClear(void);
 
 //--- editor settings ---
 // vi:ts=4:sw=4:noexpandtab
+
+// Pointer hit regions use the same logical coordinates as the rendered HUD.
+void MenuMouseAddRegion(const void *owner, int item, float x1, float y1, float x2, float y2);
+int MenuMouseHit(const void *owner, const InputEvent *ev);

@@ -31,6 +31,8 @@
 #include "m_menu.h"
 
 #include <math.h>
+#include <vector>
+#include "i_video.h"
 
 #include "am_map.h"
 #include "con_main.h"
@@ -269,6 +271,38 @@ static int item_on;
 
 // current menudef
 static Menu *current_menu;
+
+struct MenuMouseRegion
+{
+    const void *owner;
+    int item;
+    float x1, y1, x2, y2;
+};
+static std::vector<MenuMouseRegion> menu_mouse_regions;
+static float menu_mouse_left = 0, menu_mouse_right = 320;
+
+void MenuMouseAddRegion(const void *owner, int item, float x1, float y1, float x2, float y2)
+{
+    if (x2 > x1 && y2 > y1)
+        menu_mouse_regions.push_back({owner, item, x1, y1, x2, y2});
+}
+
+int MenuMouseHit(const void *owner, const InputEvent *ev)
+{
+    if (!ev->has_pointer || !program_window || SDL_GetRelativeMouseMode())
+        return -1;
+    int width, height;
+    SDL_GetWindowSize(program_window, &width, &height);
+    if (width <= 0 || height <= 0 || ev->pointer_x < 0 || ev->pointer_y < 0 ||
+        ev->pointer_x >= width || ev->pointer_y >= height)
+        return -1;
+    float x = menu_mouse_left + (menu_mouse_right - menu_mouse_left) * ev->pointer_x / width;
+    float y = 200.0f * ev->pointer_y / height;
+    for (const auto &region : menu_mouse_regions)
+        if (region.owner == owner && x >= region.x1 && x < region.x2 && y >= region.y1 && y < region.y2)
+            return region.item;
+    return -1;
+}
 
 //
 // PROTOTYPES
@@ -859,6 +893,8 @@ void MenuDrawLoad(void)
                          save_extended_information_slots[i].description);
         else
             HUDWriteText(style, fontType, TempX, TempY - 1, save_extended_information_slots[i].description);
+        MenuMouseAddRegion(current_menu, i, TempX - 5, TempY - 2, TempX + 175,
+                           TempY + LineHeight + LineHeight / 2);
         TempY += LineHeight + (LineHeight / 2);
         TempY += style->definition_->entry_spacing_;
     }
@@ -1008,6 +1044,8 @@ void MenuDrawSave(void)
             }
         }
 
+        MenuMouseAddRegion(current_menu, i, TempX - 5, TempY - 2, TempX + 175,
+                           TempY + LineHeight + LineHeight / 2);
         TempY += LineHeight + (LineHeight / 2);
         TempY += style->definition_->entry_spacing_;
     }
@@ -1797,6 +1835,17 @@ bool MenuResponder(InputEvent *ev)
 {
     int i;
 
+    if (ev->type == kInputEventKeyMouse && menu_active)
+    {
+        if (message_mode || entering_save_string || network_game_menu_on)
+            return true;
+        if (option_menu_on)
+            return OptionMenuResponder(ev, 0);
+        int hit = MenuMouseHit(current_menu, ev);
+        if (hit >= 0 && hit < current_menu->total_items)
+            item_on = hit;
+        return true;
+    }
     if (ev->type != kInputEventKeyDown)
         return false;
 
@@ -2133,6 +2182,15 @@ bool MenuResponder(InputEvent *ev)
         return false;
     }
 
+    // A left click selects the actual rendered item, never a stale selection.
+    if (ch == kMouse1 && ev->has_pointer && current_menu != &ReadThisMenuDefinition1 && current_menu != &ReadThisMenuDefinition2)
+    {
+        int hit = MenuMouseHit(current_menu, ev);
+        if (hit < 0 || hit >= current_menu->total_items)
+            return true;
+        item_on = hit;
+    }
+
     // Keys usable within menu
     switch (ch)
     {
@@ -2237,9 +2295,19 @@ bool MenuResponder(InputEvent *ev)
         }
         return true;
 
-    case kEscape:
     case kMouse2:
     case kMouse3:
+        if (current_menu->previous_menu)
+        {
+            current_menu->last_on = item_on;
+            current_menu = current_menu->previous_menu;
+            item_on = current_menu->last_on;
+            StartSoundEffect(sound_effect_swtchn);
+            return true;
+        }
+        // At the root, right click closes the menu.
+        [[fallthrough]];
+    case kEscape:
     case kGamepadStart:
         current_menu->last_on = item_on;
         MenuClear();
@@ -2873,6 +2941,15 @@ void MenuDrawItems(Style *style, bool graphical_item)
         else
             TempX = current_menu->menu_items[j].x;
 
+        if (current_menu->draw_function != MenuDrawLoad && current_menu->draw_function != MenuDrawSave &&
+            current_menu->menu_items[j].status > 0 && current_menu->menu_items[j].select_function)
+        {
+            float w = current_menu->menu_items[j].width;
+            float h = current_menu->menu_items[j].height;
+            if (w > 0 && h > 0)
+                MenuMouseAddRegion(current_menu, j, TempX - 3, current_menu->menu_items[j].y - 2,
+                                   TempX + w + 3, current_menu->menu_items[j].y + h + 1);
+        }
         if (graphical_item == false) // We're going text-based menu items
         {
             HUDWriteText(style, textstyle, TempX, current_menu->menu_items[j].y, current_menu->menu_items[j].name);
@@ -2910,8 +2987,13 @@ void MenuDrawItems(Style *style, bool graphical_item)
 //
 void MenuDrawer(void)
 {
+    menu_mouse_regions.clear();
     if (!menu_active)
         return;
+
+    HUDSetCoordinateSystem(320, 200);
+    menu_mouse_left = hud_x_left;
+    menu_mouse_right = hud_x_right;
 
     if (use_menu_backdrop.d_ && menu_backdrop &&
         (option_menu_on || network_game_menu_on ||
@@ -2977,6 +3059,7 @@ void MenuDrawer(void)
 
 void MenuClear(void)
 {
+    menu_mouse_regions.clear();
     // -AJA- 2007/12/24: save user changes ASAP (in case of crash)
     if (menu_active)
         SaveDefaults();
@@ -2987,6 +3070,7 @@ void MenuClear(void)
 
 void MenuSetupNextMenu(Menu *menudef)
 {
+    menu_mouse_regions.clear();
     current_menu = menudef;
     item_on      = current_menu->last_on;
 }

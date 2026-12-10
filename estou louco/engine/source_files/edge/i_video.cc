@@ -87,6 +87,15 @@ void GrabCursor(bool enable)
     if (!program_window || graphics_shutdown)
         return;
 
+    // Menus use a visible absolute pointer; gameplay keeps relative input.
+    if (menu_active)
+    {
+        grab_state = false;
+        need_mouse_recapture = false;
+        SDL_SetRelativeMouseMode(SDL_FALSE);
+        SDL_ShowCursor(SDL_ENABLE);
+        return;
+    }
     grab_state = enable;
 
     if (grab_state)
@@ -97,10 +106,12 @@ void GrabCursor(bool enable)
     if (grab_state && grab_mouse.d_)
     {
         SDL_SetRelativeMouseMode(SDL_TRUE);
+        SDL_ShowCursor(SDL_DISABLE);
     }
     else
     {
         SDL_SetRelativeMouseMode(SDL_FALSE);
+        SDL_ShowCursor(SDL_ENABLE);
     }
 #endif
 }

@@ -271,6 +271,9 @@ void HandleKeyEvent(SDL_Event *ev)
 void HandleMouseButtonEvent(SDL_Event *ev)
 {
     InputEvent event;
+    event.has_pointer = true;
+    event.pointer_x = ev->button.x;
+    event.pointer_y = ev->button.y;
 
     if (ev->type == SDL_MOUSEBUTTONDOWN)
         event.type = kInputEventKeyDown;
@@ -420,9 +423,12 @@ void HandleMouseMotionEvent(SDL_Event *ev)
     dx = ev->motion.xrel;
     dy = ev->motion.yrel;
 
-    if (dx || dy)
+    if (dx || dy || menu_active)
     {
         InputEvent event;
+        event.has_pointer = true;
+        event.pointer_x = ev->motion.x;
+        event.pointer_y = ev->motion.y;
 
         event.type           = kInputEventKeyMouse;
         event.value.mouse.dx = dx;
@@ -608,7 +614,7 @@ void ActiveEventProcess(SDL_Event *sdl_ev)
         if (SDL_ShowCursor(SDL_QUERY) == SDL_DISABLE)
             HandleMouseButtonEvent(sdl_ev);
 #else
-        if (need_mouse_recapture)
+        if (need_mouse_recapture && !menu_active)
         {
             GrabCursor(true);
             break;
@@ -618,7 +624,7 @@ void ActiveEventProcess(SDL_Event *sdl_ev)
         break;
 
     case SDL_MOUSEWHEEL:
-        if (!need_mouse_recapture)
+        if (menu_active || !need_mouse_recapture)
             HandleMouseWheelEvent(sdl_ev);
         break;
 
@@ -633,6 +639,11 @@ void ActiveEventProcess(SDL_Event *sdl_ev)
         break;
 
     case SDL_MOUSEMOTION:
+        if (menu_active)
+        {
+            HandleMouseMotionEvent(sdl_ev);
+            break;
+        }
         if (eat_mouse_motion)
         {
             eat_mouse_motion = false; // One motion needs to be discarded

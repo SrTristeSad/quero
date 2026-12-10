@@ -11,15 +11,14 @@ permissions:
 jobs:
   portable:
     runs-on: windows-2022
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Verify imported source
+      - name: Compile modified Windows x64 engine
         shell: powershell
-        run: |
-          $actual = git rev-parse 'HEAD:estou louco/engine'
-          if ($LASTEXITCODE -ne 0 -or $actual -ne 'c1a93a188011c5fa045e17b9067c72eab5cb5510') { throw 'Official binary requires the original EDGE source snapshot. For modified engine sources use a custom build.' }
-      - name: Prepare official Windows x64 prototype
+        working-directory: 'estou louco'
+        run: .\COMPILAR.ps1
+      - name: Prepare Freedoom and Lua content
         shell: powershell
         working-directory: 'estou louco'
         run: .\PREPARAR.ps1

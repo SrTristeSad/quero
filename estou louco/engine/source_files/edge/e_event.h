@@ -54,6 +54,11 @@ struct InputEvent
             int dy;
         } mouse;
     } value;
+
+    // SDL window-relative pointer coordinates, valid only for mouse events.
+    bool has_pointer = false;
+    int pointer_x = 0;
+    int pointer_y = 0;
 };
 
 //--- editor settings ---

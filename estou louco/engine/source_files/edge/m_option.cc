@@ -1133,6 +1133,8 @@ void OptionMenuDrawer()
         }
 
         const char *name_entry = language[current_menu->items[i].name];
+        if (current_menu->items[i].type != kOptionMenuItemTypePlain)
+            MenuMouseAddRegion(current_menu, i, 0, curry - 2, 320, curry + deltay - 2);
 
         HUDWriteText(style, fontType,
                      (current_menu->menu_center) - (style->fonts_[fontType]->StringWidth(name_entry) * TEXTscale),
@@ -1378,6 +1380,23 @@ static void KeyMenu_Prev()
 //
 bool OptionMenuResponder(InputEvent *ev, int ch)
 {
+    if (ev->type == kInputEventKeyMouse)
+    {
+        if (!keyscan)
+        {
+            int hit = MenuMouseHit(current_menu, ev);
+            if (hit >= 0 && hit < current_menu->item_number)
+                current_menu->pos = hit;
+        }
+        return true;
+    }
+    if (!keyscan && ch == kMouse1 && ev->has_pointer)
+    {
+        int hit = MenuMouseHit(current_menu, ev);
+        if (hit < 0 || hit >= current_menu->item_number)
+            return true;
+        current_menu->pos = hit;
+    }
     ///--  	if (testticker != -1)
     ///--  		return true;
 

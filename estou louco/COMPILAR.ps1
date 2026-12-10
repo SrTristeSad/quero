@@ -1,9 +1,6 @@
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
-if (-not (Test-Path 'engine\CMakeLists.txt')) {
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\OBTER_FONTE.ps1"
-    if ($LASTEXITCODE -ne 0) { throw 'Falha obtendo a fonte.' }
-}
+if (-not (Test-Path 'engine\CMakeLists.txt')) { throw 'Obtenha o codigo modificado completo do repositorio.' }
 if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) { throw 'Instale Visual Studio 2022 Build Tools com C++ e CMake.' }
 $engine = Join-Path $PSScriptRoot 'engine'
 $build = Join-Path $PSScriptRoot 'build'
@@ -21,4 +18,7 @@ foreach ($name in @('autoload','crosshairs','edge_base','edge_fixes','overlays',
 }
 if (-not ((Test-Path 'runtime\edge-classic.exe') -and (Test-Path 'runtime\edge_defs.epk') -and (Test-Path 'runtime\SDL2.dll'))) { throw 'Saida compilada incompleta.' }
 Copy-Item -LiteralPath 'branding.cfg' -Destination $runtime -Force
+$sourceTree = & git rev-parse 'HEAD:estou louco/engine'
+if ($LASTEXITCODE -ne 0) { throw 'Nao foi possivel identificar a fonte.' }
+Set-Content -LiteralPath (Join-Path $runtime 'mouse-menu-build.txt') -Value $sourceTree -Encoding Ascii
 Write-Host 'Motor compilado. Execute JOGAR.bat.'
