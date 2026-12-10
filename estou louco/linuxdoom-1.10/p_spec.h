@@ -329,8 +329,8 @@ typedef enum
 {
     normal,
     close30ThenOpen,
-    close,
-    open,
+    door_close,
+    door_open,
     raiseIn5Mins,
     blazeRaise,
     blazeOpen,
