@@ -4,7 +4,7 @@ if (-not (Test-Path 'runtime\edge-classic.exe') -or -not (Test-Path 'runtime\edg
 $dist = Join-Path $PSScriptRoot 'dist\EstouLouco'
 if (Test-Path -LiteralPath $dist) { Remove-Item -LiteralPath $dist -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
-Copy-Item -LiteralPath 'runtime','data','JOGAR.bat','branding.cfg','README.md','LICENSE','UPSTREAM.txt' -Destination $dist -Recurse
+Copy-Item -LiteralPath 'runtime','data','game','GERAR_CONTEUDO.ps1','JOGAR.bat','branding.cfg','README.md','LICENSE','UPSTREAM.txt' -Destination $dist -Recurse
 # Archive the imported upstream tree, not the upstream commit (which is absent in shallow clones).
 $actual = git rev-parse 'HEAD:estou louco/engine'
 if ($LASTEXITCODE -ne 0 -or $actual -ne 'c1a93a188011c5fa045e17b9067c72eab5cb5510') { throw 'A fonte precisa corresponder ao binario oficial.' }
@@ -14,5 +14,5 @@ if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $archive)) { throw 'Fal
 # Include the project launcher and build scripts as editable source.
 $project = Join-Path $dist 'project-source'
 New-Item -ItemType Directory -Force -Path $project | Out-Null
-Copy-Item -LiteralPath 'PREPARAR.ps1','BAIXAR_DADOS.ps1','OBTER_FONTE.ps1','COMPILAR.ps1','COMPILAR.bat','EMPACOTAR.ps1','TESTAR.ps1','JOGAR.bat','branding.cfg','README.md','LICENSE','UPSTREAM.txt' -Destination $project
+Copy-Item -LiteralPath 'PREPARAR.ps1','BAIXAR_DADOS.ps1','OBTER_FONTE.ps1','COMPILAR.ps1','COMPILAR.bat','EMPACOTAR.ps1','GERAR_CONTEUDO.ps1','TESTAR.ps1','JOGAR.bat','branding.cfg','README.md','LICENSE','UPSTREAM.txt' -Destination $project
 Write-Host "Pacote criado em $dist"

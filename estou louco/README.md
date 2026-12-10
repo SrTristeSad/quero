@@ -16,7 +16,7 @@ EMPACOTAR.ps1 gera dist/EstouLouco com o executável oficial, Freedoom e o códi
 
 ## Lua e conteúdo
 
-EDGE-Classic já possui Lua nativo. A API é diferente da nossa API provisória doom.*; o script da base anterior não foi copiado para evitar incompatibilidade. A API nativa fica em engine/edge_defs/scripts/lua/edge_api.lua e o HUD original em engine/edge_defs/scripts/lua/edge_hud.lua. DDF, RTS, mapas WAD/UDMF e pacotes EPK permitem customizar o jogo. Ainda não alteramos a jogabilidade ou os assets: primeiro vamos testar o motor.
+EDGE-Classic já possui Lua nativo. A API é diferente da nossa API provisória doom.*; o script da base anterior não foi copiado para evitar incompatibilidade. A API nativa fica em engine/edge_defs/scripts/lua/edge_api.lua e o HUD original em engine/edge_defs/scripts/lua/edge_hud.lua. DDF, RTS, mapas WAD/UDMF e pacotes EPK permitem customizar o jogo. O conteúdo próprio fica em game/lua/main.lua. GERAR_CONTEUDO.ps1 transforma esse script em um PWAD com o lump LUAHUDS, carregado por JOGAR.bat. O script delega o desenho ao HUD original e registra a execução do Lua e do primeiro frame. Ainda não alteramos armas, inimigos, mapas ou balanceamento. Edite o Lua e reinicie o jogo; não precisa recompilar C++. O teste de inicialização verifica também os marcadores do script próprio.
 
 Documentação: https://github.com/edge-classic/EDGE-classic e https://github.com/dashodanger/EDGE-classic/wiki.
 

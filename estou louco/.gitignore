@@ -3,3 +3,7 @@
 /dist/
 /build/
 /.downloads/
+
+/game/*.wad
+/game/*.partial
+/test-results/
