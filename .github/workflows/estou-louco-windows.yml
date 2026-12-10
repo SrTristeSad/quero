@@ -1,0 +1,48 @@
+name: Estou Louco - Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'estou louco/**'
+      - '.github/workflows/estou-louco-windows.yml'
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW32
+          update: true
+          install: mingw-w64-i686-gcc
+      - name: Compile original engine with SDL2 and Lua
+        shell: msys2 {0}
+        run: |
+          export MSYS2_ROOT="$(cygpath -w /)"
+          export MSYS2_ARG_CONV_EXCL='*'
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$PWD/estou louco/COMPILAR.ps1")" -NoInstall
+      - name: Run map 1 and verify Lua and rendering
+        shell: powershell
+        working-directory: 'estou louco'
+        run: .\TESTAR.ps1
+      - name: Assemble portable package
+        shell: powershell
+        working-directory: 'estou louco'
+        run: .\EMPACOTAR.ps1
+      - name: Upload game
+        uses: actions/upload-artifact@v4
+        with:
+          name: EstouLouco-Windows-x86
+          path: 'estou louco/dist/EstouLouco/'
+          if-no-files-found: error
+      - name: Upload smoke test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: EstouLouco-test-results
+          path: 'estou louco/test-results/'
+          if-no-files-found: ignore
