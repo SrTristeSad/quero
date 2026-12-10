@@ -1,6 +1,6 @@
 # Estou Louco
 
-Nova base: EDGE-Classic 1.53 (C++ com Lua integrado), Windows x64. O motor LinuxDOOM 1.10 anterior foi preservado na branch backup-estou-louco-linuxdoom. O protótipo utiliza Freedoom Phase 2 como conteúdo temporário livre, sem os dados comerciais de DOOM.
+Nova base: EDGE-Classic 1.53 (C++ com Lua integrado), Windows x64. O motor LinuxDOOM 1.10 anterior foi preservado na branch backup-estou-louco-linuxdoom. O protótipo usa texturas, sons e monstros livres do Freedoom Phase 2, mas o primeiro mapa é uma masmorra original.
 
 ## Jogar no Windows
 
@@ -16,9 +16,15 @@ EMPACOTAR.ps1 gera dist/EstouLouco com o executável compilado, Freedoom e o có
 
 ## Lua e conteúdo
 
-EDGE-Classic já possui Lua nativo. A API é diferente da nossa API provisória doom.*; o script da base anterior não foi copiado para evitar incompatibilidade. A API nativa fica em engine/edge_defs/scripts/lua/edge_api.lua e o HUD original em engine/edge_defs/scripts/lua/edge_hud.lua. DDF, RTS, mapas WAD/UDMF e pacotes EPK permitem customizar o jogo. O conteúdo próprio fica em game/lua/main.lua. GERAR_CONTEUDO.ps1 transforma esse script em um PWAD com o lump LUAHUDS, carregado por JOGAR.bat. O script delega o desenho ao HUD original e registra a execução do Lua e do primeiro frame. Ainda não alteramos armas, inimigos, mapas ou balanceamento. Edite o Lua e reinicie o jogo; não precisa recompilar C++. O teste de inicialização verifica também os marcadores do script próprio.
+EDGE-Classic já possui Lua nativo. A API é diferente da nossa API provisória doom.*; o script da base anterior não foi copiado para evitar incompatibilidade. A API nativa fica em engine/edge_defs/scripts/lua/edge_api.lua e o HUD original em engine/edge_defs/scripts/lua/edge_hud.lua. DDF, RTS, mapas WAD/UDMF e pacotes EPK permitem customizar o jogo. O conteúdo próprio fica em game/lua/main.lua. GERAR_CONTEUDO.ps1 monta um PWAD com MAP01 em formato UDMF, UMAPINFO e o lump LUAHUDS, carregado por JOGAR.bat. O script delega o desenho ao HUD original e registra a execução do Lua e do primeiro frame. Armas e tipos de inimigos permanecem os originais; o primeiro mapa e a distribuição dos inimigos são novos. Edite o Lua e reinicie o jogo; não precisa recompilar C++. O teste de inicialização verifica também os marcadores do script próprio.
 
 Documentação: https://github.com/edge-classic/EDGE-classic e https://github.com/dashodanger/EDGE-classic/wiki.
+
+## Masmorra MAP01
+
+A planta em game/maps/MAP01/layout.txt é uma referência da geometria atual (não é lida pelo motor). O arquivo editável TEXTMAP.txt contém a geometria UDMF, também utilizável por editores de mapas compatíveis. UMAPINFO.txt define o nome A Masmorra e o encerramento do protótipo após uma saída. Há 202 áreas transitáveis de 128 unidades, 33 ciclos independentes de percurso, quatro becos sem saída além de dois ramos com interruptores de saída. Os dois caminhos de saída estão ligados à área inicial; os caminhos mínimos têm 58 e 54 células. Há 18 inimigos, munição, saúde, uma escopeta e armadura. A geometria foi verificada por conectividade e compartilhamento de arestas, mas ainda precisa de teste no motor.
+
+Legenda da planta (contém spoilers): # parede; . passagem; S início; E saída; M/G inimigo; A munição; H saúde; W escopeta; C armadura. Para editar o nível, altere TEXTMAP.txt (ou use um editor UDMF e exporte o TEXTMAP) e rode JOGAR.bat. A planta é apenas documentação. O motor constrói os nós de renderização automaticamente.
 
 ## Licenças e distribuição
 

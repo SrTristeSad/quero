@@ -1,0 +1,6 @@
+map MAP01
+{
+    levelname = "A Masmorra"
+    endgame = true
+    intertext = "Voce encontrou uma saida da masmorra."
+}
