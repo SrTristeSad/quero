@@ -1,0 +1,28 @@
+name: Lua Local AI - Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'LuaLocalAI-Windows/**'
+      - '.github/workflows/lua-local-ai-windows.yml'
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test native inference
+        shell: powershell
+        working-directory: LuaLocalAI-Windows
+        run: .\COMPILAR.ps1
+      - name: Upload portable Windows app
+        uses: actions/upload-artifact@v4
+        with:
+          name: LuaLocalAI-Windows-x64
+          path: LuaLocalAI-Windows/dist/LuaLocalAI/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
