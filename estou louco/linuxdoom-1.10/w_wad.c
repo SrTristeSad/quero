@@ -34,8 +34,12 @@ rcsid[] = "$Id: w_wad.c,v 1.5 1997/02/03 16:47:57 b1 Exp $";
 #include <malloc.h>
 #include <fcntl.h>
 #include <sys/stat.h>
+#ifndef _WIN32
 #include <alloca.h>
-#define O_BINARY		0
+#endif
+#ifndef O_BINARY
+#define O_BINARY 0
+#endif
 #endif
 
 #include "doomtype.h"
@@ -64,7 +68,12 @@ int			numlumps;
 void**			lumpcache;
 
 
-#define strcmpi	strcasecmp
+#ifdef _WIN32
+#define strcmpi _stricmp
+#else
+#include <strings.h>
+#define strcmpi strcasecmp
+#endif
 
 void strupr (char* s)
 {

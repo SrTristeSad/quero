@@ -608,10 +608,8 @@ void IdentifyVersion (void)
     doom2fwad = malloc(strlen(doomwaddir)+1+10+1);
     sprintf(doom2fwad, "%s/doom2f.wad", doomwaddir);
 
-    home = getenv("HOME");
-    if (!home)
-      I_Error("Please set $HOME to your home directory");
-    sprintf(basedefault, "%s/.doomrc", home);
+    home = ".";
+    snprintf(basedefault, sizeof(basedefault), "%s/estou-louco.cfg", home);
 #endif
 
     if (M_CheckParm ("-shdev"))
@@ -710,8 +708,9 @@ void IdentifyVersion (void)
 
     printf("Game mode indeterminate.\n");
     gamemode = indetermined;
+    I_Error("No IWAD found. Run BAIXAR_DADOS.ps1 or place doom2.wad in DOOMWADDIR.");
 
-    // We don't abort. Let's see what the PWAD contains.
+    // Original fallback below is intentionally unreachable.
     //exit(1);
     //I_Error ("Game mode indeterminate\n");
 }
