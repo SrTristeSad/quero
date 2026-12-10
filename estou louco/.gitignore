@@ -4,3 +4,7 @@
 /*.dsg
 /*.pcx
 /*.lmp
+
+/.deps/
+/dist/
+/test-results/

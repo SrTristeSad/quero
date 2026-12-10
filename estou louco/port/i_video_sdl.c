@@ -13,6 +13,7 @@
 #include "w_wad.h"
 #include "z_zone.h"
 
+unsigned long EL_RenderedFrames;
 static SDL_Window *window;
 static SDL_Renderer *renderer;
 static SDL_Texture *texture;
@@ -139,9 +140,10 @@ void I_FinishUpdate(void)
     int i;
     if (!texture) return;
     for(i=0;i<SCREENWIDTH*SCREENHEIGHT;i++) pixels[i]=palette32[screens[0][i]];
-    SDL_UpdateTexture(texture,NULL,pixels,SCREENWIDTH*sizeof(uint32_t));
-    SDL_RenderClear(renderer);
-    SDL_RenderCopy(renderer,texture,NULL,NULL);
+    if(SDL_UpdateTexture(texture,NULL,pixels,SCREENWIDTH*sizeof(uint32_t))<0 ||
+       SDL_RenderClear(renderer)<0 || SDL_RenderCopy(renderer,texture,NULL,NULL)<0)
+        I_Error("SDL render: %s",SDL_GetError());
     SDL_RenderPresent(renderer);
+    EL_RenderedFrames++;
 }
 void I_ReadScreen(byte *scr) { memcpy(scr,screens[0],SCREENWIDTH*SCREENHEIGHT); }

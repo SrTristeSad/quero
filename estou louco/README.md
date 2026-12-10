@@ -4,13 +4,9 @@ Motor **LinuxDOOM 1.10** original da id Software (GPL-2.0), com camada SDL2 e Lu
 
 ## Windows 10/11
 
-1. Instale [MSYS2](https://www.msys2.org/) (por padrão C:\msys64). Se instalado em outro local, defina MSYS2_ROOT.
-2. Atualize o MSYS2 com pacman -Syu conforme a documentação do projeto.
-3. Execute JOGAR.bat. Ele compila se necessário, baixa Freedoom Phase 2 0.13.0 e inicia o mapa 1.
-4. Para recompilar após alterações, execute COMPILAR.bat.
-5. Para teste sem janela, execute TESTAR.bat. O sucesso imprime SMOKE_OK depois de 105 ticks de jogo e da inicialização Lua. Esse teste não substitui uma sessão real.
+**Pacote portátil:** execute JOGAR.bat na pasta dist/EstouLouco. Não requer CMake, MSYS2 ou Lua instalados na máquina do jogador. Os dados e a DLL SDL2 são incluídos pelo empacotador.
 
-A primeira compilação precisa de conexão para dependências; Lua é baixado pelo CMake com SHA256 fixo. O launcher usa as DLLs do ambiente MINGW32.
+**Compilar do código:** instale MSYS2, atualize com pacman -Syu e execute COMPILAR.bat. O script usa somente GCC i686 do MSYS2 e baixa SDL2 2.32.10 e Lua 5.4.9 com SHA256 fixo. O CMake antigo permanece como opção. Execute JOGAR.bat para iniciar. TESTAR.bat executa o motor real em modo sem janela, verificando 105 callbacks Lua e frames renderizados; o teste tem limite de 45 segundos. EMPACOTAR.ps1 cria a pasta portátil após a compilação.
 
 ## Controles iniciais
 
@@ -35,4 +31,4 @@ Os WADs comerciais do DOOM não estão incluídos. O launcher usa Freedoom, que 
 
 ## Estado desta versão
 
-Camada de vídeo, entradas, temporização, áudio PCM e API Lua implementadas. Música MUS/MIDI e multiplayer ainda não implementados. Mapas e limite de salvamento do motor histórico ainda podem exigir correções. A primeira compilação e execução real ainda precisam ser validadas; não há executável pré-compilado neste commit. Nenhum arquivo fora desta pasta é alterado.
+Camada de vídeo, entradas, temporização, áudio PCM e API Lua implementadas. Música MUS/MIDI e multiplayer ainda não implementados. Mapas e limite de salvamento do motor histórico ainda podem exigir correções. O código inclui compilador direto, teste de integração e empacotamento. A aprovação do teste e a execução gráfica real devem ser verificadas separadamente.

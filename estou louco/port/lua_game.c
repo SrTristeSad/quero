@@ -12,7 +12,8 @@
 
 static lua_State *L;
 static char message[160];
-static int smoke_ticks;
+static int smoke_ticks, smoke_callbacks;
+extern unsigned long EL_RenderedFrames;
 static int script_loaded;
 static int active(void) {
     return gamestate==GS_LEVEL && playeringame[consoleplayer] && players[consoleplayer].mo && !demoplayback && !demorecording && !netgame;
@@ -73,11 +74,13 @@ void EL_LuaTick(void) {
         if(lua_isfunction(L,-1)) {
             lua_pushinteger(L,gametic);
             if(lua_pcall(L,1,0,0)!=LUA_OK) disable();
+            else smoke_callbacks++;
         } else lua_pop(L,1);
     }
     if(M_CheckParm("-smoketest") && ++smoke_ticks>=105) {
-        if(!script_loaded) I_Error("Smoke test: Lua script not loaded");
-        printf("SMOKE_OK: 105 level ticks, Lua initialized\n"); fflush(stdout); I_Quit();
+        if(!script_loaded || smoke_callbacks<105) I_Error("Smoke test: Lua callback did not complete 105 times");
+        if(!EL_RenderedFrames) I_Error("Smoke test: no rendered frames");
+        printf("SMOKE_OK: 105 level ticks, %d Lua callbacks, %lu rendered frames\n",smoke_callbacks,EL_RenderedFrames); fflush(stdout); I_Quit();
     }
 }
 void EL_LuaShutdown(void) { if(L) lua_close(L); L=NULL; }
