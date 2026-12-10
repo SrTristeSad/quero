@@ -876,7 +876,11 @@ void D_DoomMain (void)
     if (M_CheckParm("-cdrom"))
     {
 	printf(D_CDROM);
-	mkdir("c:\\doomdata",0);
+	#ifdef _WIN32
+	_mkdir("c:\\doomdata");
+#else
+	mkdir("c:\\doomdata", 0700);
+#endif
 	strcpy (basedefault,"c:/doomdata/default.cfg");
     }	
     

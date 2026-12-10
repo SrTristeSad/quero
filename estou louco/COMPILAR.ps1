@@ -56,7 +56,7 @@ function Compile-Unit($Source,[string]$Group,[string[]]$Flags) {
     if ($LASTEXITCODE -ne 0) { throw "Erro compilando $($Source.Name)" }
     return $object
 }
-$engineFlags = @('-O2','-std=gnu89','-DNORMALUNIX','-fcommon','-fwrapv','-fno-strict-aliasing','-Wno-implicit-function-declaration','-Wno-int-conversion','-Wno-incompatible-pointer-types','-include',$compat,'-I',$engine,'-I',$port,'-I',$luaSrc,'-I',$sdlInclude)
+$engineFlags = @('-O2','-std=gnu89','-DNORMALUNIX','-DEL_SDL_PORT','-fcommon','-fwrapv','-fno-strict-aliasing','-Wno-implicit-function-declaration','-Wno-int-conversion','-Wno-incompatible-pointer-types','-include',$compat,'-I',$engine,'-I',$port,'-I',$luaSrc,'-I',$sdlInclude)
 $luaFlags = @('-O2','-std=c99','-I',$luaSrc)
 foreach ($src in (Get-ChildItem -LiteralPath $luaSrc -Filter '*.c' -File | Where-Object { $_.Name -notin @('lua.c','luac.c') })) {
     $objects += Compile-Unit $src 'lua' $luaFlags

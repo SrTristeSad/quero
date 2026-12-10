@@ -28,7 +28,7 @@ list(FILTER DOOM_SOURCES EXCLUDE REGEX "/i_(system|video|sound|net)\\.c$")
 add_executable(estou-louco ${DOOM_SOURCES}
     port/i_system_sdl.c port/i_video_sdl.c port/i_net_local.c port/i_sound_sdl.c port/lua_game.c)
 target_include_directories(estou-louco PRIVATE linuxdoom-1.10 port)
-target_compile_definitions(estou-louco PRIVATE NORMALUNIX)
+target_compile_definitions(estou-louco PRIVATE NORMALUNIX EL_SDL_PORT)
 target_compile_options(estou-louco PRIVATE -std=gnu89 -fcommon -fwrapv -fno-strict-aliasing
     -Wno-implicit-function-declaration -Wno-int-conversion -Wno-incompatible-pointer-types
     -include "${CMAKE_CURRENT_SOURCE_DIR}/port/compat.h")
