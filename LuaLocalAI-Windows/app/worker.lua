@@ -1,3 +1,5 @@
+require('love.filesystem')
+require('love.thread')
 local json=require('json')
 local req,res=love.thread.getChannel('req'),love.thread.getChannel('res')
 local function emit(x) res:push(json.encode(x)) end

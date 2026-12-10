@@ -17,3 +17,6 @@ Enter envia, Shift+Enter insere linha, Ctrl+V cola, Ctrl+L limpa o campo, Esc so
 ## Licenças
 
 Modelo LFM Open License v1.0; leia os termos incluídos antes de redistribuir. Dependências: https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF — https://github.com/ggml-org/llama.cpp — https://github.com/love2d/love/releases/tag/11.5
+
+## Diagnostico
+Execute DIAGNOSTICO.bat na pasta extraida do pacote. Ele testa o executavel empacotado, a thread Lua, a DLL e uma pergunta aritmetica sem abrir janela. A compilacao CI agora exige esse autoteste antes de publicar o ZIP. Isso ainda nao valida a renderizacao da janela em cada PC.

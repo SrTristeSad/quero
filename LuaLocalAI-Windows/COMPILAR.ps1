@@ -46,15 +46,36 @@ Run-Native 'cmake' @('--build',"$cache\native",'--config','Release','--target','
 $bin = Join-Path $cache 'native\Release'
 if (!$SkipSmoke) { Run-Native "$bin\ai_smoke.exe" @($model) }
 Copy-Item "$bin\localai.dll" $dist -Force
+Copy-Item "$root\DIAGNOSTICO.bat" $dist -Force
 Copy-Item "$loveDir\*.dll" $dist -Force
 Copy-Item $model "$dist\models\model.gguf" -Force
 Copy-Item "$cache\MODEL-LICENSE.txt" "$dist\licenses\MODEL-LICENSE.txt" -Force
 Copy-Item "$llama\LICENSE" "$dist\licenses\LLAMA-LICENSE.txt" -Force
 Get-ChildItem $loveDir -File | Where-Object { $_.Name -match 'license|readme|changes' } | Copy-Item -Destination "$dist\licenses" -Force
+Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $game = Join-Path $cache 'app.love'
 if(Test-Path $game){Remove-Item $game}
-[System.IO.Compression.ZipFile]::CreateFromDirectory("$root\app",$game)
+$archive = [System.IO.Compression.ZipFile]::Open($game,[System.IO.Compression.ZipArchiveMode]::Create)
+try {
+    Get-ChildItem "$root\app" -Recurse -File | ForEach-Object {
+        $entry = $_.FullName.Substring(("$root\app").Length+1).Replace('\','/')
+        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,$_.FullName,$entry) | Out-Null
+    }
+} finally { $archive.Dispose() }
 $exe = [System.IO.File]::Create("$dist\LuaLocalAI.exe")
 try { foreach($part in @($loveExe.FullName,$game)) { $src=[System.IO.File]::OpenRead($part); try { $src.CopyTo($exe) } finally { $src.Dispose() } } } finally { $exe.Dispose() }
+if (!$SkipSmoke) {
+    $report=Join-Path $cache 'app-selftest.txt'
+    if(Test-Path $report){Remove-Item $report}
+    $env:LOCALAI_SELFTEST=$report
+    try {
+        $process=Start-Process -FilePath "$dist\LuaLocalAI.exe" -WorkingDirectory $dist -PassThru
+        if(!$process.WaitForExit(180000)){ $process.Kill(); throw 'Timeout no teste do aplicativo empacotado.' }
+        if(!(Test-Path $report)){throw "Aplicativo nao iniciou o autoteste (exit $($process.ExitCode))."}
+        $result=Get-Content $report -Raw
+        Write-Host $result
+        if($process.ExitCode -ne 0 -or !$result.StartsWith("PASS")){throw 'Falha no autoteste Lua/FFI/inferencia.'}
+    } finally { Remove-Item Env:LOCALAI_SELFTEST -ErrorAction SilentlyContinue }
+}
 Write-Host "Pronto: $dist\LuaLocalAI.exe"

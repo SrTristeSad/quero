@@ -35,18 +35,21 @@ API const char *ai_chat(const char **roles,const char **texts,int count,int thre
   if (!model) throw std::runtime_error("Modelo nao carregado.");
   if (count < 1 || !roles || !texts) throw std::runtime_error("Conversa vazia.");
   auto *vocab=llama_model_get_vocab(model);
-  const char *tmpl=llama_model_chat_template(model,nullptr);
-  if (!tmpl) throw std::runtime_error("Modelo sem template de conversa.");
+  // LFM2.5 plain dialogue uses the documented ChatML format.
+  // The legacy template helper does not execute arbitrary Jinja templates.
   max_new=std::clamp(max_new,32,512);
   std::vector<llama_chat_message> msgs;
   for(int i=0;i<count;i++) msgs.push_back({roles[i],texts[i]});
   std::vector<llama_token> tokens;
   for (;;) {
-   int n=llama_chat_apply_template(tmpl,msgs.data(),msgs.size(),true,nullptr,0);
-   if(n<=0) throw std::runtime_error("Template de conversa nao suportado.");
-   std::vector<char> prompt(n+1);
-   int written=llama_chat_apply_template(tmpl,msgs.data(),msgs.size(),true,prompt.data(),prompt.size());
-   if(written<0 || written>n) throw std::runtime_error("Falha ao preparar conversa.");
+   std::string prompt="<|startoftext|>";
+   for(const auto &m:msgs) {
+    std::string role=m.role;
+    if(role!="system" && role!="user" && role!="assistant") throw std::runtime_error("Papel de conversa invalido.");
+    prompt+="<|im_start|>"+role+"\n"+m.content+"<|im_end|>\n";
+   }
+   prompt+="<|im_start|>assistant\n";
+   int written=static_cast<int>(prompt.size());
    int size=llama_tokenize(vocab,prompt.data(),written,nullptr,0,false,true);
    if(size>=0) throw std::runtime_error("Falha ao medir tokens.");
    tokens.resize(-size);

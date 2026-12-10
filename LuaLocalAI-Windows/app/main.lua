@@ -1,3 +1,4 @@
+if os.getenv('LOCALAI_SELFTEST') then require('selftest'); return end
 local json=require('json'); local utf8=require('utf8'); local g=love.graphics
 local history, cfg={}, {system='Responda em portugues brasileiro.',temperature=.3,threads=4,max_new=256}
 local draft, status, ready, busy, settings, scroll, maxScroll, follow='', 'Preparando modelo local...',false,false,false,0,0,true
