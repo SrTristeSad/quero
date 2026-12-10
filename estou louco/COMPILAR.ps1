@@ -35,7 +35,7 @@ $sdlZip = Get-Dependency 'https://github.com/libsdl-org/SDL/releases/download/re
 $luaDir = Join-Path $deps 'lua-5.4.9'
 $sdlDir = Join-Path $deps 'SDL2-2.32.10'
 if (-not (Test-Path (Join-Path $luaDir 'src\lua.h'))) {
-    & tar.exe -xf $luaTar -C $deps
+    & (Join-Path $env:SystemRoot "System32\tar.exe") -xf $luaTar -C $deps
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao extrair Lua.' }
 }
 if (-not (Test-Path (Join-Path $sdlDir 'i686-w64-mingw32\include\SDL2\SDL.h'))) {
