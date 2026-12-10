@@ -49,11 +49,16 @@ $engine = Join-Path $PSScriptRoot 'linuxdoom-1.10'
 $port = Join-Path $PSScriptRoot 'port'
 $compat = Join-Path $port 'compat.h'
 $objects = @()
+$compileFailures = New-Object 'System.Collections.Generic.List[string]'
 function Compile-Unit($Source,[string]$Group,[string[]]$Flags) {
     $object = Join-Path $build ($Group + '-' + $Source.BaseName + '.o')
     Write-Host ("CC " + $Group + '/' + $Source.Name)
     & $gcc @Flags '-c' $Source.FullName '-o' $object
-    if ($LASTEXITCODE -ne 0) { throw "Erro compilando $($Source.Name)" }
+    if ($LASTEXITCODE -ne 0) {
+        $compileFailures.Add("$Group/$($Source.Name)")
+        Write-Warning "Erro compilando $Group/$($Source.Name)"
+        return
+    }
     return $object
 }
 $engineFlags = @('-O2','-std=gnu89','-DNORMALUNIX','-DEL_SDL_PORT','-fcommon','-fwrapv','-fno-strict-aliasing','-Wno-implicit-function-declaration','-Wno-int-conversion','-Wno-incompatible-pointer-types','-include',$compat,'-I',$engine,'-I',$port,'-I',$luaSrc,'-I',$sdlInclude)
@@ -66,6 +71,9 @@ foreach ($src in (Get-ChildItem -LiteralPath $engine -Filter '*.c' -File | Where
 }
 foreach ($src in (Get-ChildItem -LiteralPath $port -Filter '*.c' -File)) {
     $objects += Compile-Unit $src 'port' $engineFlags
+}
+if ($compileFailures.Count -gt 0) {
+    throw ('Arquivos com falha de compilacao: ' + ($compileFailures -join ', '))
 }
 # Use a response file to avoid the Windows command-line length limit.
 $rsp = Join-Path $build 'objects.rsp'
