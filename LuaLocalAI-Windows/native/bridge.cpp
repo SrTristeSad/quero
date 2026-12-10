@@ -64,7 +64,7 @@ API const char *ai_chat(const char **roles,const char **texts,int count,int thre
   if(!ctx) throw std::runtime_error("Memoria insuficiente para o contexto.");
   std::unique_ptr<llama_sampler,decltype(&llama_sampler_free)> sampler(llama_sampler_chain_init(llama_sampler_chain_default_params()),llama_sampler_free);
   if(temp<=0) llama_sampler_chain_add(sampler.get(),llama_sampler_init_greedy());
-  else { llama_sampler_chain_add(sampler.get(),llama_sampler_init_penalties(64,1.05f,0.0f,0.0f)); llama_sampler_chain_add(sampler.get(),llama_sampler_init_top_k(50)); llama_sampler_chain_add(sampler.get(),llama_sampler_init_temp(temp)); llama_sampler_chain_add(sampler.get(),llama_sampler_init_dist(LLAMA_DEFAULT_SEED)); }
+  else { llama_sampler_chain_add(sampler.get(),llama_sampler_init_penalties(llama_vocab_n_tokens(vocab),64,1.05f,0.0f,0.0f)); llama_sampler_chain_add(sampler.get(),llama_sampler_init_top_k(50)); llama_sampler_chain_add(sampler.get(),llama_sampler_init_temp(temp)); llama_sampler_chain_add(sampler.get(),llama_sampler_init_dist(LLAMA_DEFAULT_SEED)); }
   if(cancelled.load()) return answer.c_str();
   auto batch=llama_batch_get_one(tokens.data(),tokens.size());
   if(llama_decode(ctx.get(),batch)!=0) throw std::runtime_error("Falha ao processar contexto.");
